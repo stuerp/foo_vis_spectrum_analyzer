@@ -1,5 +1,5 @@
 
-/** $VER: Resources.h (2026.11.13) P. Stuer **/
+/** $VER: Resources.h (2026.12.02) P. Stuer **/
 
 #pragma once
 
