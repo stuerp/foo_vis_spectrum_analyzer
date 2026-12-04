@@ -1,6 +1,10 @@
 
 # foo_vis_spectrum_analyzer History
 
+v0.15.0.0-alpha1, 2026-12-02
+
+- Changed: Removed WS_EX_TRANSPARENT window style which is supposed to fix stuttering in full screen mode on some systems.
+
 v0.14.0.0, 2026-11-13
 
 - New: Composite three-tier FFT

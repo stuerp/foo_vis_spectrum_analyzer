@@ -1,5 +1,5 @@
 
-/** $VER: Spectrogram.h (2026.11.12) P. Stuer - Represents a spectrum analysis as a 2D heat map. **/
+/** $VER: Spectrogram.h (2026.12.04) P. Stuer - Represents a spectrum analysis as a 2D heat map. **/
 
 #pragma once
 
@@ -67,7 +67,6 @@ private:
     void Initialize() noexcept;
     void InitializeFrequencyAxis() noexcept;
 
-    static frequency_bands_t DecimateSpectrum(const frequency_bands_t & fb, size_t targetCount) noexcept;
     static frequency_bands_t ResampleSpectrum(const frequency_bands_t & fb, size_t targetCount, int lobe = 3) noexcept;
 
     // Lanczos-windowed sinc kernel

@@ -100,9 +100,9 @@ To create the component first build the x86 configuration and next the x64 confi
 
 ## Change Log
 
-v0.15.0.0-alpha1, 2026-12-02
+v0.15.0.0-alpha2, 2026-12-xx
 
-- Changed: Removed WS_EX_TRANSPARENT window style which is supposed to fix stuttering in fullscreen mode on some systems.
+- Changed: Built with foobar2000 SDK 2026-12-03.
 
 You can read the full history [here](docs/History.md).
 

@@ -77,6 +77,8 @@ BOOL styles_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 /// </summary>
 void styles_page_t::InitializeControls() noexcept
 {
+    _StyleManager = &_State->_StyleManager;
+
     {
         InitializeStyles();
     }
