@@ -1,5 +1,5 @@
 
-/** $VER: Spectrogram.cpp (2026.12.04) P. Stuer - Represents a spectrum analysis as a 2D heat map **/
+/** $VER: Spectrogram.cpp (2026.12.05) P. Stuer - Represents a spectrum analysis as a 2D heat map **/
 
 #include "pch.h"
 
@@ -402,7 +402,7 @@ bool spectrogram_t::RenderSpectrum(ID2D1BitmapRenderTarget * renderTarget) noexc
 
     const FLOAT SpectrumSize = IsHorizontalSpectrogram ? _BitmapSize.height : _BitmapSize.width;
 
-    const auto Bands = (SpectrumSize < (FLOAT) _Processor->FrequencyBands.size()) ? ResampleSpectrum(_Processor->FrequencyBands, (size_t) SpectrumSize) : _Processor->FrequencyBands;
+    const auto Bands = (SpectrumSize < (FLOAT) _Processor->FrequencyBands.size()) ? _Processor->ResampleSpectrum(_Processor->FrequencyBands, (size_t) SpectrumSize) : _Processor->FrequencyBands;
 
     if (Bands.empty())
         return false;
@@ -1291,134 +1291,6 @@ void spectrogram_t::Initialize() noexcept
             }
         }
     }
-}
-
-/// <summary>
-/// Resamples the spectrum using a windowed sinc.
-/// </summary>
-/// Decimates when the targetCount is less than the number of bins. Interpolates in case of the opposite. The lobe Lanczos a-parameter is typically 2 to 5.
-/// During decimation, the kernel is widened by the resampling factor to provide anti-alias filtering.
-frequency_bands_t spectrogram_t::ResampleSpectrum(const frequency_bands_t & fb, size_t targetCount, int lobe) noexcept
-{
-    if (fb.empty() || targetCount == 0 || lobe < 1)
-        return {};
-
-    const size_t SrcCount = fb.size();
-    const size_t DstCount = targetCount;
-
-    if (DstCount == 1)
-    {
-        frequency_bands_t Dst(1);
-
-        double Magnitude = 0.;
-        double Value     = 0.;
-        double PeakValue = 0.;
-
-        for (const auto & Band : fb)
-        {
-            Magnitude += Band.Magnitude;
-            Value     += Band.Value;
-            PeakValue += Band.PeakValue;
-        }
-
-        Dst[0] = fb.front();
-
-        Dst[0].Magnitude = Magnitude / (double) SrcCount;
-        Dst[0].Value     = std::clamp(Value     / (double) SrcCount, 0., 1.);
-        Dst[0].PeakValue = std::clamp(PeakValue / (double) SrcCount, 0., 1.);
-
-        // The source filter-bank weights no longer describe the resampled band.
-        Dst[0]._Weights.clear();
-
-        return Dst;
-    }
-
-    if (SrcCount == 1)
-    {
-        frequency_bands_t Dst(DstCount, fb.front());
-
-        for (auto & Band : Dst)
-            Band._Weights.clear();
-
-        return Dst;
-    }
-
-    frequency_bands_t Dst(DstCount);
-
-    // Maps the first and last destination bin centers to the first and last source bin centers.
-    const double Factor = (double) (SrcCount - 1) / (double) (DstCount - 1);
-
-    // Widen the kernel while decimating to lower its effective cutoff and suppress aliasing.
-    const double KernelScale = std::max(1., Factor);
-    const double Radius      = (double) lobe * KernelScale;
-
-    for (size_t i = 0; i < DstCount; ++i)
-    {
-        const double Center = (double) i * Factor;
-
-        const size_t j0 = std::max(0ull, (size_t) std::ceil(Center - Radius));
-        const size_t j1 = std::min((size_t) SrcCount - 1, (size_t) std::floor(Center + Radius));
-
-        double Magnitude = 0.;
-        double Value     = 0.;
-        double PeakValue = 0.;
-        double Weight    = 0.;
-
-        for (size_t j = j0; j <= j1; ++j)
-        {
-            const double x = (Center - (double) j) / KernelScale;
-            const double w = Lanczos(x, lobe) / KernelScale;
-
-            Magnitude += fb[(size_t) j].Magnitude * w;
-            Value     += fb[(size_t) j].Value     * w;
-            PeakValue += fb[(size_t) j].PeakValue * w;
-            Weight    += w;
-        }
-
-        const size_t Nearest = std::min((size_t) std::llround(Center), SrcCount - 1);
-
-        // Retain display and peak-state metadata from the nearest source band.
-        Dst[i] = fb[Nearest];
-
-        if (std::abs(Weight) > 1e-12)
-        {
-            Dst[i].Magnitude = Magnitude / Weight;
-            Dst[i].Value     = std::clamp(Value     / Weight, 0., 1.);
-            Dst[i].PeakValue = std::clamp(PeakValue / Weight, 0., 1.);
-        }
-        else
-        {
-            Dst[i].Magnitude = fb[Nearest].Magnitude;
-            Dst[i].Value     = std::clamp(fb[Nearest].Value,     0., 1.);
-            Dst[i].PeakValue = std::clamp(fb[Nearest].PeakValue, 0., 1.);
-        }
-
-        // Interpolate the frequency represented by this destination bin center.
-        const size_t k0 = std::min((size_t) std::floor(Center), SrcCount - 1);
-        const size_t k1 = std::min(k0 + 1, SrcCount - 1);
-
-        const double Fraction = Center - (double) k0;
-
-        Dst[i].Center = fb[k0].Center + (fb[k1].Center - fb[k0].Center) * Fraction;
-
-        // The source filter-bank weights no longer describe the resampled band.
-        Dst[i]._Weights.clear();
-    }
-
-    // Construct destination frequency ranges from adjacent center midpoints.
-    Dst.front().Low = fb.front().Low;
-
-    for (size_t i = 1; i < DstCount; ++i)
-    {
-        const double Boundary = (Dst[i - 1].Center + Dst[i].Center) * .5;
-
-        Dst[i - 1].High = Boundary;
-        Dst[i].Low      = Boundary;
-    }
-
-    Dst.back().High = fb.back().High;
-
-    return Dst;
 }
 
 /// <summary>

@@ -1,5 +1,5 @@
 
-/** $VER: SpectrumProcessor.h (2026.11.05) P. Stuer - Implements an audio processor for the spectrum visualizations. **/
+/** $VER: SpectrumProcessor.h (2026.12.05) P. Stuer - Implements an audio processor for the spectrum visualizations. **/
 
 #pragma once
 
@@ -39,6 +39,7 @@ public:
 
 public:
     static double GetAcousticWeight(double x, WeightingType weightingType, double weightAmount) noexcept;
+    static frequency_bands_t ResampleSpectrum(const frequency_bands_t & fb, size_t targetCount, int lobe = 3) noexcept;
 
 private:
     void CreateAnalyzer() noexcept;
@@ -72,6 +73,10 @@ private:
     std::unique_ptr<analyzer_t> _Analyzer;
 
     std::unique_ptr<window_function_t> _BrownPucketteKernel;
+
+    static constexpr double Pi    = std::numbers::pi;
+    static constexpr double TwoPi = 2. * Pi;
+    static constexpr double Pi2   = Pi * 0.5;
 };
 
 }

@@ -1,5 +1,5 @@
 
-/** $VER: Spectrogram.h (2026.12.04) P. Stuer - Represents a spectrum analysis as a 2D heat map. **/
+/** $VER: Spectrogram.h (2026.12.05) P. Stuer - Represents a spectrum analysis as a 2D heat map. **/
 
 #pragma once
 
@@ -66,22 +66,6 @@ private:
 
     void Initialize() noexcept;
     void InitializeFrequencyAxis() noexcept;
-
-    static frequency_bands_t ResampleSpectrum(const frequency_bands_t & fb, size_t targetCount, int lobe = 3) noexcept;
-
-    // Lanczos-windowed sinc kernel
-    inline static double Lanczos(double x, int a) noexcept
-    {
-        if (std::abs(x) < 1.e-12)
-            return 1.;
-
-        if (std::abs(x) >= a)
-            return 0.;
-
-        const double PiX = Pi * x;
-
-        return (a * std::sin(PiX) * std::sin(PiX / a)) / (PiX * PiX);
-    }
 
 private:
     processor_t * _Processor;
@@ -170,10 +154,6 @@ private:
 
     static constexpr FLOAT GradientSize = 24.f;
     static constexpr FLOAT TickSize     =  4.f;
-
-    static constexpr double Pi    = std::numbers::pi;
-    static constexpr double TwoPi = 2. * Pi;
-    static constexpr double Pi2   = Pi * 0.5;
 };
 
 }
