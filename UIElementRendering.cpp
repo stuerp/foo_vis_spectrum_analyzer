@@ -81,15 +81,20 @@ void uielement_t::RenderThreadProc() noexcept
             }
         }
 
-        // Probe if the window is fully covered by another window.
-        if (IsWindowVisible() && !::IsIconic(_hParent) && (Chrono.Now() > NextProbeTime))
+        if (_RenderState._StopRenderingWhenCovered)
         {
-            IsCovered = !HasVisiblePixels(m_hWnd);
+            // Probe if the window is fully covered by another window.
+            if (IsWindowVisible() && !::IsIconic(_hParent) && (Chrono.Now() > NextProbeTime))
+            {
+                IsCovered = !HasVisiblePixels(m_hWnd);
 
-            NextProbeTime = Chrono.Now() + ProbeTime;
+                NextProbeTime = Chrono.Now() + ProbeTime;
+            }
         }
+        else
+            IsCovered = false;
 
-        if (!IsCovered)
+//      if (!IsCovered)
         {
             bool HaveArtworkColorsChanged = false;
 
@@ -97,7 +102,7 @@ void uielement_t::RenderThreadProc() noexcept
             {
                 ProcessEvents();
 
-                if (!(!IsWindowVisible() || ::IsIconic(_hParent) || _IsFrozen))
+                if (!(!IsWindowVisible() || ::IsIconic(_hParent) || _IsFrozen || IsCovered))
                 {
                     _FrameCounter.NewFrame();
 

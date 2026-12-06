@@ -1,5 +1,5 @@
 
-/** $VER: CommonPage.rc (2026.11.08) P. Stuer **/
+/** $VER: CommonPage.rc (2026.12.06) P. Stuer **/
 
 #include "Resources.h"
 
@@ -29,7 +29,8 @@ style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
         control         "Visualize during pause",           IDC_VISUALIZE_DURING_PAUSE,     "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_A95, Y_A95, W_A95, H_A95
         control         "Alternate fullscreen mode",        IDC_ALT_FULLSCREEN,             "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_A96, Y_A96, W_A96, H_A96
 
-        control         "Animate fullscreen transition",    IDC_ALT_FULLSCREEN_ANIMATION,   "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_G50, Y_G50, W_G50, H_G50
+        control         "Stop rendering when covered",      IDC_STOP_RENDERING_WHEN_COVERED,"Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_G50, Y_G50, W_G50, H_G50
+        control         "Animate fullscreen transition",    IDC_ALT_FULLSCREEN_ANIMATION,   "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_G51, Y_G51, W_G51, H_G51
 
     groupbox "Artwork", IDC_ARTWORK, X_B06, Y_B06, W_B06, H_B06, BS_GROUPBOX, WS_EX_TRANSPARENT
 

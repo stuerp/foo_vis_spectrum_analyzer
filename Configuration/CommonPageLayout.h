@@ -1,5 +1,5 @@
 
-/** $VER: CommonPageLayout.h (2026.11.08) P. Stuer - Defines the layout of a configuration dialog page. **/
+/** $VER: CommonPageLayout.h (2026.12.06) P. Stuer - Defines the layout of a configuration dialog page. **/
 
 #pragma once
 
@@ -34,34 +34,40 @@
     #define Y_A38    Y_A37
 
     // Checkbox: Tool tips
-    #define W_A87    86
+    #define W_A87    80
     #define H_A87    H_CHB
     #define X_A87    X_A17
     #define Y_A87    Y_A38 + H_A38 + IY
 
     // Checkbox: Suppress mirror image
-    #define W_G19    86
+    #define W_G19    W_A87
     #define H_G19    H_CHB
     #define X_G19    X_A87
     #define Y_G19    Y_A87 + H_A87 + IY
 
     // Checkbox: Visualize during pause
-    #define W_A95    86
+    #define W_A95    90
     #define H_A95    H_CHB
     #define X_A95    X_A87 + W_A87 + IX
     #define Y_A95    Y_A87
 
     // Checkbox: Alternate fullscreen mode
-    #define W_A96    90
+    #define W_A96    W_A95
     #define H_A96    H_CHB
     #define X_A96    X_A95
     #define Y_A96    Y_A95 + H_A95 + IY
 
-    // Checkbox: Alternate fullscreen animation
-    #define W_G50    98
+    // Checkbox: Stop rendering when covered
+    #define W_G50    104
     #define H_G50    H_CHB
-    #define X_G50    X_A96 + W_A96 + IX
-    #define Y_G50    Y_A96
+    #define X_G50    X_A95 + W_A95 + IX
+    #define Y_G50    Y_A95
+
+    // Checkbox: Alternate fullscreen animation
+    #define W_G51    W_G50
+    #define H_G51    H_CHB
+    #define X_G51    X_G50
+    #define Y_G51    Y_G50 + H_G50 + IY
 
 #define W_B04  294
 #define H_B04   11 + H_A18 + IY + H_A38 + IY + H_A87 + IY + H_G19 + 7

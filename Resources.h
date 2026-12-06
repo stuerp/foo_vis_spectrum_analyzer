@@ -1,5 +1,5 @@
 
-/** $VER: Resources.h (2026.12.02) P. Stuer **/
+/** $VER: Resources.h (2026.12.06) P. Stuer **/
 
 #pragma once
 
@@ -264,11 +264,12 @@
 #define IDC_SMOOTHING_FACTOR_LBL        6060
 #define IDC_SMOOTHING_FACTOR            6062
 
-#define IDC_SHOW_TOOLTIPS               6070
-#define IDC_SUPPRESS_MIRROR_IMAGE       6072
-#define IDC_VISUALIZE_DURING_PAUSE      6074
-#define IDC_ALT_FULLSCREEN              6076
-#define IDC_ALT_FULLSCREEN_ANIMATION    6078
+#define IDC_SHOW_TOOLTIPS               6064
+#define IDC_SUPPRESS_MIRROR_IMAGE       6066
+#define IDC_VISUALIZE_DURING_PAUSE      6068
+#define IDC_STOP_RENDERING_WHEN_COVERED 6070
+#define IDC_ALT_FULLSCREEN              6072
+#define IDC_ALT_FULLSCREEN_ANIMATION    6074
 
 #pragma endregion
 

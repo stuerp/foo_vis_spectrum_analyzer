@@ -102,6 +102,7 @@ To create the component first build the x86 configuration and next the x64 confi
 
 v0.15.0.0-alpha2, 2026-12-xx
 
+- Added: Option `Stop rendering when covered`. Default is on.
 - Changed: Built with foobar2000 SDK 2026-12-03.
 
 You can read the full history [here](docs/History.md).

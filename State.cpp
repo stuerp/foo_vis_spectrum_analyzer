@@ -197,11 +197,12 @@ void state_t::Reset() noexcept
 
     _CustomGradientStops_Deprecated = gradient_t::GetBuiltIn(ColorScheme::Custom);
 
-    _ShowToolTipsAlways     = true;
-    _SuppressMirrorImage    = true;
-    _VisualizeDuringPause   = true;
-    _AltFullscreen          = false;
-    _AltFullscreenAnimation = true;
+    _ShowToolTipsAlways       = true;
+    _SuppressMirrorImage      = true;
+    _VisualizeDuringPause     = true;
+    _StopRenderingWhenCovered = true;
+    _AltFullscreen            = false;
+    _AltFullscreenAnimation   = true;
 
     // Artwork
     _NumArtworkColors = 10;
@@ -505,11 +506,12 @@ state_t & state_t::operator=(const state_t & other) noexcept
         _SmoothingMethod = other._SmoothingMethod;
         _SmoothingFactor = other._SmoothingFactor;
 
-        _ShowToolTipsAlways     = other._ShowToolTipsAlways;
-        _SuppressMirrorImage    = other._SuppressMirrorImage;
-        _VisualizeDuringPause   = other._VisualizeDuringPause;
-        _AltFullscreen          = other._AltFullscreen;
-        _AltFullscreenAnimation = other._AltFullscreenAnimation;
+        _ShowToolTipsAlways       = other._ShowToolTipsAlways;
+        _SuppressMirrorImage      = other._SuppressMirrorImage;
+        _VisualizeDuringPause     = other._VisualizeDuringPause;
+        _StopRenderingWhenCovered = other._StopRenderingWhenCovered;
+        _AltFullscreen            = other._AltFullscreen;
+        _AltFullscreenAnimation   = other._AltFullscreenAnimation;
 
         // Artwork
         _NumArtworkColors = other._NumArtworkColors;
@@ -1672,14 +1674,15 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
     }
 
     // Common
-    _SmoothingMethod        = std::clamp(Object.value("smoothingMethod",            _SmoothingMethod),          SmoothingMethod::Min,       SmoothingMethod::Max);
-    _SmoothingFactor        = std::clamp(Object.value("smoothingFactor",            _SmoothingFactor),          MinSmoothingFactor,         MaxSmoothingFactor);
+    _SmoothingMethod          = std::clamp(Object.value("smoothingMethod",            _SmoothingMethod),          SmoothingMethod::Min,       SmoothingMethod::Max);
+    _SmoothingFactor          = std::clamp(Object.value("smoothingFactor",            _SmoothingFactor),          MinSmoothingFactor,         MaxSmoothingFactor);
 
-    _ShowToolTipsAlways     = Object.value("showToolTipsAlways",                    _ShowToolTipsAlways);
-    _SuppressMirrorImage    = Object.value("suppressMirrorImage",                   _SuppressMirrorImage);
-    _VisualizeDuringPause   = Object.value("visualizeDuringPause",                  _VisualizeDuringPause);
-    _AltFullscreen          = Object.value("alternateFullscreenMode",               _AltFullscreen);
-    _AltFullscreenAnimation = Object.value("alternateFullscreenModeAnimation",      _AltFullscreenAnimation);
+    _ShowToolTipsAlways       = Object.value("showToolTipsAlways",                    _ShowToolTipsAlways);
+    _SuppressMirrorImage      = Object.value("suppressMirrorImage",                   _SuppressMirrorImage);
+    _VisualizeDuringPause     = Object.value("visualizeDuringPause",                  _VisualizeDuringPause);
+    _StopRenderingWhenCovered = Object.value("stopRenderingWhenCovered",              _StopRenderingWhenCovered);
+    _AltFullscreen            = Object.value("alternateFullscreenMode",               _AltFullscreen);
+    _AltFullscreenAnimation   = Object.value("alternateFullscreenModeAnimation",      _AltFullscreenAnimation);
 
     // Artwork
     const auto & Artwork = Object.value("artwork", json::object());
@@ -2035,6 +2038,7 @@ json state_t::ToJSON(bool isPreset) const
         { "showToolTipsAlways",                 _ShowToolTipsAlways },
         { "suppressMirrorImage",                _SuppressMirrorImage },
         { "visualizeDuringPause",               _VisualizeDuringPause },
+        { "stopRenderingWhenCovered",           _StopRenderingWhenCovered},
         { "alternateFullscreenMode",            _AltFullscreen },
         { "alternateFullscreenModeAnimation",   _AltFullscreenAnimation },
 

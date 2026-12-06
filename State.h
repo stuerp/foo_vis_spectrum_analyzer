@@ -1,5 +1,5 @@
 
-/** $VER: State.h (2026.11.23) P. Stuer **/
+/** $VER: State.h (2026.12.06) P. Stuer **/
 
 #pragma once
 
@@ -282,6 +282,7 @@ public:
         bool _ShowToolTipsAlways;                                       // True if tooltips should be displayed.
         bool _SuppressMirrorImage;                                      // True if the mirror image of the spectrum is not rendered.
         bool _VisualizeDuringPause;                                     // True if visualization should continue when playback is paused.
+        bool _StopRenderingWhenCovered;                                 // True if rendering should stop when the window is completely covered by other windows.
         bool _AltFullscreen;                                            // True if the alternate fullscreen mode is enabled.
         bool _AltFullscreenAnimation;                                   // True if the transition to fullscreen mode should be animated.
 
