@@ -5,7 +5,9 @@
 
 #include "OscilloscopeXY.h"
 
+#include "AmplitudeScaler.h"
 #include "Direct2D.h"
+#include "Support.h"
 
 #pragma hdrstop
 
@@ -256,7 +258,67 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
 
     if (SUCCEEDED(hr))
     {
-        WCHAR Text[6] = { };
+        // A grid mark, drawn on both sides of the center of both axes.
+        struct mark_t
+        {
+            FLOAT Position;             // Distance from the center, [0, 1]
+            WCHAR NegativeText[8];
+            WCHAR PositiveText[8];
+            bool HasXLabel;
+            bool HasYLabel;
+        };
+
+        std::vector<mark_t> Marks;
+
+        if (!_GraphOptions->HasYAxis())
+        {
+            for (FLOAT p = .2f; p < 1.01f; p += .2f)
+            {
+                mark_t Mark = { .Position = p, .HasXLabel = true, .HasYLabel = true };
+
+                ::StringCchPrintfW(Mark.NegativeText, _countof(Mark.NegativeText), L"%-.1f", -p);
+                ::StringCchPrintfW(Mark.PositiveText, _countof(Mark.PositiveText), L"%+.1f",  p);
+
+                Marks.push_back(Mark);
+            }
+        }
+        else
+        {
+            // The text format is prescaled so the font size is in the same units as the grid.
+            const FLOAT FontSize = (_YAxisTextStyle.TextFormat != nullptr) ? _YAxisTextStyle.TextFormat->GetFontSize() : 0.f;
+
+            FLOAT PrevXLabel = 2.f;
+            FLOAT PrevYLabel = 2.f;
+
+            const double Step = std::max(std::abs(_GraphOptions->_AmplitudeStep), 1.);
+            const int StepCount = (int) ((_GraphOptions->_AmplitudeHi - _GraphOptions->_AmplitudeLo) / Step);
+
+            // Work from the outside in so that crowded labels are dropped near the center.
+            for (int i = StepCount; i >= 0; --i)
+            {
+                const double Amplitude = _GraphOptions->_AmplitudeLo + (i * Step);
+                const FLOAT p = (FLOAT) _GraphOptions->ScaleAmplitude(ToMagnitude(Amplitude));
+
+                if (!((p > .001f) && (p < 1.001f)))
+                    continue;
+
+                mark_t Mark = { .Position = p };
+
+                ::StringCchPrintfW(Mark.NegativeText, _countof(Mark.NegativeText), L"%+d", (int) Amplitude);
+                ::StringCchPrintfW(Mark.PositiveText, _countof(Mark.PositiveText), L"%+d", (int) Amplitude);
+
+                Mark.HasXLabel = (PrevXLabel - p >= FontSize * 2.5f) && (p >= FontSize * 2.5f);
+                Mark.HasYLabel = (PrevYLabel - p >= FontSize * 1.3f) && (p >= FontSize * 1.3f);
+
+                if (Mark.HasXLabel)
+                    PrevXLabel = p;
+
+                if (Mark.HasYLabel)
+                    PrevYLabel = p;
+
+                Marks.push_back(Mark);
+            }
+        }
 
         _DeviceContext->SetTarget(_StaticContent.Get());
 
@@ -269,7 +331,8 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
         {
             D2D1_RECT_F TextRect = { -1.f, 0.01f, 1.f, 1.f };
 
-            if (_GraphOptions->HasXAxis() || _GraphOptions->HasYAxis())
+            // The center only represents 0.0 when the amplitude axis is not scaled.
+            if (_GraphOptions->HasXAxis() && !_GraphOptions->HasYAxis())
             {
                 _XAxisTextStyle.SetHorizontalAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                 _XAxisTextStyle.SetVerticalAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
@@ -286,8 +349,10 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
 
         _XAxisTextStyle.SetVerticalAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
 
-        for (FLOAT x = .2f; x < 1.01f; x += .2f)
+        for (const auto & Mark : Marks)
         {
+            const FLOAT x = Mark.Position;
+
             // Draw the vertical grid line.
             if (_VerticalGridLineStyle.IsEnabled())
             {
@@ -295,23 +360,21 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
                 _DeviceContext->DrawLine(D2D1::Point2F(-x, -1.f), D2D1::Point2F(-x, 1.f), _VerticalGridLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
             }
 
-            if (_GraphOptions->HasXAxis())
+            if (_GraphOptions->HasXAxis() && Mark.HasXLabel)
             {
                 // Draw the negative X label.
                 _XAxisTextStyle.SetHorizontalAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
 
                 D2D1_RECT_F TextRect = { -x + 0.01f, 0.01f, 0.f, 1.f };
 
-                ::StringCchPrintfW(Text, _countof(Text), L"%-.1f", -x);
-                _DeviceContext->DrawText(Text, (UINT32) ::wcslen(Text), _XAxisTextStyle.TextFormat.Get(), TextRect, _XAxisTextStyle.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                _DeviceContext->DrawText(Mark.NegativeText, (UINT32) ::wcslen(Mark.NegativeText), _XAxisTextStyle.TextFormat.Get(), TextRect, _XAxisTextStyle.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
 
                 // Draw the positive X label.
                 _XAxisTextStyle.SetHorizontalAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
 
                 TextRect = { 0.f, 0.01f, x - 0.01f, 1.f };
 
-                ::StringCchPrintfW(Text, _countof(Text), L"%+.1f", x);
-                _DeviceContext->DrawText(Text, (UINT32) ::wcslen(Text), _XAxisTextStyle.TextFormat.Get(), TextRect, _XAxisTextStyle.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                _DeviceContext->DrawText(Mark.PositiveText, (UINT32) ::wcslen(Mark.PositiveText), _XAxisTextStyle.TextFormat.Get(), TextRect, _XAxisTextStyle.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
             }
         }
 
@@ -320,8 +383,10 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
 
         _YAxisTextStyle.SetHorizontalAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
 
-        for (FLOAT y = .2f; y < 1.01f; y += .2f)
+        for (const auto & Mark : Marks)
         {
+            const FLOAT y = Mark.Position;
+
             // Draw the horizontal grid line.
             if (_HorizontalGridLineStyle.IsEnabled())
             {
@@ -329,23 +394,21 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
                 _DeviceContext->DrawLine(D2D1::Point2F(-1.f, -y), D2D1::Point2F(1.f, -y), _HorizontalGridLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
             }
 
-            if (_GraphOptions->HasYAxis())
+            if (_GraphOptions->HasYAxis() && Mark.HasYLabel)
             {
                 // Draw the negative y label.
                 _YAxisTextStyle.SetVerticalAlignment(DWRITE_PARAGRAPH_ALIGNMENT_FAR);
 
                 D2D1_RECT_F TextRect = { 0.01f, y - 0.01f, 1.f, -1.f };
 
-                ::StringCchPrintfW(Text, _countof(Text), L"%-.1f", -y);
-                _DeviceContext->DrawText(Text, (UINT32) ::wcslen(Text), _YAxisTextStyle.TextFormat.Get(), TextRect, _YAxisTextStyle.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                _DeviceContext->DrawText(Mark.NegativeText, (UINT32) ::wcslen(Mark.NegativeText), _YAxisTextStyle.TextFormat.Get(), TextRect, _YAxisTextStyle.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
 
                 // Draw the positive y label.
                 _YAxisTextStyle.SetVerticalAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
 
                 TextRect = { 0.01f, -y + 0.01f, 1.f, 0.f };
 
-                ::StringCchPrintfW(Text, _countof(Text), L"%+.1f", y);
-                _DeviceContext->DrawText(Text, (UINT32) ::wcslen(Text), _YAxisTextStyle.TextFormat.Get(), TextRect, _YAxisTextStyle.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                _DeviceContext->DrawText(Mark.PositiveText, (UINT32) ::wcslen(Mark.PositiveText), _YAxisTextStyle.TextFormat.Get(), TextRect, _YAxisTextStyle.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
             }
         }
 
@@ -414,18 +477,64 @@ HRESULT oscilloscope_xy_t::CreateSignalGeometry(const audio_chunk & chunk, ComPt
 
             hr = Geometry->Open(Sink.GetAddressOf());
 
-            auto x = (FLOAT) std::clamp(Frames[Channel1] * _State._XInputGain, -1., 1.);
-            auto y = (FLOAT) std::clamp(Frames[Channel2] * _State._YInputGain, -1., 1.);
+            amplitude_scaler_t Scaler;
 
-            Sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_HOLLOW);
+            switch (_GraphOptions->_YAxisMode)
+            {
+                case YAxisMode::None:
+                    Scaler.SetNormalizedMode();
+                    break;
+
+                case YAxisMode::Decibels:
+                    Scaler.SetDecibelMode(_GraphOptions->_AmplitudeLo, _GraphOptions->_AmplitudeHi);
+                    break;
+
+                case YAxisMode::Linear:
+                    Scaler.SetLinearMode(_GraphOptions->_AmplitudeLo, _GraphOptions->_AmplitudeHi, _GraphOptions->_Gamma, _GraphOptions->_UseAbsolute);
+                    break;
+            }
+
+            // Scales a sample to [-1, 1], keeping its sign.
+            const auto ScaleSample = [this, &Scaler](const double sample) noexcept -> FLOAT
+            {
+                double Value = Scaler(sample);
+
+                if (std::isnan(Value)) // Happens when the lowest and highest amplitude are equal.
+                    return 0.f;
+
+                // The decibel and linear scalers return a magnitude.
+                if (_GraphOptions->HasYAxis())
+                    Value = std::copysign(std::clamp(Value, 0., 1.), sample);
+
+                return (FLOAT) std::clamp(Value, -1., 1.);
+            };
+
+            // A rotated square does not fit in the viewport. Keep the signal inside the inscribed circle in that case.
+            const bool LimitRadius = (std::fmod(_State._Rotation, 90.f) != 0.f);
+
+            const auto GetPoint = [&](const size_t i) noexcept -> D2D1_POINT_2F
+            {
+                FLOAT x = ScaleSample((double) Frames[Channel1 + i] * _State._XInputGain);
+                FLOAT y = ScaleSample((double) Frames[Channel2 + i] * _State._YInputGain);
+
+                if (LimitRadius)
+                {
+                    const FLOAT Radius = std::hypot(x, y);
+
+                    if (Radius > 1.f)
+                    {
+                        x /= Radius;
+                        y /= Radius;
+                    }
+                }
+
+                return D2D1::Point2F(x, y);
+            };
+
+            Sink->BeginFigure(GetPoint(0), D2D1_FIGURE_BEGIN_HOLLOW);
 
             for (size_t i = ChannelCount; i < FrameCount; i += ChannelCount)
-            {
-                x = (FLOAT) std::clamp(Frames[Channel1 + i] * _State._XInputGain, -1., 1.);
-                y = (FLOAT) std::clamp(Frames[Channel2 + i] * _State._YInputGain, -1., 1.);
-
-                Sink->AddLine(D2D1::Point2F(x, y));
-            }
+                Sink->AddLine(GetPoint(i));
 
             Sink->EndFigure(D2D1_FIGURE_END_OPEN);
 

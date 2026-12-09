@@ -380,7 +380,7 @@ void graphs_page_t::UpdateControls() noexcept
         SetDouble(IDC_GAMMA, Options._Gamma, 0, 1);
 
         // Enable / Disable the required controls.
-        const bool SupportsAmplitudeAxis = !(IsOscilloscopeXY || IsGoniometer || IsBitMeter);
+        const bool SupportsAmplitudeAxis = !(IsGoniometer || IsBitMeter);
 
         GetDlgItem(IDC_Y_AXIS_MODE) .EnableWindow(SupportsAmplitudeAxis);
 
@@ -956,18 +956,8 @@ void graphs_page_t::InitializeYAxisMode() noexcept
 
     w.ResetContent();
 
-    if (!((_State->_VisualizationType == VisualizationType::Oscilloscope) && _State->_XYMode))
-    {
-        for (const auto & x : { L"None", L"Decibel", L"Linear/n-th root" })
-            w.AddString(x);
-    }
-    else
-    {
-        for (const auto & x : { L"Off", L"On" })
-            w.AddString(x);
-
-        _State->_GraphOptions[_SelectedGraph]._YAxisMode = (YAxisMode) std::clamp((int) _State->_GraphOptions[_SelectedGraph]._YAxisMode, 0, 1);
-    }
+    for (const auto & x : { L"None", L"Decibel", L"Linear/n-th root" })
+        w.AddString(x);
 
     w.SetCurSel((int) _State->_GraphOptions[_SelectedGraph]._YAxisMode);
 }
