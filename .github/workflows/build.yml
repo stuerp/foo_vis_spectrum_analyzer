@@ -38,7 +38,7 @@ jobs:
         shell: pwsh
         env:
           # Extra include paths that the SDK projects don't set themselves.
-          CL: /I${{ github.workspace }}\sdk\foobar2000 /I${{ github.workspace }}\3rdParty\WTL10_10320\Include
+          CL: /I${{ github.workspace }}\sdk /I${{ github.workspace }}\sdk\foobar2000/I${{ github.workspace }}\3rdParty\WTL10_10320\Include
         run: |
           foreach ($arch in 'x86', 'x64') {
             # PlatformToolset: Columns UI SDK asks for v143, so force v145 everywhere.
