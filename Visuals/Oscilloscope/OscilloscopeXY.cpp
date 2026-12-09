@@ -307,8 +307,8 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
                 ::StringCchPrintfW(Mark.NegativeText, _countof(Mark.NegativeText), L"%+d", (int) Amplitude);
                 ::StringCchPrintfW(Mark.PositiveText, _countof(Mark.PositiveText), L"%+d", (int) Amplitude);
 
-                Mark.HasXLabel = (PrevXLabel - p >= FontSize * 2.5f) && (p >= FontSize * 2.5f);
-                Mark.HasYLabel = (PrevYLabel - p >= FontSize * 1.3f) && (p >= FontSize * 1.3f);
+                Mark.HasXLabel = (PrevXLabel - p >= FontSize * 1.25f) && (p >= FontSize * 1.25f);
+                Mark.HasYLabel = (PrevYLabel - p >= FontSize * .65f) && (p >= FontSize * 1.3f);
 
                 if (Mark.HasXLabel)
                     PrevXLabel = p;
@@ -327,94 +327,89 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
         _DeviceContext->SetTransform(_ScaleTransform);
         _DeviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED); // Prevent line blurring
 
-        // Draw the X-axis, Y-axis and the center label.
+        // With a scaled amplitude axis the origin is in the bottom left corner. Without one it is in the center.
+        const bool IsScaled = _GraphOptions->HasYAxis();
+
+        const auto DrawVerticalGridLine = [this](FLOAT x) noexcept
         {
-            D2D1_RECT_F TextRect = { -1.f, 0.01f, 1.f, 1.f };
-
-            // The center only represents 0.0 when the amplitude axis is not scaled.
-            if (_GraphOptions->HasXAxis() && !_GraphOptions->HasYAxis())
-            {
-                _XAxisTextStyle.SetHorizontalAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-                _XAxisTextStyle.SetVerticalAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-
-                _DeviceContext->DrawText(L"0.0", 3, _XAxisTextStyle.TextFormat.Get(), TextRect, _XAxisTextStyle.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            }
-
-            if (_GraphOptions->HasXAxis())
-                _DeviceContext->DrawLine(D2D1::Point2F(-1.f,  0.f), D2D1::Point2F(1.f, 0.f), _XAxisLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
-
-            if (_GraphOptions->HasYAxis())
-                _DeviceContext->DrawLine(D2D1::Point2F( 0.f, -1.f), D2D1::Point2F(0.f, 1.f), _YAxisLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
-        }
-
-        _XAxisTextStyle.SetVerticalAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-
-        for (const auto & Mark : Marks)
-        {
-            const FLOAT x = Mark.Position;
-
-            // Draw the vertical grid line.
             if (_VerticalGridLineStyle.IsEnabled())
-            {
-                _DeviceContext->DrawLine(D2D1::Point2F( x, -1.f), D2D1::Point2F( x, 1.f), _VerticalGridLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
-                _DeviceContext->DrawLine(D2D1::Point2F(-x, -1.f), D2D1::Point2F(-x, 1.f), _VerticalGridLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
-            }
+                _DeviceContext->DrawLine(D2D1::Point2F(x, -1.f), D2D1::Point2F(x, 1.f), _VerticalGridLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
+        };
 
-            if (_GraphOptions->HasXAxis() && Mark.HasXLabel)
-            {
-                // Draw the negative X label.
-                _XAxisTextStyle.SetHorizontalAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+        const auto DrawHorizontalGridLine = [this](FLOAT y) noexcept
+        {
+            if (_HorizontalGridLineStyle.IsEnabled())
+                _DeviceContext->DrawLine(D2D1::Point2F(-1.f, y), D2D1::Point2F(1.f, y), _HorizontalGridLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
+        };
 
-                D2D1_RECT_F TextRect = { -x + 0.01f, 0.01f, 0.f, 1.f };
+        const auto DrawLabel = [this](const WCHAR * text, style_t & style, const D2D1_RECT_F & rect, DWRITE_TEXT_ALIGNMENT horizontal, DWRITE_PARAGRAPH_ALIGNMENT vertical) noexcept
+        {
+            style.SetHorizontalAlignment(horizontal);
+            style.SetVerticalAlignment(vertical);
 
-                _DeviceContext->DrawText(Mark.NegativeText, (UINT32) ::wcslen(Mark.NegativeText), _XAxisTextStyle.TextFormat.Get(), TextRect, _XAxisTextStyle.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            _DeviceContext->DrawText(text, (UINT32) ::wcslen(text), style.TextFormat.Get(), rect, style.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        };
 
-                // Draw the positive X label.
-                _XAxisTextStyle.SetHorizontalAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-
-                TextRect = { 0.f, 0.01f, x - 0.01f, 1.f };
-
-                _DeviceContext->DrawText(Mark.PositiveText, (UINT32) ::wcslen(Mark.PositiveText), _XAxisTextStyle.TextFormat.Get(), TextRect, _XAxisTextStyle.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            }
-        }
-
-        if (!_GraphOptions->HasXAxis())
-            _DeviceContext->DrawLine(D2D1::Point2F(0.f, -1.f), D2D1::Point2F(0.f, 1.f), _VerticalGridLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
-
-        _YAxisTextStyle.SetHorizontalAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-
+        // Draw the grid.
         for (const auto & Mark : Marks)
         {
-            const FLOAT y = Mark.Position;
+            const FLOAT p = Mark.Position;
 
-            // Draw the horizontal grid line.
-            if (_HorizontalGridLineStyle.IsEnabled())
+            if (IsScaled)
             {
-                _DeviceContext->DrawLine(D2D1::Point2F(-1.f,  y), D2D1::Point2F(1.f,  y), _HorizontalGridLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
-                _DeviceContext->DrawLine(D2D1::Point2F(-1.f, -y), D2D1::Point2F(1.f, -y), _HorizontalGridLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
+                DrawVerticalGridLine((2.f * p) - 1.f);
+                DrawHorizontalGridLine(1.f - (2.f * p));
             }
-
-            if (_GraphOptions->HasYAxis() && Mark.HasYLabel)
+            else
             {
-                // Draw the negative y label.
-                _YAxisTextStyle.SetVerticalAlignment(DWRITE_PARAGRAPH_ALIGNMENT_FAR);
-
-                D2D1_RECT_F TextRect = { 0.01f, y - 0.01f, 1.f, -1.f };
-
-                _DeviceContext->DrawText(Mark.NegativeText, (UINT32) ::wcslen(Mark.NegativeText), _YAxisTextStyle.TextFormat.Get(), TextRect, _YAxisTextStyle.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-
-                // Draw the positive y label.
-                _YAxisTextStyle.SetVerticalAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-
-                TextRect = { 0.01f, -y + 0.01f, 1.f, 0.f };
-
-                _DeviceContext->DrawText(Mark.PositiveText, (UINT32) ::wcslen(Mark.PositiveText), _YAxisTextStyle.TextFormat.Get(), TextRect, _YAxisTextStyle.Brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                DrawVerticalGridLine( p);
+                DrawVerticalGridLine(-p);
+                DrawHorizontalGridLine( p);
+                DrawHorizontalGridLine(-p);
             }
         }
 
-        if (!_GraphOptions->HasYAxis())
-            _DeviceContext->DrawLine(D2D1::Point2F(-1.f, 0.f), D2D1::Point2F(1.f, 0.f), _HorizontalGridLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
+        // Draw the X-axis and Y-axis on top of the grid. Keep them one pixel inside the edge so they are not clipped.
+        {
+            const FLOAT Edge = 1.f - (1.f / std::max(_HalfSide, 1.f));
 
+            const FLOAT x = IsScaled ? -Edge : 0.f;
+            const FLOAT y = IsScaled ?  Edge : 0.f;
+
+            _DeviceContext->DrawLine(D2D1::Point2F(-1.f, y), D2D1::Point2F(1.f, y), _XAxisLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
+            _DeviceContext->DrawLine(D2D1::Point2F(x, -1.f), D2D1::Point2F(x, 1.f), _YAxisLineStyle.Brush.Get(), 1.f, _StaticStrokeStyle.Get());
+        }
+
+        // Draw the labels.
+        if (!IsScaled && _GraphOptions->HasXAxis())
+        {
+            DrawLabel(L"0.0", _XAxisTextStyle, { -1.f, .01f, 1.f, 1.f }, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+
+            for (const auto & Mark : Marks)
+            {
+                const FLOAT x = Mark.Position;
+
+                DrawLabel(Mark.NegativeText, _XAxisTextStyle, { -x + .01f, .01f, 0.f, 1.f }, DWRITE_TEXT_ALIGNMENT_LEADING,  DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                DrawLabel(Mark.PositiveText, _XAxisTextStyle, { 0.f, .01f, x - .01f, 1.f },  DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+            }
+        }
+
+        if (IsScaled)
+        {
+            const FLOAT FontSize = (_YAxisTextStyle.TextFormat != nullptr) ? _YAxisTextStyle.TextFormat->GetFontSize() : 0.f;
+
+            for (const auto & Mark : Marks)
+            {
+                const FLOAT x = (2.f * Mark.Position) - 1.f;
+                const FLOAT y = 1.f - (2.f * Mark.Position);
+
+                if (_GraphOptions->HasXAxis() && Mark.HasXLabel)
+                    DrawLabel(Mark.PositiveText, _XAxisTextStyle, { x - (FontSize * 4.f), 1.f - (FontSize * 1.5f), x - .01f, 1.f - .01f }, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_FAR);
+
+                if (Mark.HasYLabel)
+                    DrawLabel(Mark.PositiveText, _YAxisTextStyle, { -1.f + .02f, y + .01f, -1.f + (FontSize * 4.f), y + (FontSize * 1.5f) }, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+            }
+        }
         _DeviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
 
         _DeviceContext->SetTransform(D2D1::Matrix3x2F::Identity());
@@ -494,7 +489,7 @@ HRESULT oscilloscope_xy_t::CreateSignalGeometry(const audio_chunk & chunk, ComPt
                     break;
             }
 
-            // Scales a sample to [-1, 1], keeping its sign.
+            // Scales a sample according to the amplitude axis.
             const auto ScaleSample = [this, &Scaler](const double sample) noexcept -> FLOAT
             {
                 double Value = Scaler(sample);
@@ -502,11 +497,8 @@ HRESULT oscilloscope_xy_t::CreateSignalGeometry(const audio_chunk & chunk, ComPt
                 if (std::isnan(Value)) // Happens when the lowest and highest amplitude are equal.
                     return 0.f;
 
-                // The decibel and linear scalers return a magnitude.
-                if (_GraphOptions->HasYAxis())
-                    Value = std::copysign(std::clamp(Value, 0., 1.), sample);
-
-                return (FLOAT) std::clamp(Value, -1., 1.);
+                // The decibel and linear scalers return a magnitude in [0, 1], like in the normal oscilloscope.
+                return (FLOAT) std::clamp(Value, _GraphOptions->HasYAxis() ? 0. : -1., 1.);
             };
 
             // A rotated square does not fit in the viewport. Keep the signal inside the inscribed circle in that case.
@@ -516,6 +508,13 @@ HRESULT oscilloscope_xy_t::CreateSignalGeometry(const audio_chunk & chunk, ComPt
             {
                 FLOAT x = ScaleSample((double) Frames[Channel1 + i] * _State._XInputGain);
                 FLOAT y = ScaleSample((double) Frames[Channel2 + i] * _State._YInputGain);
+
+                // Move the origin to the bottom left corner so that loud samples end up in the top right.
+                if (_GraphOptions->HasYAxis())
+                {
+                    x = (2.f * x) - 1.f;
+                    y = 1.f - (2.f * y);
+                }
 
                 if (LimitRadius)
                 {
