@@ -1,0 +1,68 @@
+# Put this file at .github/workflows/build.yml in your fork.
+name: Build component
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      # The solution expects its dependencies in folders NEXT TO the repo.
+      - uses: actions/checkout@v6
+        with:
+          path: foo_vis_spectrum_analyzer
+
+      - uses: actions/checkout@v6
+        with:
+          repository: reupen/columns_ui-sdk
+          ref: v8.0.0
+          path: 3rdParty/columns_ui_sdk
+
+      - uses: actions/checkout@v6
+        with:
+          repository: Win32-WTL/WTL
+          path: wtl-repo
+
+      - name: Unpack WTL and download the foobar2000 SDK
+        shell: pwsh
+        run: |
+          Expand-Archive wtl-repo\Releases\WTL10_10320_Final.zip 3rdParty\WTL10_10320
+          curl.exe -fL -o sdk.7z https://www.foobar2000.org/downloads/SDK-2026-09-17.7z
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          7z x sdk.7z -osdk
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build x86 and x64
+        shell: pwsh
+        env:
+          # Extra include paths that the SDK projects don't set themselves.
+          CL: /I${{ github.workspace }}\sdk\foobar2000 /I${{ github.workspace }}\3rdParty\WTL10_10320\Include
+        run: |
+          foreach ($arch in 'x86', 'x64') {
+            # PlatformToolset: Columns UI SDK asks for v143, so force v145 everywhere.
+            # OutDir: the linker expects columns_ui_sdk.lib in this folder.
+            # PostBuild: the repo's script only packages if foobar2000 is installed.
+            msbuild foo_vis_spectrum_analyzer\foo_vis_spectrum_analyzer.sln /m `
+              /p:Configuration=Release `
+              /p:Platform=$arch `
+              /p:PlatformToolset=v145 `
+              "/p:OutDir=$env:GITHUB_WORKSPACE\out\$arch-Release\" `
+              /p:PostBuildEventUseInBuild=false
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package\x64 | Out-Null
+          Copy-Item out\x86-Release\foo_vis_spectrum_analyzer.dll package\
+          Copy-Item out\x64-Release\foo_vis_spectrum_analyzer.dll package\x64\
+          Compress-Archive -Path package\* -DestinationPath foo_vis_spectrum_analyzer.fb2k-component
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: foo_vis_spectrum_analyzer
+          path: foo_vis_spectrum_analyzer.fb2k-component
+          if-no-files-found: error
