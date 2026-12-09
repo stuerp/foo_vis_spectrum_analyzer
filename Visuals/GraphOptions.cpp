@@ -21,6 +21,8 @@ void graph_options_t::Reset() noexcept
 
     _ChannelPair             = ChannelPair::FrontLeftRight;
     _SwapChannels            = false;
+    _InvertLeftChannel       = false;
+    _InvertRightChannel      = false;
 
     _HorizontalAlignment     = HorizontalAlignment::Center;
     _VerticalAlignment       = VerticalAlignment::Center;
@@ -101,6 +103,8 @@ graph_options_t graph_options_t::FromJSON(const json & object) noexcept
         Options._ActiveChannelMask       = std::clamp((uint32_t) object.value("channels", Options._ActiveChannelMask), (uint32_t) Channels::None, (uint32_t) Channels::All);
         Options._ChannelPair             = std::clamp((ChannelPair) object.value("channelPair", Options._ChannelPair), ChannelPair::Min, ChannelPair::Max);
         Options._SwapChannels            = object.value("swapChannels", Options._SwapChannels);
+        Options._InvertLeftChannel       = object.value("invertLeftChannel", Options._InvertLeftChannel);
+        Options._InvertRightChannel      = object.value("invertRightChannel", Options._InvertRightChannel);
 
         const auto & Layout = object.value("layout", json::object());
         {
@@ -178,6 +182,8 @@ json graph_options_t::ToJSON() const noexcept
             { "channels", _ActiveChannelMask },
             { "channelPair", _ChannelPair },
             { "swapChannels", _SwapChannels },
+            { "invertLeftChannel", _InvertLeftChannel },
+            { "invertRightChannel", _InvertRightChannel },
 
             { "layout",
                 json::object

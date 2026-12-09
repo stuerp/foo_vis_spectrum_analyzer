@@ -90,4 +90,7 @@ style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
     combobox                                        IDC_CHANNEL_PAIRS,              X_C51, Y_C51,     W_C51, H_C51, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
     control     "Swap channels",                    IDC_SWAP_CHANNELS,              "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C53, Y_C53, W_C53, H_C53
+
+    control     "Invert left channel",              IDC_INVERT_LEFT_CHANNEL,        "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C54, Y_C54, W_C54, H_C54
+    control     "Invert right channel",             IDC_INVERT_RIGHT_CHANNEL,       "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C55, Y_C55, W_C55, H_C55
 }

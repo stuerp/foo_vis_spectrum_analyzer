@@ -356,6 +356,9 @@
 
 #define IDC_SWAP_CHANNELS               5144
 
+#define IDC_INVERT_LEFT_CHANNEL         5146
+#define IDC_INVERT_RIGHT_CHANNEL        5148
+
 #pragma endregion
 
 #pragma region X axis

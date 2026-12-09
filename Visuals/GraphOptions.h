@@ -52,6 +52,8 @@ public:
 
         _ChannelPair             = other._ChannelPair;
         _SwapChannels            = other._SwapChannels;
+        _InvertLeftChannel       = other._InvertLeftChannel;
+        _InvertRightChannel      = other._InvertRightChannel;
 
         _HorizontalAlignment     = other._HorizontalAlignment;
         _VerticalAlignment       = other._VerticalAlignment;
@@ -114,6 +116,8 @@ public:
 
     ChannelPair _ChannelPair;
     bool _SwapChannels;                         // True if the channels of a channel pair should be swapped.
+    bool _InvertLeftChannel;                    // True if the polarity of the left channel of a channel pair should be flipped.
+    bool _InvertRightChannel;                   // True if the polarity of the right channel of a channel pair should be flipped.
 
     HorizontalAlignment _HorizontalAlignment;   // Horizonal alignment of a visualization in the graph area.
     VerticalAlignment _VerticalAlignment;       // Vertical alignment of a visualization in the graph area.

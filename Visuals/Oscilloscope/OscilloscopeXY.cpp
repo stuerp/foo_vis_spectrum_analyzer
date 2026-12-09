@@ -264,9 +264,11 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
             FLOAT Position;             // Distance from the center, [0, 1]
             WCHAR NegativeText[8];
             WCHAR PositiveText[8];
-            bool HasXLabel;
-            bool HasYLabel;
+            bool HasLabel;              // True if this mark is labeled. The X and the Y axis always label the same marks.
         };
+
+        // Maximum number of labels on an axis with an amplitude scale.
+        constexpr size_t MaxLabelCount = 8;
 
         std::vector<mark_t> Marks;
 
@@ -274,7 +276,7 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
         {
             for (FLOAT p = .2f; p < 1.01f; p += .2f)
             {
-                mark_t Mark = { .Position = p, .HasXLabel = true, .HasYLabel = true };
+                mark_t Mark = { .Position = p, .HasLabel = true };
 
                 ::StringCchPrintfW(Mark.NegativeText, _countof(Mark.NegativeText), L"%-.1f", -p);
                 ::StringCchPrintfW(Mark.PositiveText, _countof(Mark.PositiveText), L"%+.1f",  p);
@@ -284,16 +286,14 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
         }
         else
         {
-            // The text format is prescaled so the font size is in the same units as the grid.
-            const FLOAT FontSize = (_YAxisTextStyle.TextFormat != nullptr) ? _YAxisTextStyle.TextFormat->GetFontSize() : 0.f;
-
-            FLOAT PrevXLabel = 2.f;
-            FLOAT PrevYLabel = 2.f;
+            // The text formats are prescaled so the font size is in the same units as the grid.
+            const FLOAT XFontSize = (_XAxisTextStyle.TextFormat != nullptr) ? _XAxisTextStyle.TextFormat->GetFontSize() : 0.f;
+            const FLOAT YFontSize = (_YAxisTextStyle.TextFormat != nullptr) ? _YAxisTextStyle.TextFormat->GetFontSize() : 0.f;
 
             const double Step = std::max(std::abs(_GraphOptions->_AmplitudeStep), 1.);
             const int StepCount = (int) ((_GraphOptions->_AmplitudeHi - _GraphOptions->_AmplitudeLo) / Step);
 
-            // Work from the outside in so that crowded labels are dropped near the center.
+            // Collect the marks from the outside in so that crowded labels are dropped near the center.
             for (int i = StepCount; i >= 0; --i)
             {
                 const double Amplitude = _GraphOptions->_AmplitudeLo + (i * Step);
@@ -307,16 +307,29 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
                 ::StringCchPrintfW(Mark.NegativeText, _countof(Mark.NegativeText), L"%+d", (int) Amplitude);
                 ::StringCchPrintfW(Mark.PositiveText, _countof(Mark.PositiveText), L"%+d", (int) Amplitude);
 
-                Mark.HasXLabel = (PrevXLabel - p >= FontSize * 1.25f) && (p >= FontSize * 1.25f);
-                Mark.HasYLabel = (PrevYLabel - p >= FontSize * .65f) && (p >= FontSize * 1.3f);
-
-                if (Mark.HasXLabel)
-                    PrevXLabel = p;
-
-                if (Mark.HasYLabel)
-                    PrevYLabel = p;
-
                 Marks.push_back(Mark);
+            }
+
+            // Decide which marks get a label. This is done once for both axes so that they always show the same numbers.
+            // At most MaxLabelCount marks are labeled, evenly spread and starting at the outermost mark. A label is also dropped when it would overlap its neighbor
+            // or the labels of the other axis near the origin. The widest labels, those of the X axis, determine how much room a label needs.
+            {
+                const FLOAT FontSize = std::max(XFontSize, YFontSize);
+                const size_t Stride  = std::max<size_t>(1, (Marks.size() + (MaxLabelCount - 1)) / MaxLabelCount);
+
+                FLOAT PrevLabel = 2.f;
+
+                for (size_t i = 0; i < Marks.size(); i += Stride)
+                {
+                    mark_t & Mark = Marks[i];
+
+                    if ((PrevLabel - Mark.Position >= FontSize * 1.25f) && (Mark.Position >= FontSize * 1.3f))
+                    {
+                        Mark.HasLabel = true;
+
+                        PrevLabel = Mark.Position;
+                    }
+                }
             }
         }
 
@@ -381,33 +394,54 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
         }
 
         // Draw the labels.
-        if (!IsScaled && _GraphOptions->HasXAxis())
+        if (!IsScaled)
         {
-            DrawLabel(L"0.0", _XAxisTextStyle, { -1.f, .01f, 1.f, 1.f }, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-
-            for (const auto & Mark : Marks)
+            // X-axis labels: along the horizontal axis, each one just inside its vertical grid line.
+            if (_GraphOptions->HasXAxis())
             {
-                const FLOAT x = Mark.Position;
+                DrawLabel(L"0.0", _XAxisTextStyle, { -1.f, .01f, 1.f, 1.f }, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
 
-                DrawLabel(Mark.NegativeText, _XAxisTextStyle, { -x + .01f, .01f, 0.f, 1.f }, DWRITE_TEXT_ALIGNMENT_LEADING,  DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-                DrawLabel(Mark.PositiveText, _XAxisTextStyle, { 0.f, .01f, x - .01f, 1.f },  DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                for (const auto & Mark : Marks)
+                {
+                    const FLOAT x = Mark.Position;
+
+                    DrawLabel(Mark.NegativeText, _XAxisTextStyle, { -x + .01f, .01f, 0.f, 1.f }, DWRITE_TEXT_ALIGNMENT_LEADING,  DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                    DrawLabel(Mark.PositiveText, _XAxisTextStyle, { 0.f, .01f, x - .01f, 1.f },  DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                }
+            }
+
+            // Y-axis labels: along the vertical axis, each one just inside its horizontal grid line (the mirror image of the X-axis labels).
+            // The vertical axis of the plot points down (a positive sample is drawn below the center), so the label below the center is the positive one.
+            // There is no amplitude axis in this mode so the style of the Y-axis text decides if the labels are shown.
+            if (_YAxisTextStyle.IsEnabled())
+            {
+                for (const auto & Mark : Marks)
+                {
+                    const FLOAT y = Mark.Position;
+
+                    DrawLabel(Mark.NegativeText, _YAxisTextStyle, { .01f, -y + .01f, 1.f, 0.f }, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                    DrawLabel(Mark.PositiveText, _YAxisTextStyle, { .01f, 0.f, 1.f, y - .01f },  DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_FAR);
+                }
             }
         }
-
-        if (IsScaled)
+        else
         {
-            const FLOAT FontSize = (_YAxisTextStyle.TextFormat != nullptr) ? _YAxisTextStyle.TextFormat->GetFontSize() : 0.f;
+            const FLOAT XFontSize = (_XAxisTextStyle.TextFormat != nullptr) ? _XAxisTextStyle.TextFormat->GetFontSize() : 0.f;
+            const FLOAT YFontSize = (_YAxisTextStyle.TextFormat != nullptr) ? _YAxisTextStyle.TextFormat->GetFontSize() : 0.f;
 
             for (const auto & Mark : Marks)
             {
+                if (!Mark.HasLabel)
+                    continue;
+
                 const FLOAT x = (2.f * Mark.Position) - 1.f;
                 const FLOAT y = 1.f - (2.f * Mark.Position);
 
-                if (_GraphOptions->HasXAxis() && Mark.HasXLabel)
-                    DrawLabel(Mark.PositiveText, _XAxisTextStyle, { x - (FontSize * 4.f), 1.f - (FontSize * 1.5f), x - .01f, 1.f - .01f }, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_FAR);
+                // The X and Y labels are mirror images of each other (across the diagonal through the origin): same gap to the edge, same gap to the grid line.
+                if (_GraphOptions->HasXAxis())
+                    DrawLabel(Mark.PositiveText, _XAxisTextStyle, { x - (XFontSize * 4.f), 1.f - (XFontSize * 1.5f), x - .01f, 1.f - .01f }, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_FAR);
 
-                if (Mark.HasYLabel)
-                    DrawLabel(Mark.PositiveText, _YAxisTextStyle, { -1.f + .02f, y + .01f, -1.f + (FontSize * 4.f), y + (FontSize * 1.5f) }, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                DrawLabel(Mark.PositiveText, _YAxisTextStyle, { -1.f + .01f, y + .01f, -1.f + (YFontSize * 4.f), y + (YFontSize * 1.5f) }, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
             }
         }
         _DeviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
@@ -454,8 +488,13 @@ HRESULT oscilloscope_xy_t::CreateSignalGeometry(const audio_chunk & chunk, ComPt
     if (FrameCount < 2)
         return S_FALSE;
 
-    size_t Channel1 = (size_t) std::countr_zero(ChannelMask);         // Index of the channel 1 sample in the audio chunk.
-    size_t Channel2 = (size_t) (31 - std::countl_zero(ChannelMask));  // Index of the channel 2 sample in the audio chunk.
+    // The samples of a frame are stored in the order of the bits of the channel configuration, so the index of a channel is the number of channels that precede it in the chunk.
+    // This is not the same as the position of its bit in the mask when the chunk lacks lower channels (e.g. the side channels of a 7.1 chunk).
+    const uint32_t Channel1Bit = 1u << std::countr_zero(ChannelMask);
+    const uint32_t Channel2Bit = 1u << (31 - std::countl_zero(ChannelMask));
+
+    size_t Channel1 = (size_t) std::popcount(AvailableChannelMask & (Channel1Bit - 1u));    // Index of the channel 1 sample in the audio chunk.
+    size_t Channel2 = (size_t) std::popcount(AvailableChannelMask & (Channel2Bit - 1u));    // Index of the channel 2 sample in the audio chunk.
 
     if (_GraphOptions->_SwapChannels)
         std::swap(Channel1, Channel2);

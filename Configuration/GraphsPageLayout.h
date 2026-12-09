@@ -308,3 +308,15 @@
 #define H_C53   H_CBX
 #define X_C53   X_C51
 #define Y_C53   Y_C51 + H_C51 + IY
+
+// Checkbox: Invert left channel
+#define W_C54   76
+#define H_C54   H_CHB
+#define X_C54   X_C53
+#define Y_C54   Y_C53 + H_C53 + IY
+
+// Checkbox: Invert right channel
+#define W_C55   76
+#define H_C55   H_CHB
+#define X_C55   X_C54
+#define Y_C55   Y_C54 + H_C54 + IY

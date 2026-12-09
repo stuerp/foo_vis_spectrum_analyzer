@@ -78,6 +78,8 @@ BOOL graphs_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 
         { IDC_CHANNEL_PAIRS, "Determines which combination of channels will be displayed." },
         { IDC_SWAP_CHANNELS, "Swaps the channels of a channel pair during visualisation e.g. the X and Y axis of an oscilloscope." },
+        { IDC_INVERT_LEFT_CHANNEL, "Flips the polarity of the left channel of the channel pair before it is visualized. Only available for the X-Y oscilloscope without an amplitude axis (mode None), because the other modes only show the magnitude of the signal." },
+        { IDC_INVERT_RIGHT_CHANNEL, "Flips the polarity of the right channel of the channel pair before it is visualized. Only available for the X-Y oscilloscope without an amplitude axis (mode None), because the other modes only show the magnitude of the signal." },
     };
 
     for (const auto & [ID, Text] : Tips)
@@ -233,6 +235,12 @@ void graphs_page_t::InitializeControls() noexcept
     // Swap channels of a channel pair
     {
         SendDlgItemMessageW(IDC_SWAP_CHANNELS, BM_SETCHECK, Options._SwapChannels);
+    }
+
+    // Invert the polarity of the channels of a channel pair
+    {
+        SendDlgItemMessageW(IDC_INVERT_LEFT_CHANNEL,  BM_SETCHECK, Options._InvertLeftChannel);
+        SendDlgItemMessageW(IDC_INVERT_RIGHT_CHANNEL, BM_SETCHECK, Options._InvertRightChannel);
     }
 
     UpdateControls();
@@ -424,6 +432,17 @@ void graphs_page_t::UpdateControls() noexcept
         SendDlgItemMessageW(IDC_SWAP_CHANNELS, BM_SETCHECK, Options._SwapChannels);
 
         GetDlgItem(IDC_SWAP_CHANNELS).EnableWindow(SupportsChannelPairs);
+    }
+
+    // Invert Channels. The amplitude axis modes Decibel and Linear/n-th root only show the magnitude of a sample, which hides its polarity.
+    {
+        const bool SupportsInvertChannels = IsOscilloscopeXY && (Options._YAxisMode == YAxisMode::None);
+
+        SendDlgItemMessageW(IDC_INVERT_LEFT_CHANNEL,  BM_SETCHECK, Options._InvertLeftChannel);
+        SendDlgItemMessageW(IDC_INVERT_RIGHT_CHANNEL, BM_SETCHECK, Options._InvertRightChannel);
+
+        GetDlgItem(IDC_INVERT_LEFT_CHANNEL) .EnableWindow(SupportsInvertChannels);
+        GetDlgItem(IDC_INVERT_RIGHT_CHANNEL).EnableWindow(SupportsInvertChannels);
     }
 }
 
@@ -838,6 +857,18 @@ void graphs_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
         case IDC_SWAP_CHANNELS:
         {
             Options._SwapChannels = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            break;
+        }
+
+        case IDC_INVERT_LEFT_CHANNEL:
+        {
+            Options._InvertLeftChannel = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            break;
+        }
+
+        case IDC_INVERT_RIGHT_CHANNEL:
+        {
+            Options._InvertRightChannel = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
             break;
         }
     }
