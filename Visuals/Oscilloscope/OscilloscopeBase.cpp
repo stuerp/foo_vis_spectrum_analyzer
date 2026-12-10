@@ -276,6 +276,40 @@ HRESULT oscilloscope_base_t::ClearBitmaps() noexcept
 }
 
 /// <summary>
+/// Calculates trace brightness from movement speed. Distance is measured in fractions of the display size.
+/// </summary>
+FLOAT oscilloscope_base_t::GetVelocityOpacity(FLOAT normalizedDistance, FLOAT sampleInterval) const noexcept
+{
+    if (!_State._HasVelocityBrightness || (sampleInterval <= 0.f))
+        return 1.f;
+
+    const FLOAT Velocity = normalizedDistance / sampleInterval;
+    const FLOAT Sensitivity = std::max(_State._VelocitySensitivity, 1.f);
+    const FLOAT Opacity = 1.f / (1.f + (Velocity / Sensitivity));
+
+    return std::clamp(Opacity, _State._MinimumTraceBrightness / 100.f, 1.f);
+}
+
+/// <summary>
+/// Draws individual trace segments with their velocity-dependent brightness.
+/// </summary>
+void oscilloscope_base_t::DrawSignalSegments(ID2D1DeviceContext * deviceContext, const std::vector<signal_segment_t> & segments, FLOAT thickness, FLOAT opacityMultiplier) noexcept
+{
+    if (segments.empty() || (_SignalLineStyle.Brush == nullptr))
+        return;
+
+    const FLOAT OriginalOpacity = _SignalLineStyle.Brush->GetOpacity();
+
+    for (const auto & Segment : segments)
+    {
+        _SignalLineStyle.Brush->SetOpacity(OriginalOpacity * Segment.Opacity * opacityMultiplier);
+        deviceContext->DrawLine(Segment.Start, Segment.End, _SignalLineStyle.Brush.Get(), thickness, _SignalStrokeStyle.Get());
+    }
+
+    _SignalLineStyle.Brush->SetOpacity(OriginalOpacity);
+}
+
+/// <summary>
 /// Finds the zero-crossing in the chunk.
 /// </summary>
 size_t oscilloscope_base_t::FindZeroCrossing(const audio_sample * frames, size_t frameCount, uint32_t channelCount) noexcept
