@@ -121,6 +121,9 @@ style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
         rtext       "Min brightness:"               IDC_STATIC,                     X_V03, Y_V01 + 2, W_V03, H_V01
         edittext                                    IDC_MINIMUM_BRIGHTNESS,         X_V04, Y_V01,     W_V04, H_V01, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
 
+        rtext       "Response curve:"                IDC_STATIC,                     X_V05, Y_V05 + 2, W_V05, H_V05
+        edittext                                    IDC_VELOCITY_CURVE,             X_V06, Y_V05,     W_V06, H_V05, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
         rtext       "Blur sigma:"                   IDC_STATIC,                     X_C66, Y_C66 + 2, W_C66, H_C66
         edittext                                    IDC_BLUR_SIGMA,                 X_C68, Y_C68,     W_C68, H_C68, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
 
