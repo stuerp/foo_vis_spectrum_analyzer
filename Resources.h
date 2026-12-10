@@ -483,6 +483,7 @@
 #define IDC_VELOCITY_BRIGHTNESS          7236
 #define IDC_VELOCITY_SENSITIVITY         7237
 #define IDC_MINIMUM_BRIGHTNESS           7238
+#define IDC_VELOCITY_CURVE                7239
 
 // Bit Meter
 
