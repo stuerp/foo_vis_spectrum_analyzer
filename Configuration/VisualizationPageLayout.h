@@ -453,11 +453,32 @@
     #define X_C72    X_C70 + W_C70 + IX
     #define Y_C72    Y_C70
 
+    // Checkbox: Velocity brightness
+    #define W_V00    90
+    #define H_V00    H_CHB
+    #define X_V00    X_C64
+    #define Y_V00    Y_C72 + H_C72 + IY
+
+    // Velocity sensitivity and minimum brightness
+    #define W_V01    54
+    #define H_V01    H_TBX
+    #define X_V01    X_V00
+    #define Y_V01    Y_V00 + H_V00 + IY
+
+    #define W_V02    36
+    #define X_V02    X_V01 + W_V01 + IX
+
+    #define W_V03    72
+    #define X_V03    X_V02 + W_V02 + IX
+
+    #define W_V04    36
+    #define X_V04    X_V03 + W_V03 + IX
+
     // Checkbox: Downmix to mono
     #define W_A40    80
     #define H_A40    H_CHB
     #define X_A40    X_C64
-    #define Y_A40    Y_C72 + H_C72 + IY
+    #define Y_A40    Y_V01 + H_V01 + IY
 
     // Checkbox: Zero-crossing trigger
     #define W_A42    80
@@ -521,4 +542,4 @@
     #define H_A01   11 + H_A03 + 7
 
 #define W_B18  W_B14
-#define H_B18  11 + H_C56 + IY + H_C79 + IY + H_C68 + IY + H_A40 + IY + H_A46 + IY + H_A01 + IY + 7
+#define H_B18  11 + H_C56 + IY + H_C79 + IY + H_C68 + IY + H_V00 + IY + H_V01 + IY + H_A40 + IY + H_A46 + IY + H_A01 + IY + 7
