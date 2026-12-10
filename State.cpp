@@ -324,6 +324,9 @@ void state_t::Reset() noexcept
     _HasPhosphorDecay       = true;
     _BlurSigma              = 3.f;
     _Afterglow              = 100.f; // ms
+    _HasVelocityBrightness  = false;
+    _VelocitySensitivity    = 3000.f;
+    _MinimumTraceBrightness = 10.f; // percent
     _FrameCount             = 1024;
     _Downmix                = false;
     _ZeroCrossingTrigger    = false;
@@ -591,8 +594,11 @@ state_t & state_t::operator=(const state_t & other) noexcept
     _Rotation             = other._Rotation;
     _HasPhosphorDecay     = other._HasPhosphorDecay;
     _BlurSigma            = other._BlurSigma;
-    _Afterglow          = other._Afterglow;
-    _FrameCount           = other._FrameCount;
+    _Afterglow              = other._Afterglow;
+    _HasVelocityBrightness  = other._HasVelocityBrightness;
+    _VelocitySensitivity    = other._VelocitySensitivity;
+    _MinimumTraceBrightness = other._MinimumTraceBrightness;
+    _FrameCount              = other._FrameCount;
     _Downmix              = other._Downmix;
     _ZeroCrossingTrigger  = other._ZeroCrossingTrigger;
 
@@ -1058,6 +1064,13 @@ void state_t::Read(stream_reader * stream, size_t size, abort_callback & abortHa
         {
             stream->read_object_t(_OpacityMode, abortHandler);
         }
+
+        if (Version >= 36)
+        {
+            stream->read_object_t(_HasVelocityBrightness, abortHandler);
+            stream->read_object_t(_VelocitySensitivity, abortHandler);
+            stream->read_object_t(_MinimumTraceBrightness, abortHandler);
+        }
     }
     catch (exception & ex)
     {
@@ -1404,6 +1417,11 @@ void state_t::Write(stream_writer * stream, abort_callback & abortHandler, bool 
 
         // Version 35, v0.10.0-beta1
         stream->write_object_t(_OpacityMode, abortHandler);
+
+        // Version 36, oscilloscope velocity brightness
+        stream->write_object_t(_HasVelocityBrightness, abortHandler);
+        stream->write_object_t(_VelocitySensitivity, abortHandler);
+        stream->write_object_t(_MinimumTraceBrightness, abortHandler);
     }
     catch (exception & ex)
     {
@@ -1518,6 +1536,13 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
             }
             else
                 _Afterglow = std::clamp(PhosporDecay.value("afterglow", _Afterglow), MinAfterGlow, MaxAfterglow);
+        }
+
+        const auto & VelocityBrightness = Oscilloscope.value("velocityBrightness", json::object());
+        {
+            _HasVelocityBrightness  = VelocityBrightness.value("enabled", _HasVelocityBrightness);
+            _VelocitySensitivity    = std::clamp(VelocityBrightness.value("sensitivity", _VelocitySensitivity), MinVelocitySensitivity, MaxVelocitySensitivity);
+            _MinimumTraceBrightness = std::clamp(VelocityBrightness.value("minimumBrightness", _MinimumTraceBrightness), MinTraceBrightness, MaxTraceBrightness);
         }
 
         _Downmix             = Oscilloscope.value("downmix", _Downmix);
@@ -1852,6 +1877,14 @@ json state_t::ToJSON(bool isPreset) const
                         { "enabled", _HasPhosphorDecay },
                         { "blurSigma", _BlurSigma },
                         { "afterglow", _Afterglow },
+                    })
+                },
+
+                { "velocityBrightness", json::object
+                    ({
+                        { "enabled", _HasVelocityBrightness },
+                        { "sensitivity", _VelocitySensitivity },
+                        { "minimumBrightness", _MinimumTraceBrightness },
                     })
                 },
 
