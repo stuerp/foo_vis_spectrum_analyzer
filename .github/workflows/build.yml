@@ -8,7 +8,7 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      # The solution expects its dependencies in folders NEXT TO the repo.
+      
       - uses: actions/checkout@v6
         with:
           path: foo_vis_spectrum_analyzer
