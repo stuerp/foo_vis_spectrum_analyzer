@@ -598,6 +598,11 @@ inline constexpr FLOAT MaxBlurSigma   = 10.f;
 inline constexpr FLOAT MinAfterGlow =   0.f; // ms
 inline constexpr FLOAT MaxAfterglow = 500.f; // ms
 
+inline constexpr FLOAT MinVelocitySensitivity = 1.f;       // Normalized screen widths per second.
+inline constexpr FLOAT MaxVelocitySensitivity = 100000.f;
+inline constexpr FLOAT MinTraceBrightness = 0.f;           // Percent.
+inline constexpr FLOAT MaxTraceBrightness = 100.f;
+
 inline constexpr double MinVisualGain = -12.;
 inline constexpr double MaxVisualGain = +12.;
 
