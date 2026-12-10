@@ -60,11 +60,12 @@ void oscilloscope_xy_t::Render(ID2D1DeviceContext * deviceContext) noexcept
         return;
 
     ComPtr<ID2D1TransformedGeometry> TransformedGeometry;
+    std::vector<signal_segment_t> Segments;
 
     // Create the signal.
     if (!_State._IsPaused || (_State._IsPaused && _State._VisualizeDuringPause))
     {
-        hr = CreateSignalGeometry(_Processor->_Chunk, TransformedGeometry);
+        hr = CreateSignalGeometry(_Processor->_Chunk, TransformedGeometry, Segments);
 
         if (FAILED(hr))
             return;
@@ -102,7 +103,9 @@ void oscilloscope_xy_t::Render(ID2D1DeviceContext * deviceContext) noexcept
             }
 
             // Draw a faded and wide version of the signal.
-            if (TransformedGeometry)
+            if (_State._HasVelocityBrightness)
+                DrawSignalSegments(_DeviceContext.Get(), Segments, _SignalLineStyle._Thickness * 3.f, .25f);
+            else if (TransformedGeometry)
             {
                 FLOAT OldOpacity = _SignalLineStyle.Brush->GetOpacity();
 
@@ -115,7 +118,9 @@ void oscilloscope_xy_t::Render(ID2D1DeviceContext * deviceContext) noexcept
         }
 
         // Draw the new content.
-        if (TransformedGeometry)
+        if (_State._HasVelocityBrightness)
+            DrawSignalSegments(_DeviceContext.Get(), Segments, _SignalLineStyle._Thickness);
+        else if (TransformedGeometry)
         {
             _DeviceContext->DrawGeometry(TransformedGeometry.Get(), _SignalLineStyle.Brush.Get(), _SignalLineStyle._Thickness, _SignalStrokeStyle.Get());
         }
@@ -460,14 +465,19 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
 /// <summary>
 /// Creates the path geometry for the signal.
 /// </summary>
-HRESULT oscilloscope_xy_t::CreateSignalGeometry(const audio_chunk & chunk, ComPtr<ID2D1TransformedGeometry> & transformedGeometry) noexcept
+HRESULT oscilloscope_xy_t::CreateSignalGeometry(const audio_chunk & chunk, ComPtr<ID2D1TransformedGeometry> & transformedGeometry, std::vector<signal_segment_t> & segments) noexcept
 {
     size_t FrameCount = chunk.get_sample_count();                                               // get_sample_count() actually returns the number of frames.
+    const size_t SourceFrameCount = FrameCount;
+    const FLOAT SampleInterval = (SourceFrameCount > 0) ? (FLOAT) (chunk.get_duration() / (double) SourceFrameCount) : 0.f;
+    const bool UseVelocityDimming = _State._HasVelocityBrightness;
+
+    segments.clear();
 
     const uint32_t ChannelCount         = chunk.get_channel_count();
     const uint32_t AvailableChannelMask = chunk.get_channel_config();                           // Mask containing the channels in the audio chunk.
-    const uint32_t ActiveChannelMask    = _GraphOptions->_ActiveChannelMask;                                // Mask containing the channels selected by the user.
-    const uint32_t PairedChannelMask    = audio_processor_t::ChannelPairs[(size_t) _GraphOptions->_ChannelPair];   // Mask containing the channels selected by the user as a channel pair.
+    const uint32_t ActiveChannelMask    = _GraphOptions->_ActiveChannelMask;                    // Mask containing the channels selected by the user.
+    const uint32_t PairedChannelMask    = audio_processor_t::ChannelPairs[(size_t) _GraphOptions->_ChannelPair];
 
     const uint32_t ChannelMask = AvailableChannelMask & ActiveChannelMask & PairedChannelMask;
 
@@ -481,110 +491,136 @@ HRESULT oscilloscope_xy_t::CreateSignalGeometry(const audio_chunk & chunk, ComPt
         FrameCount /= 2;
 
         const size_t CrossIndex = FindZeroCrossing(Frames, FrameCount, ChannelCount);
-        
+
         Frames += CrossIndex * ChannelCount;
     }
 
     if (FrameCount < 2)
         return S_FALSE;
 
-    // The samples of a frame are stored in the order of the bits of the channel configuration, so the index of a channel is the number of channels that precede it in the chunk.
-    // This is not the same as the position of its bit in the mask when the chunk lacks lower channels (e.g. the side channels of a 7.1 chunk).
+    // Keep the channel indices correct even when the chunk omits lower-numbered channels.
     const uint32_t Channel1Bit = 1u << std::countr_zero(ChannelMask);
     const uint32_t Channel2Bit = 1u << (31 - std::countl_zero(ChannelMask));
 
-    size_t Channel1 = (size_t) std::popcount(AvailableChannelMask & (Channel1Bit - 1u));    // Index of the channel 1 sample in the audio chunk.
-    size_t Channel2 = (size_t) std::popcount(AvailableChannelMask & (Channel2Bit - 1u));    // Index of the channel 2 sample in the audio chunk.
+    size_t Channel1 = (size_t) std::popcount(AvailableChannelMask & (Channel1Bit - 1u));
+    size_t Channel2 = (size_t) std::popcount(AvailableChannelMask & (Channel2Bit - 1u));
 
     if (_GraphOptions->_SwapChannels)
         std::swap(Channel1, Channel2);
 
     // Create the signal geometry.
     {
+        HRESULT hr = S_OK;
         ComPtr<ID2D1PathGeometry> Geometry;
+        ComPtr<ID2D1GeometrySink> Sink;
 
-        HRESULT hr = Direct2DFactory::Get()->CreatePathGeometry(Geometry.GetAddressOf());
-
-        if (SUCCEEDED(hr))
+        if (!UseVelocityDimming)
         {
-            ComPtr<ID2D1GeometrySink> Sink;
+            hr = Direct2DFactory::Get()->CreatePathGeometry(Geometry.GetAddressOf());
+            if (FAILED(hr))
+                return hr;
 
             hr = Geometry->Open(Sink.GetAddressOf());
+            if (FAILED(hr))
+                return hr;
+        }
 
-            amplitude_scaler_t Scaler;
+        amplitude_scaler_t Scaler;
 
-            switch (_GraphOptions->_YAxisMode)
+        switch (_GraphOptions->_YAxisMode)
+        {
+            case YAxisMode::None:
+                Scaler.SetNormalizedMode();
+                break;
+
+            case YAxisMode::Decibels:
+                Scaler.SetDecibelMode(_GraphOptions->_AmplitudeLo, _GraphOptions->_AmplitudeHi);
+                break;
+
+            case YAxisMode::Linear:
+                Scaler.SetLinearMode(_GraphOptions->_AmplitudeLo, _GraphOptions->_AmplitudeHi, _GraphOptions->_Gamma, _GraphOptions->_UseAbsolute);
+                break;
+        }
+
+        // Scales samples according to the configured amplitude axis.
+        const auto ScaleSample = [this, &Scaler](const double sample) noexcept -> FLOAT
+        {
+            const double Value = Scaler(sample);
+
+            if (std::isnan(Value)) // Happens when the lowest and highest amplitude are equal.
+                return 0.f;
+
+            return (FLOAT) std::clamp(Value, _GraphOptions->HasYAxis() ? 0. : -1., 1.);
+        };
+
+        // A rotated square does not fit in the viewport. Keep the signal inside the inscribed circle in that case.
+        const bool LimitRadius = (std::fmod(_State._Rotation, 90.f) != 0.f);
+
+        const auto GetPoint = [&](const size_t i) noexcept -> D2D1_POINT_2F
+        {
+            FLOAT x = ScaleSample((double) Frames[Channel1 + i] * _State._XInputGain);
+            FLOAT y = ScaleSample((double) Frames[Channel2 + i] * _State._YInputGain);
+
+            // Move the origin to the bottom left corner so loud samples end up in the top right.
+            if (_GraphOptions->HasYAxis())
             {
-                case YAxisMode::None:
-                    Scaler.SetNormalizedMode();
-                    break;
-
-                case YAxisMode::Decibels:
-                    Scaler.SetDecibelMode(_GraphOptions->_AmplitudeLo, _GraphOptions->_AmplitudeHi);
-                    break;
-
-                case YAxisMode::Linear:
-                    Scaler.SetLinearMode(_GraphOptions->_AmplitudeLo, _GraphOptions->_AmplitudeHi, _GraphOptions->_Gamma, _GraphOptions->_UseAbsolute);
-                    break;
+                x = (2.f * x) - 1.f;
+                y = 1.f - (2.f * y);
             }
 
-            // Scales a sample according to the amplitude axis.
-            const auto ScaleSample = [this, &Scaler](const double sample) noexcept -> FLOAT
+            if (LimitRadius)
             {
-                double Value = Scaler(sample);
+                const FLOAT Radius = std::hypot(x, y);
 
-                if (std::isnan(Value)) // Happens when the lowest and highest amplitude are equal.
-                    return 0.f;
+                if (Radius > 1.f)
+                {
+                    x /= Radius;
+                    y /= Radius;
+                }
+            }
 
-                // The decibel and linear scalers return a magnitude in [0, 1], like in the normal oscilloscope.
-                return (FLOAT) std::clamp(Value, _GraphOptions->HasYAxis() ? 0. : -1., 1.);
-            };
+            return D2D1::Point2F(x, y);
+        };
 
-            // A rotated square does not fit in the viewport. Keep the signal inside the inscribed circle in that case.
-            const bool LimitRadius = (std::fmod(_State._Rotation, 90.f) != 0.f);
+        const auto Rotate = D2D1::Matrix3x2F::Rotation(_State._Rotation, D2D1::Point2F(0.f, 0.f));
+        const auto TraceTransform = Rotate * _ScaleTransform * _TranslateTransform;
 
-            const auto GetPoint = [&](const size_t i) noexcept -> D2D1_POINT_2F
+        D2D1_POINT_2F PreviousPoint = GetPoint(0);
+
+        if (!UseVelocityDimming)
+            Sink->BeginFigure(PreviousPoint, D2D1_FIGURE_BEGIN_HOLLOW);
+
+        for (size_t i = ChannelCount; i < FrameCount; i += ChannelCount)
+        {
+            const D2D1_POINT_2F CurrentPoint = GetPoint(i);
+
+            if (UseVelocityDimming)
             {
-                FLOAT x = ScaleSample((double) Frames[Channel1 + i] * _State._XInputGain);
-                FLOAT y = ScaleSample((double) Frames[Channel2 + i] * _State._YInputGain);
+                // [-1, 1] spans the full display diameter, so divide by two for a fraction of screen size.
+                const FLOAT DX = (CurrentPoint.x - PreviousPoint.x) * .5f;
+                const FLOAT DY = (CurrentPoint.y - PreviousPoint.y) * .5f;
+                const FLOAT Distance = std::sqrtf((DX * DX) + (DY * DY));
 
-                // Move the origin to the bottom left corner so that loud samples end up in the top right.
-                if (_GraphOptions->HasYAxis())
-                {
-                    x = (2.f * x) - 1.f;
-                    y = 1.f - (2.f * y);
-                }
+                segments.push_back({
+                    TraceTransform.TransformPoint(PreviousPoint),
+                    TraceTransform.TransformPoint(CurrentPoint),
+                    GetVelocityOpacity(Distance, SampleInterval)
+                });
+            }
+            else
+                Sink->AddLine(CurrentPoint);
 
-                if (LimitRadius)
-                {
-                    const FLOAT Radius = std::hypot(x, y);
+            PreviousPoint = CurrentPoint;
+        }
 
-                    if (Radius > 1.f)
-                    {
-                        x /= Radius;
-                        y /= Radius;
-                    }
-                }
-
-                return D2D1::Point2F(x, y);
-            };
-
-            Sink->BeginFigure(GetPoint(0), D2D1_FIGURE_BEGIN_HOLLOW);
-
-            for (size_t i = ChannelCount; i < FrameCount; i += ChannelCount)
-                Sink->AddLine(GetPoint(i));
-
+        if (!UseVelocityDimming)
+        {
             Sink->EndFigure(D2D1_FIGURE_END_OPEN);
-
             hr = Sink->Close();
         }
 
-        if (SUCCEEDED(hr))
-        {
-            const auto Rotate = D2D1::Matrix3x2F::Rotation(_State._Rotation, D2D1::Point2F(0.f, 0.f));
-
-            hr = Direct2DFactory::Get()->CreateTransformedGeometry(Geometry.Get(), Rotate * _ScaleTransform * _TranslateTransform, transformedGeometry.GetAddressOf());
-        }
+        if (SUCCEEDED(hr) && !UseVelocityDimming)
+            hr = Direct2DFactory::Get()->CreateTransformedGeometry(Geometry.Get(), TraceTransform, transformedGeometry.GetAddressOf());
 
         return hr;
     }
