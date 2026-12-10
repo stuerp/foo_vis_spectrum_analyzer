@@ -39,7 +39,7 @@ private:
     HRESULT CreateDeviceSpecificResources(ID2D1DeviceContext * deviceContext) noexcept;
     void DeleteDeviceSpecificResources() noexcept;
 
-    HRESULT CreateSignalGeometry(const audio_chunk & chunk, const D2D1_SIZE_F & size, ComPtr<ID2D1PathGeometry> & geometry) noexcept;
+    HRESULT CreateSignalGeometry(const audio_chunk & chunk, const D2D1_SIZE_F & size, ComPtr<ID2D1PathGeometry> & geometry, std::vector<signal_segment_t> & segments) noexcept;
     HRESULT CreateStaticContent(uint32_t axesCount) noexcept;
 
 private:
