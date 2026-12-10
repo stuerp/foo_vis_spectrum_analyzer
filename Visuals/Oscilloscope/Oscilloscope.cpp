@@ -111,6 +111,7 @@ void oscilloscope_t::Render(ID2D1DeviceContext * deviceContext) noexcept
         ++YAxisCount;
 
     ComPtr<ID2D1PathGeometry> Geometry;
+    std::vector<signal_segment_t> Segments;
 
     // Create the signal.
     if (!_State._IsPaused || (_State._IsPaused && _State._VisualizeDuringPause))
@@ -125,7 +126,7 @@ void oscilloscope_t::Render(ID2D1DeviceContext * deviceContext) noexcept
 
             _Downsampler.Process(_Processor->_Chunk, DstChunk, Ratio);
 
-            hr = CreateSignalGeometry(DstChunk, SignalSize, Geometry);
+            hr = CreateSignalGeometry(DstChunk, SignalSize, Geometry, Segments);
 
             if (FAILED(hr))
                 return;
@@ -164,7 +165,9 @@ void oscilloscope_t::Render(ID2D1DeviceContext * deviceContext) noexcept
             }
 
             // Draw a faded and wide version of the signal.
-            if (Geometry)
+            if (_State._HasVelocityBrightness)
+                DrawSignalSegments(_DeviceContext.Get(), Segments, _SignalLineStyle._Thickness * 3.f, .25f);
+            else if (Geometry)
             {
                 FLOAT OldOpacity = _SignalLineStyle.Brush->GetOpacity();
 
@@ -177,7 +180,9 @@ void oscilloscope_t::Render(ID2D1DeviceContext * deviceContext) noexcept
         }
 
         // Draw a normal version of the signal.
-        if (Geometry)
+        if (_State._HasVelocityBrightness)
+            DrawSignalSegments(_DeviceContext.Get(), Segments, _SignalLineStyle._Thickness);
+        else if (Geometry)
         {
             _DeviceContext->DrawGeometry(Geometry.Get(), _SignalLineStyle.Brush.Get(), _SignalLineStyle._Thickness, _SignalStrokeStyle.Get());
         }
@@ -305,9 +310,14 @@ void oscilloscope_t::DeleteDeviceSpecificResources() noexcept
 /// <summary>
 /// Creates the path geometry for the signal.
 /// </summary>
-HRESULT oscilloscope_t::CreateSignalGeometry(const audio_chunk & chunk, const D2D1_SIZE_F & clientSize, ComPtr<ID2D1PathGeometry> & geometry) noexcept
+HRESULT oscilloscope_t::CreateSignalGeometry(const audio_chunk & chunk, const D2D1_SIZE_F & clientSize, ComPtr<ID2D1PathGeometry> & geometry, std::vector<signal_segment_t> & segments) noexcept
 {
     size_t FrameCount = chunk.get_sample_count();                       // get_sample_count() actually returns the number of frames.
+    const size_t SourceFrameCount = FrameCount;
+    const FLOAT SampleInterval = (SourceFrameCount > 0) ? (FLOAT) (chunk.get_duration() / (double) SourceFrameCount) : 0.f;
+    const bool UseVelocityDimming = _State._HasVelocityBrightness;
+
+    segments.clear();
 
     const uint32_t ChannelCount         = chunk.get_channel_count();
     const uint32_t AvailableChannelMask = chunk.get_channel_config();         // Mask containing the channels in the audio chunk.
@@ -333,6 +343,9 @@ HRESULT oscilloscope_t::CreateSignalGeometry(const audio_chunk & chunk, const D2
         }
     }
 
+    if (FrameCount < 2)
+        return S_FALSE;
+
     // Create the signal geometry.
     {
         amplitude_scaler_t Scaler;
@@ -352,20 +365,26 @@ HRESULT oscilloscope_t::CreateSignalGeometry(const audio_chunk & chunk, const D2
                 break;
         }
 
-        HRESULT hr = Direct2DFactory::Get()->CreatePathGeometry(geometry.ReleaseAndGetAddressOf());
+        HRESULT hr = S_OK;
 
-        if (FAILED(hr))
-            return hr;
+        if (!UseVelocityDimming)
+        {
+            hr = Direct2DFactory::Get()->CreatePathGeometry(geometry.ReleaseAndGetAddressOf());
+            if (FAILED(hr))
+                return hr;
+        }
 
         const auto InputGain = _State._YInputGain;
         const auto DeltaX    = clientSize.width / (FLOAT) FrameCount;
 
         ComPtr<ID2D1GeometrySink> Sink;
 
-        hr = geometry->Open(Sink.GetAddressOf());
-
-        if (FAILED(hr))
-            return hr;
+        if (!UseVelocityDimming)
+        {
+            hr = geometry->Open(Sink.GetAddressOf());
+            if (FAILED(hr))
+                return hr;
+        }
 
         FLOAT ChannelBaseline = ChannelMax;
             
@@ -417,8 +436,10 @@ HRESULT oscilloscope_t::CreateSignalGeometry(const audio_chunk & chunk, const D2
 
                 FLOAT x = 0.f;
                 FLOAT y = ScaleSample(*Samples);
+                D2D1_POINT_2F PreviousPoint = D2D1::Point2F(x, y);
 
-                Sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_HOLLOW);
+                if (!UseVelocityDimming)
+                    Sink->BeginFigure(PreviousPoint, D2D1_FIGURE_BEGIN_HOLLOW);
 
                 for (size_t FrameNumber = 1; FrameNumber < FrameCount; ++FrameNumber)
                 {
@@ -426,17 +447,30 @@ HRESULT oscilloscope_t::CreateSignalGeometry(const audio_chunk & chunk, const D2
 
                     x += DeltaX;
                     y = ScaleSample(*Samples);
+                    const D2D1_POINT_2F CurrentPoint = D2D1::Point2F(x, y);
 
-                    Sink->AddLine(D2D1::Point2F(x, y));
+                    if (UseVelocityDimming)
+                    {
+                        const FLOAT NormalizedDX = (CurrentPoint.x - PreviousPoint.x) / clientSize.width;
+                        const FLOAT NormalizedDY = (CurrentPoint.y - PreviousPoint.y) / clientSize.height;
+                        const FLOAT Distance = std::sqrtf((NormalizedDX * NormalizedDX) + (NormalizedDY * NormalizedDY));
+                        segments.push_back({ PreviousPoint, CurrentPoint, GetVelocityOpacity(Distance, SampleInterval) });
+                    }
+                    else
+                        Sink->AddLine(CurrentPoint);
+
+                    PreviousPoint = CurrentPoint;
                 }
 
-                Sink->EndFigure(D2D1_FIGURE_END_OPEN);
+                if (!UseVelocityDimming)
+                    Sink->EndFigure(D2D1_FIGURE_END_OPEN);
 
                 ChannelBaseline += ChannelHeight;
             }
         }
 
-        hr = Sink->Close();
+        if (!UseVelocityDimming)
+            hr = Sink->Close();
 
         return hr;
     }
