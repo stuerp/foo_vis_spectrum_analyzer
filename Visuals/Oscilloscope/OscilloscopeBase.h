@@ -8,8 +8,17 @@
 #include "Visualization.h"
 #include "OscilloscopeProcessor.h"
 
+#include <vector>
+
 namespace Oscilloscope
 {
+
+struct signal_segment_t
+{
+    D2D1_POINT_2F Start;
+    D2D1_POINT_2F End;
+    FLOAT Opacity;
+};
 
 class oscilloscope_base_t : public visualization_t
 {
@@ -42,6 +51,9 @@ protected:
     HRESULT ClearBitmaps() noexcept;
 
     static size_t FindZeroCrossing(const audio_sample * frames, size_t frameCount, uint32_t channelCount) noexcept;
+
+    FLOAT GetVelocityOpacity(FLOAT normalizedDistance, FLOAT sampleInterval) const noexcept;
+    void DrawSignalSegments(ID2D1DeviceContext * deviceContext, const std::vector<signal_segment_t> & segments, FLOAT thickness, FLOAT opacityMultiplier = 1.f) noexcept;
 
 protected:
     processor_t * _Processor;
