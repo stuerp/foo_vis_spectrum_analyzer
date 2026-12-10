@@ -480,6 +480,10 @@
 #define IDC_MID_VISUAL_GAIN             7233
 #define IDC_HIGH_VISUAL_GAIN            7234
 
+#define IDC_VELOCITY_BRIGHTNESS          7236
+#define IDC_VELOCITY_SENSITIVITY         7237
+#define IDC_MINIMUM_BRIGHTNESS           7238
+
 // Bit Meter
 
 #define IDC_BIT_METER_MODE              7240
