@@ -326,6 +326,7 @@ void state_t::Reset() noexcept
     _Afterglow              = 100.f; // ms
     _HasVelocityBrightness  = false;
     _VelocitySensitivity    = 3000.f;
+    _VelocityCurve          = 1.f;
     _MinimumTraceBrightness = 10.f; // percent
     _FrameCount             = 1024;
     _Downmix                = false;
@@ -597,6 +598,7 @@ state_t & state_t::operator=(const state_t & other) noexcept
     _Afterglow              = other._Afterglow;
     _HasVelocityBrightness  = other._HasVelocityBrightness;
     _VelocitySensitivity    = other._VelocitySensitivity;
+    _VelocityCurve          = other._VelocityCurve;
     _MinimumTraceBrightness = other._MinimumTraceBrightness;
     _FrameCount              = other._FrameCount;
     _Downmix              = other._Downmix;
@@ -1071,6 +1073,9 @@ void state_t::Read(stream_reader * stream, size_t size, abort_callback & abortHa
             stream->read_object_t(_VelocitySensitivity, abortHandler);
             stream->read_object_t(_MinimumTraceBrightness, abortHandler);
         }
+
+        if (Version >= 37)
+            stream->read_object_t(_VelocityCurve, abortHandler);
     }
     catch (exception & ex)
     {
@@ -1422,6 +1427,9 @@ void state_t::Write(stream_writer * stream, abort_callback & abortHandler, bool 
         stream->write_object_t(_HasVelocityBrightness, abortHandler);
         stream->write_object_t(_VelocitySensitivity, abortHandler);
         stream->write_object_t(_MinimumTraceBrightness, abortHandler);
+
+        // Version 37, velocity brightness response curve
+        stream->write_object_t(_VelocityCurve, abortHandler);
     }
     catch (exception & ex)
     {
@@ -1542,6 +1550,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
         {
             _HasVelocityBrightness  = VelocityBrightness.value("enabled", _HasVelocityBrightness);
             _VelocitySensitivity    = std::clamp(VelocityBrightness.value("sensitivity", _VelocitySensitivity), MinVelocitySensitivity, MaxVelocitySensitivity);
+            _VelocityCurve          = std::clamp(VelocityBrightness.value("curve", _VelocityCurve), MinVelocityCurve, MaxVelocityCurve);
             _MinimumTraceBrightness = std::clamp(VelocityBrightness.value("minimumBrightness", _MinimumTraceBrightness), MinTraceBrightness, MaxTraceBrightness);
         }
 
@@ -1884,6 +1893,7 @@ json state_t::ToJSON(bool isPreset) const
                     ({
                         { "enabled", _HasVelocityBrightness },
                         { "sensitivity", _VelocitySensitivity },
+                        { "curve", _VelocityCurve },
                         { "minimumBrightness", _MinimumTraceBrightness },
                     })
                 },
