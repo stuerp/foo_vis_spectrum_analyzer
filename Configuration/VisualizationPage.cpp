@@ -57,6 +57,7 @@ BOOL visualization_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
         { IDC_PHOSPHOR_DECAY, "Enables a phosphor decay effect simulation of analog oscilloscopes." },
         { IDC_VELOCITY_BRIGHTNESS, "Dims oscilloscope trace segments according to beam speed. Slow-moving parts stay brighter, like an analog CRT." },
         { IDC_VELOCITY_SENSITIVITY, "Sets the screen-distance-per-second at which trace brightness begins to fall. Lower values produce stronger dimming." },
+        { IDC_VELOCITY_CURVE, "Shapes the relationship between speed and brightness. 1 is the current response; higher values make the transition sharper, lower values make dimming more gradual." },
         { IDC_MINIMUM_BRIGHTNESS, "Sets the minimum trace brightness as a percentage, so fast sections never disappear completely." },
         { IDC_BLUR_SIGMA, "Specifies the number of pixels used for the Gaussian blur. A higher value increases the blurring." },
         { IDC_AFTERGLOW, "Specifies the afterglow of the dispay in ms. Use lower values for a shorter afterglow." },
@@ -229,6 +230,9 @@ void visualization_page_t::InitializeControls() noexcept
             auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_MINIMUM_BRIGHTNESS)); _NumericEdits.push_back(ne); SetDouble(IDC_MINIMUM_BRIGHTNESS, _State->_MinimumTraceBrightness);
         }
         {
+            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_VELOCITY_CURVE)); _NumericEdits.push_back(ne); SetDouble(IDC_VELOCITY_CURVE, _State->_VelocityCurve, 0, 2);
+        }
+        {
             auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BLUR_SIGMA)); _NumericEdits.push_back(ne); SetDouble(IDC_BLUR_SIGMA, _State->_BlurSigma);
         }
         {
@@ -342,6 +346,7 @@ void visualization_page_t::UpdateControls() noexcept
     GetDlgItem(IDC_VELOCITY_BRIGHTNESS) .EnableWindow(IsOscilloscope);
     GetDlgItem(IDC_VELOCITY_SENSITIVITY).EnableWindow(IsOscilloscope && _State->_HasVelocityBrightness);
     GetDlgItem(IDC_MINIMUM_BRIGHTNESS)  .EnableWindow(IsOscilloscope && _State->_HasVelocityBrightness);
+    GetDlgItem(IDC_VELOCITY_CURVE)      .EnableWindow(IsOscilloscope && _State->_HasVelocityBrightness);
 
     GetDlgItem(IDC_BLUR_SIGMA)          .EnableWindow((IsOscilloscope ||IsGoniometer) && _State->_HasPhosphorDecay);
     GetDlgItem(IDC_AFTERGLOW)           .EnableWindow((IsOscilloscope ||IsGoniometer) && _State->_HasPhosphorDecay);
@@ -612,6 +617,15 @@ void visualization_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
             break;
         }
 
+        case IDC_VELOCITY_CURVE:
+        {
+            if (!SetProperty(_State->_VelocityCurve, std::clamp((FLOAT) ::_wtof(Text), MinVelocityCurve, MaxVelocityCurve)))
+                return;
+
+            ChangedSettings = ConfigurationChanges::Oscilloscope;
+            break;
+        }
+
         // Goniometer
         case IDC_LOW_VISUAL_GAIN:
         {
@@ -793,6 +807,13 @@ void visualization_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
         case IDC_MINIMUM_BRIGHTNESS:
         {
             SetDouble(id, _State->_MinimumTraceBrightness, 0, 1);
+            ChangedSettings = ConfigurationChanges::Oscilloscope;
+            break;
+        }
+
+        case IDC_VELOCITY_CURVE:
+        {
+            SetDouble(id, _State->_VelocityCurve, 0, 2);
             ChangedSettings = ConfigurationChanges::Oscilloscope;
             break;
         }
