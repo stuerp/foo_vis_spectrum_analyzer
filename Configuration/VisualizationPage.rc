@@ -113,6 +113,14 @@ style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
 
         control     "Phosphor decay"                IDC_PHOSPHOR_DECAY,             "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C64, Y_C64 + 1, W_C64, H_C64
 
+        control     "Velocity dimming"              IDC_VELOCITY_BRIGHTNESS,        "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_V00, Y_V00 + 1, W_V00, H_V00
+
+        rtext       "Sensitivity:"                  IDC_STATIC,                     X_V01, Y_V01 + 2, W_V01, H_V01
+        edittext                                    IDC_VELOCITY_SENSITIVITY,       X_V02, Y_V01,     W_V02, H_V01, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+        rtext       "Min brightness:"               IDC_STATIC,                     X_V03, Y_V01 + 2, W_V03, H_V01
+        edittext                                    IDC_MINIMUM_BRIGHTNESS,         X_V04, Y_V01,     W_V04, H_V01, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
         rtext       "Blur sigma:"                   IDC_STATIC,                     X_C66, Y_C66 + 2, W_C66, H_C66
         edittext                                    IDC_BLUR_SIGMA,                 X_C68, Y_C68,     W_C68, H_C68, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
 
