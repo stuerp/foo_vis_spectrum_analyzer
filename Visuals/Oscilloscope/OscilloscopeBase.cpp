@@ -285,7 +285,9 @@ FLOAT oscilloscope_base_t::GetVelocityOpacity(FLOAT normalizedDistance, FLOAT sa
 
     const FLOAT Velocity = normalizedDistance / sampleInterval;
     const FLOAT Sensitivity = std::max(_State._VelocitySensitivity, 1.f);
-    const FLOAT Opacity = 1.f / (1.f + (Velocity / Sensitivity));
+    const FLOAT NormalizedVelocity = Velocity / Sensitivity;
+    const FLOAT Curve = std::clamp(_State._VelocityCurve, MinVelocityCurve, MaxVelocityCurve);
+    const FLOAT Opacity = 1.f / (1.f + std::powf(NormalizedVelocity, Curve));
 
     return std::clamp(Opacity, _State._MinimumTraceBrightness / 100.f, 1.f);
 }
