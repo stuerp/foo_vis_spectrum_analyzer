@@ -1,4 +1,4 @@
-# Put this file at .github/workflows/build.yml in your fork.
+
 name: Build component
 
 on: [push, workflow_dispatch]
