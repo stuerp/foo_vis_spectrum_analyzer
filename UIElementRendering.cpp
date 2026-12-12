@@ -1,5 +1,5 @@
 
-/** $VER: UIElementRendering.cpp (2026.11.05) P. Stuer - UIElement methods that run on the render thread. **/
+/** $VER: UIElementRendering.cpp (2026.12.07) P. Stuer - UIElement methods that run on the render thread. **/
 
 #include "pch.h"
 
@@ -94,7 +94,7 @@ void uielement_t::RenderThreadProc() noexcept
         else
             IsCovered = false;
 
-//      if (!IsCovered)
+        if (!IsCovered)
         {
             bool HaveArtworkColorsChanged = false;
 
@@ -102,7 +102,7 @@ void uielement_t::RenderThreadProc() noexcept
             {
                 ProcessEvents();
 
-                if (!(!IsWindowVisible() || ::IsIconic(_hParent) || _IsFrozen || IsCovered))
+                if (!(!IsWindowVisible() || ::IsIconic(_hParent) || _IsFrozen))
                 {
                     _FrameCounter.NewFrame();
 
@@ -1082,9 +1082,14 @@ static bool IsFullyCoveredByTopLevelWindow(HWND hWnd) noexcept
 
     VisibleRect = { Points[0].x, Points[0].y, Points[1].x, Points[1].y };
 
-    // Clip the child rectangle to every ancestor client rectangle.
-    for (HWND hParent = ::GetParent(hWnd); hParent != nullptr; hParent = ::GetParent(hParent))
+    // Clip only genuine child windows to their parent client rectangles. GetParent() returns the owner for top-level popup windows, but an owner does not clip its owned window.
+    for (HWND hChild = hWnd; (::GetWindowLongPtrW(hChild, GWL_STYLE) & WS_CHILD) != 0;)
     {
+        const HWND hParent = ::GetParent(hChild);
+
+        if (hParent == nullptr)
+            break;
+
         RECT ParentRect {};
 
         if (!::GetClientRect(hParent, &ParentRect))
@@ -1106,9 +1111,11 @@ static bool IsFullyCoveredByTopLevelWindow(HWND hWnd) noexcept
         RECT Intersection {};
 
         if (!::IntersectRect(&Intersection, &VisibleRect, &ParentRect))
-            return true;
+            return true; // The child is completely outside a clipping parent.
 
         VisibleRect = Intersection;
+
+        hChild = hParent;
     }
 
     HRGN hRemainingRegion = ::CreateRectRgnIndirect(&VisibleRect);
@@ -1116,10 +1123,13 @@ static bool IsFullyCoveredByTopLevelWindow(HWND hWnd) noexcept
     if (hRemainingRegion == NULL)
         return false;
 
-    const HWND RootWindow = ::GetAncestor(hWnd, GA_ROOT);
+    const HWND hZOrderWindow = ::GetAncestor(hWnd, GA_ROOT);
+
+    if (hZOrderWindow == nullptr)
+        return false;
 
     // GetTopWindow(nullptr) starts at the top of the desktop z-order. Every top-level window encountered before RootWindow is above this component.
-    for (HWND hCoveringWindow = ::GetTopWindow(nullptr); hCoveringWindow != nullptr && hCoveringWindow != RootWindow; hCoveringWindow = ::GetWindow(hCoveringWindow, GW_HWNDNEXT))
+    for (HWND hCoveringWindow = ::GetTopWindow(nullptr); hCoveringWindow != nullptr && hCoveringWindow != hZOrderWindow; hCoveringWindow = ::GetWindow(hCoveringWindow, GW_HWNDNEXT))
     {
         if (!::IsWindowVisible(hCoveringWindow) || ::IsIconic(hCoveringWindow))
             continue;

@@ -104,6 +104,8 @@ v0.15.0.0-alpha2, 2026-12-xx
 
 - Added: Option `Stop rendering when covered`. Default is on.
 - Changed: Built with foobar2000 SDK 2026-12-03.
+- Fixed: Rendering would stop when the component was hosted in a foobar2000 child window that did not overlap with the main foob2000 window.
+- Fixed: Various little user interface and edge case fixes.
 
 You can read the full history [here](docs/History.md).
 

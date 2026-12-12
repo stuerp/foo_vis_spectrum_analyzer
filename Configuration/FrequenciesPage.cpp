@@ -1,5 +1,5 @@
 
-/** $VER: FrequenciesPage.cpp (2026.11.05) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: FrequenciesPage.cpp (2026.12.12) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -247,24 +247,31 @@ void frequencies_page_t::UpdateControls() noexcept
     const bool IsOscilloscope = (_State->_VisualizationType == VisualizationType::Oscilloscope);
     const bool IsBitMeter     = (_State->_VisualizationType == VisualizationType::BitMeter);
     const bool IsTester       = (_State->_VisualizationType == VisualizationType::Tester);
+    const bool IsD3DTester    = (_State->_VisualizationType == VisualizationType::D3DTester);
 
-    const bool SupportsFrequencies = !(IsPeakMeter || IsBalanceMeter || IsOscilloscope || IsBitMeter || IsTester);
+    const bool SupportsFrequencies = !(IsPeakMeter || IsBalanceMeter || IsOscilloscope || IsBitMeter || IsTester || IsD3DTester);
 
     if (SupportsFrequencies)
     {
+        for (const auto & Iter : { IDC_DISTRIBUTION, IDC_SCALING_FUNCTION })
+            GetDlgItem(Iter).EnableWindow(true);
+
         const bool IsOctaves = (_State->_FrequencyDistribution == FrequencyDistribution::Octaves);
         const bool IsMel     = (_State->_FrequencyDistribution == FrequencyDistribution::Mel);
 
-        GetDlgItem(IDC_NUM_BANDS)    .EnableWindow(!IsOctaves && !IsMel);
-        GetDlgItem(IDC_NUM_MEL_BANDS).EnableWindow(IsMel);
+        GetDlgItem(IDC_NUM_BANDS)     .EnableWindow(!IsOctaves && !IsMel);
+        GetDlgItem(IDC_NUM_BANDS_SPIN).EnableWindow(!IsOctaves && !IsMel);
 
-        GetDlgItem(IDC_LO_FREQUENCY).EnableWindow(!IsOctaves);
-        GetDlgItem(IDC_HI_FREQUENCY).EnableWindow(!IsOctaves);
-
-        for (const auto & Iter : { IDC_MIN_NOTE, IDC_MAX_NOTE, IDC_BANDS_PER_OCTAVE, IDC_PITCH, IDC_TRANSPOSE, })
+        for (const auto & Iter : { IDC_MIN_NOTE, IDC_MIN_NOTE_SPIN, IDC_MAX_NOTE, IDC_MAX_NOTE_SPIN, IDC_BANDS_PER_OCTAVE, IDC_BANDS_PER_OCTAVE_SPIN, IDC_PITCH, IDC_PITCH_SPIN, IDC_TRANSPOSE, IDC_TRANSPOSE_SPIN })
             GetDlgItem(Iter).EnableWindow(IsOctaves);
 
-        for (const auto & Iter : { IDC_SKEW_FACTOR, IDC_SKEW_FACTOR_SPIN, IDC_BANDWIDTH, IDC_BANDWIDTH_SPIN, })
+        for (const auto & Iter : { IDC_LO_FREQUENCY, IDC_LO_FREQUENCY_SPIN, IDC_HI_FREQUENCY, IDC_HI_FREQUENCY_SPIN })
+            GetDlgItem(Iter).EnableWindow(!IsOctaves);
+
+        for (const auto & Iter : { IDC_NUM_MEL_BANDS, IDC_NUM_MEL_BANDS_SPIN })
+            GetDlgItem(Iter).EnableWindow(IsMel);
+
+        for (const auto & Iter : { IDC_SKEW_FACTOR, IDC_SKEW_FACTOR_SPIN, IDC_BANDWIDTH, IDC_BANDWIDTH_SPIN })
             GetDlgItem(Iter).EnableWindow(!IsMel);
     }
     else
@@ -283,7 +290,7 @@ void frequencies_page_t::UpdateControls() noexcept
             IDC_SKEW_FACTOR, IDC_SKEW_FACTOR_SPIN,
             IDC_BANDWIDTH, IDC_BANDWIDTH_SPIN,
         })
-            GetDlgItem(Iter).EnableWindow(SupportsFrequencies);
+            GetDlgItem(Iter).EnableWindow(false);
     }
 }
 

@@ -1,5 +1,5 @@
 
-/** $VER: State.cpp (2026.11.23) P. Stuer **/
+/** $VER: State.cpp (2026.12.12) P. Stuer **/
 
 #include "pch.h"
 
@@ -1495,7 +1495,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
         _HasRMSPlus3           = PeakMeter.value("hasRMSPlus3", _HasRMSPlus3);
         _HasScaleLines         = PeakMeter.value("hasScaleLines", _HasScaleLines);
         _BarGap                = std::clamp(PeakMeter.value("barGap",     _BarGap),     MinBarGap,  MaxBarGap);
-        _MaxBarSize            = std::clamp(PeakMeter.value("maxBarSize", _MaxBarSize), MinBarSize, MinBarSize);
+        _MaxBarSize            = std::clamp(PeakMeter.value("maxBarSize", _MaxBarSize), MinBarSize, MaxBarSize);
     }
 
     const auto & BalanceMeter = Object.value("levelMeter", json::object());
@@ -1666,8 +1666,9 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
     // Crossover Filters
     const auto & CrossoverFilters = Object.value("crossoverFilters", json::object());
     {
-        _LowBand                = std::clamp(CrossoverFilters.value("lowBand",      _LowBand),                  MinLowBand,                 MaxLowBand);
-        _HighBand               = std::clamp(CrossoverFilters.value("highBand",     _HighBand),                 MinHighBand,                MaxHighBand);
+        _CrossoverMode          = std::clamp(CrossoverFilters.value("mode",         _CrossoverMode), crossover::Mode::Min, crossover::Mode::Max);
+        _LowBand                = std::clamp(CrossoverFilters.value("lowBand",      _LowBand),       MinLowBand,           MaxLowBand);
+        _HighBand               = std::clamp(CrossoverFilters.value("highBand",     _HighBand),      MinHighBand,          MaxHighBand);
 
         if (_LowBand > _HighBand)
             std::swap(_LowBand, _HighBand);
@@ -1948,14 +1949,14 @@ json state_t::ToJSON(bool isPreset) const
                 (
                     "cqt", json::object
                     ({
-                        { "bandwidthOffset", _BandwidthOffset },
-                        { "bandwidthCap", _BandwidthCap },
-                        { "bandwidthAmount", _BandwidthAmount },
+                        { "bandwidthOffset",      _BandwidthOffset },
+                        { "bandwidthCap",         _BandwidthCap },
+                        { "bandwidthAmount",      _BandwidthAmount },
                         { "useGranularBandwidth", _UseGranularBandwidth },
 
-                        { "kernelShape", _KernelShape },
+                        { "kernelShape",          _KernelShape },
                         { "kernelShapeParameter", _KernelShapeParameter },
-                        { "kernelAsymmetry", _KernelAsymmetry },
+                        { "kernelAsymmetry",      _KernelAsymmetry },
                     })
                 ),
 
@@ -1964,12 +1965,12 @@ json state_t::ToJSON(bool isPreset) const
                 (
                     "iir", json::object
                     ({
-                        { "filterBankOrder", _FilterBankOrder },
-                        { "timeResolution", _TimeResolution },
-                        { "bandwidth", _IIRBandwidth },
-                        { "constantQ", _ConstantQ },
+                        { "filterBankOrder",     _FilterBankOrder },
+                        { "timeResolution",      _TimeResolution },
+                        { "bandwidth",           _IIRBandwidth },
+                        { "constantQ",           _ConstantQ },
                         { "compensateBandwidth", _CompensateBandwidth },
-                        { "usePrewarpedQ", _UsePreWarpedQ },
+                        { "usePreWarpedQ",       _UsePreWarpedQ },
                     })
                 ),
             })

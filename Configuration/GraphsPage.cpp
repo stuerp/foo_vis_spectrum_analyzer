@@ -1,5 +1,5 @@
 
-/** $VER: GraphsPage.cpp (2026.10.03) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: GraphsPage.cpp (2026.12.12) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -247,6 +247,9 @@ void graphs_page_t::UpdateControls() noexcept
     const bool IsCurve        = (_State->_VisualizationType == VisualizationType::Curve);
     const bool IsSpectrogram  = (_State->_VisualizationType == VisualizationType::Spectrogram);
 
+    const bool IsRadialBars   = (_State->_VisualizationType == VisualizationType::RadialBars);
+    const bool IsRadialCurve  = (_State->_VisualizationType == VisualizationType::RadialCurve);
+
 //  const bool IsPeakMeter    = (_State->_VisualizationType == VisualizationType::PeakMeter);
     const bool IsBalanceMeter = (_State->_VisualizationType == VisualizationType::BalanceMeter);
 
@@ -295,17 +298,19 @@ void graphs_page_t::UpdateControls() noexcept
 
     GetDlgItem(IDC_REMOVE_GRAPH).EnableWindow(_State->_GraphOptions.size() > 1);
 
-    /* Vertical layout **/
+    // Vertical layout
+    {
+        const bool SupportsVerticalLayout = (_State->_GraphOptions.size() > 1) && !_State->_OverlapGraphs;
 
-    const bool SupportsVerticalLayout = (_State->_GraphOptions.size() > 1) && !_State->_OverlapGraphs;
+        GetDlgItem(IDC_VERTICAL_LAYOUT).EnableWindow(SupportsVerticalLayout);
+    }
 
-    GetDlgItem(IDC_VERTICAL_LAYOUT).EnableWindow(SupportsVerticalLayout);
+    // Overlap graphs
+    {
+        const bool SupportsGraphOverlap = (_State->_GraphOptions.size() > 1) && _State->SupportsOverlappingGraphs();
 
-    /* Overlap graphs **/
-
-    const bool SupportsGraphOverlap = (_State->_GraphOptions.size() > 1) && _State->SupportsOverlappingGraphs();
-
-    GetDlgItem(IDC_OVERLAP_GRAPHS).EnableWindow(SupportsGraphOverlap);
+        GetDlgItem(IDC_OVERLAP_GRAPHS).EnableWindow(SupportsGraphOverlap);
+    }
 
     /* Graph settings */
 
@@ -314,13 +319,14 @@ void graphs_page_t::UpdateControls() noexcept
     // Description
     SetDlgItemText(IDC_GRAPH_DESCRIPTION, Options._Description.c_str());
 
-    /* Use local styles **/
+    // Use local styles
+    {
+        const bool SupportsLocalStyles = (_State->_GraphOptions.size() > 1);
 
-    const bool SupportsLocalStyles = (_State->_GraphOptions.size() > 1);
+        GetDlgItem(IDC_USE_LOCAL_STYLES).EnableWindow(SupportsLocalStyles);
 
-    GetDlgItem(IDC_USE_LOCAL_STYLES).EnableWindow(SupportsLocalStyles);
-
-    CheckDlgButton(IDC_USE_LOCAL_STYLES, Options._UseLocalStyles);
+        CheckDlgButton(IDC_USE_LOCAL_STYLES, Options._UseLocalStyles);
+    }
 
     // Layout
     {
@@ -329,15 +335,16 @@ void graphs_page_t::UpdateControls() noexcept
         CheckDlgButton(IDC_FLIP_HORIZONTALLY, Options._FlipHorizontally);
         CheckDlgButton(IDC_FLIP_VERTICALLY,   Options._FlipVertically);
 
-        // Enable / Disable the required controls.
-        GetDlgItem(IDC_HORIZONTAL_ALIGNMENT).EnableWindow(IsBars);
+        // Enable / Disable the controls as appropriate.
+        GetDlgItem(IDC_HORIZONTAL_ALIGNMENT).EnableWindow(IsBars || IsBitMeter);
 
-        const bool SupportsLayout = !(IsOscilloscope || IsGoniometer || IsBitMeter);
+        const bool SupportsLayout = !(IsBalanceMeter || IsRadialBars || IsRadialCurve || IsOscilloscope || IsGoniometer || IsBitMeter);
 
         for (const auto ID : { IDC_FLIP_HORIZONTALLY, IDC_FLIP_VERTICALLY })
             GetDlgItem(ID).EnableWindow(SupportsLayout);
     }
 
+    // Axes
     {
         CheckDlgButton(IDC_Y_AXIS_LEFT,   Options._YAxisLeft);
         CheckDlgButton(IDC_Y_AXIS_RIGHT,  Options._YAxisRight);
@@ -345,52 +352,53 @@ void graphs_page_t::UpdateControls() noexcept
         CheckDlgButton(IDC_X_AXIS_TOP,    Options._XAxisTop);
         CheckDlgButton(IDC_X_AXIS_BOTTOM, Options._XAxisBottom);
 
-        GetDlgItem(IDC_Y_AXIS_LEFT)  .EnableWindow(IsSpectrogram || (Options.HasYAxis() && !(IsBalanceMeter || IsOscilloscopeXY)));
-        GetDlgItem(IDC_Y_AXIS_RIGHT) .EnableWindow(IsSpectrogram || (Options.HasYAxis() && !(IsBalanceMeter || IsOscilloscopeXY || IsBitMeter)));
+        // Enable / Disable the controls as appropriate.
+        GetDlgItem(IDC_Y_AXIS_LEFT)  .EnableWindow(IsSpectrogram || (Options.HasYAxis() && !(IsRadialBars || IsRadialCurve || IsBalanceMeter || IsOscilloscopeXY)));
+        GetDlgItem(IDC_Y_AXIS_RIGHT) .EnableWindow(IsSpectrogram || (Options.HasYAxis() && !(IsRadialBars || IsRadialCurve || IsBalanceMeter || IsOscilloscopeXY || IsBitMeter)));
 
-        GetDlgItem(IDC_X_AXIS_TOP)   .EnableWindow(IsSpectrogram || (Options.HasXAxis() && !(IsBalanceMeter || IsOscilloscope || IsBitMeter)));
-        GetDlgItem(IDC_X_AXIS_BOTTOM).EnableWindow(IsSpectrogram || (Options.HasXAxis() && !(IsBalanceMeter || IsOscilloscope)));
-    }
+        GetDlgItem(IDC_X_AXIS_TOP)   .EnableWindow(IsSpectrogram || (Options.HasXAxis() && !(IsRadialBars || IsRadialCurve || IsBalanceMeter || IsOscilloscope || IsBitMeter)));
+        GetDlgItem(IDC_X_AXIS_BOTTOM).EnableWindow(IsSpectrogram || (Options.HasXAxis() && !(IsRadialBars || IsRadialCurve || IsBalanceMeter || IsOscilloscope)));
 
-    // X axis
-    {
-        ((CComboBox) GetDlgItem(IDC_X_AXIS_MODE)).SetCurSel((int) Options._XAxisMode);
+        // X axis
+        {
+            ((CComboBox) GetDlgItem(IDC_X_AXIS_MODE)).SetCurSel((int) Options._XAxisMode);
 
-        SetInteger(IDC_X_AXIS_DECIMALS, Options._XAxisDecimals);
+            SetInteger(IDC_X_AXIS_DECIMALS, Options._XAxisDecimals);
 
-        // Enable / Disable the required controls.
-        GetDlgItem(IDC_X_AXIS_MODE)    .EnableWindow(IsBars || IsCurve || IsSpectrogram);
-        GetDlgItem(IDC_X_AXIS_DECIMALS).EnableWindow(IsBars || IsCurve || IsSpectrogram);
-    }
+            // Enable / Disable the controls as appropriate.
+            GetDlgItem(IDC_X_AXIS_MODE)    .EnableWindow(IsBars || IsCurve || IsSpectrogram);
+            GetDlgItem(IDC_X_AXIS_DECIMALS).EnableWindow(IsBars || IsCurve || IsSpectrogram);
+        }
 
-    // Y axis
-    {
-        ((CComboBox) GetDlgItem(IDC_Y_AXIS_MODE)).SetCurSel((int) Options._YAxisMode);
+        // Y axis
+        {
+            ((CComboBox) GetDlgItem(IDC_Y_AXIS_MODE)).SetCurSel((int) Options._YAxisMode);
 
-        SetDouble(IDC_AMPLITUDE_LO, Options._AmplitudeLo, 0, 1);
-        CUpDownCtrl(GetDlgItem(IDC_AMPLITUDE_LO_SPIN)).SetPos32((int) (Options._AmplitudeLo * 10.));
+            SetDouble(IDC_AMPLITUDE_LO, Options._AmplitudeLo, 0, 1);
+            CUpDownCtrl(GetDlgItem(IDC_AMPLITUDE_LO_SPIN)).SetPos32((int) (Options._AmplitudeLo * 10.));
 
-        SetDouble(IDC_AMPLITUDE_HI, Options._AmplitudeHi, 0, 1);
-        CUpDownCtrl(GetDlgItem(IDC_AMPLITUDE_HI_SPIN)).SetPos32((int) (Options._AmplitudeHi * 10.));
+            SetDouble(IDC_AMPLITUDE_HI, Options._AmplitudeHi, 0, 1);
+            CUpDownCtrl(GetDlgItem(IDC_AMPLITUDE_HI_SPIN)).SetPos32((int) (Options._AmplitudeHi * 10.));
 
-        SetDouble(IDC_AMPLITUDE_STEP, Options._AmplitudeStep, 0, 1);
-        CUpDownCtrl(GetDlgItem(IDC_AMPLITUDE_STEP_SPIN)).SetPos32((int) (Options._AmplitudeStep * 10.));
+            SetDouble(IDC_AMPLITUDE_STEP, Options._AmplitudeStep, 0, 1);
+            CUpDownCtrl(GetDlgItem(IDC_AMPLITUDE_STEP_SPIN)).SetPos32((int) (Options._AmplitudeStep * 10.));
 
-        SendDlgItemMessageW(IDC_USE_ABSOLUTE, BM_SETCHECK, Options._UseAbsolute);
-        SetDouble(IDC_GAMMA, Options._Gamma, 0, 1);
+            SendDlgItemMessageW(IDC_USE_ABSOLUTE, BM_SETCHECK, Options._UseAbsolute);
+            SetDouble(IDC_GAMMA, Options._Gamma, 0, 1);
 
-        // Enable / Disable the required controls.
-        const bool SupportsAmplitudeAxis = !(IsOscilloscopeXY || IsGoniometer || IsBitMeter);
+            // Enable / Disable the controls as appropriate.
+            const bool SupportsAmplitudeAxis = !(IsOscilloscopeXY || IsGoniometer || IsBitMeter);
 
-        GetDlgItem(IDC_Y_AXIS_MODE) .EnableWindow(SupportsAmplitudeAxis);
+            GetDlgItem(IDC_Y_AXIS_MODE) .EnableWindow(SupportsAmplitudeAxis);
 
-        for (const auto & Iter : { IDC_AMPLITUDE_LO, IDC_AMPLITUDE_HI, IDC_AMPLITUDE_STEP })
-            GetDlgItem(Iter).EnableWindow(Options.HasYAxis() && SupportsAmplitudeAxis);
+            for (const auto & Iter : { IDC_AMPLITUDE_LO, IDC_AMPLITUDE_HI, IDC_AMPLITUDE_STEP })
+                GetDlgItem(Iter).EnableWindow(Options.HasYAxis() && SupportsAmplitudeAxis);
 
-        const bool IsLinear = (Options._YAxisMode == YAxisMode::Linear);
+            const bool IsLinear = (Options._YAxisMode == YAxisMode::Linear);
 
-        for (const auto & Iter : { IDC_USE_ABSOLUTE, IDC_GAMMA })
-            GetDlgItem(Iter).EnableWindow(IsLinear && SupportsAmplitudeAxis);
+            for (const auto & Iter : { IDC_USE_ABSOLUTE, IDC_GAMMA })
+                GetDlgItem(Iter).EnableWindow(IsLinear && SupportsAmplitudeAxis);
+        }
     }
 
     // Channels

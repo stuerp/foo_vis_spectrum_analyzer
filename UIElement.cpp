@@ -1,5 +1,5 @@
 
-/** $VER: UIElement.cpp (2026.11.04) P. Stuer - UIElement methods that run on the UI thread. **/
+/** $VER: UIElement.cpp (2026.12.12) P. Stuer - UIElement methods that run on the UI thread. **/
 
 #include "pch.h"
 
@@ -66,8 +66,6 @@ LRESULT uielement_t::OnCreate(LPCREATESTRUCT cs) noexcept
 
     if (FAILED(hr))
         return -1;
-
-//  (void) GetDPI(m_hWnd, _DPI);
 
     // Create the visualisation stream.
     try
@@ -689,9 +687,11 @@ void uielement_t::UpdateState(ConfigurationChanges configurationChanges) noexcep
         Resize();
 
         AddTools();
-
-        _ToolTipControl.Activate(_RenderState._ShowToolTipsAlways);
     }
+
+
+    if (configurationChanges & ConfigurationChanges::Renderer)
+        _ToolTipControl.Activate(_RenderState._ShowToolTipsAlways);
 }
 
 /// <summary>

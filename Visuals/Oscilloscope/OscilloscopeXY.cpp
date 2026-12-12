@@ -370,12 +370,12 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
 /// </summary>
 HRESULT oscilloscope_xy_t::CreateSignalGeometry(const audio_chunk & chunk, ComPtr<ID2D1TransformedGeometry> & transformedGeometry) noexcept
 {
-    size_t FrameCount = chunk.get_sample_count();                                               // get_sample_count() actually returns the number of frames.
+    size_t FrameCount = chunk.get_sample_count(); // get_sample_count() actually returns the number of frames.
 
     const uint32_t ChannelCount         = chunk.get_channel_count();
-    const uint32_t AvailableChannelMask = chunk.get_channel_config();                           // Mask containing the channels in the audio chunk.
-    const uint32_t ActiveChannelMask    = _GraphOptions->_ActiveChannelMask;                                // Mask containing the channels selected by the user.
-    const uint32_t PairedChannelMask    = audio_processor_t::ChannelPairs[(size_t) _GraphOptions->_ChannelPair];   // Mask containing the channels selected by the user as a channel pair.
+    const uint32_t AvailableChannelMask = chunk.get_channel_config();                                               // Mask containing the channels in the audio chunk.
+    const uint32_t ActiveChannelMask    = _GraphOptions->_ActiveChannelMask;                                        // Mask containing the channels selected by the user.
+    const uint32_t PairedChannelMask    = audio_processor_t::ChannelPairs[(size_t) _GraphOptions->_ChannelPair];    // Mask containing the channels selected by the user as a channel pair.
 
     const uint32_t ChannelMask = AvailableChannelMask & ActiveChannelMask & PairedChannelMask;
 

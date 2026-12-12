@@ -1,5 +1,5 @@
 
-/** $VER: VisualizationPage.cpp (2026.11.05) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: VisualizationPage.cpp (2026.12.12) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -334,7 +334,7 @@ void visualization_page_t::UpdateControls() noexcept
     GetDlgItem(IDC_AFTERGLOW)           .EnableWindow((IsOscilloscope ||IsGoniometer) && _State->_HasPhosphorDecay);
 
     GetDlgItem(IDC_DOWNMIX)             .EnableWindow(IsOscilloscope && !_State->_XYMode);
-    GetDlgItem(IDC_ZERO_CROSSING)       .EnableWindow(IsOscilloscope && !_State->_XYMode);
+    GetDlgItem(IDC_ZERO_CROSSING)       .EnableWindow(IsOscilloscope);
 
     GetDlgItem(IDC_GONIOMETER_MODE)     .EnableWindow(IsGoniometer);
     GetDlgItem(IDC_LOW_VISUAL_GAIN)     .EnableWindow(IsGoniometer);

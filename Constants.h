@@ -1,5 +1,5 @@
 
-/** $VER: Constants.h (2026.11.13) P. Stuer **/
+/** $VER: Constants.h (2026.12.12) P. Stuer **/
 
 #pragma once
 
@@ -888,7 +888,12 @@ enum class ConfigurationChanges : uint32_t
     All = ~0u,
 };
 
-inline bool operator==(ConfigurationChanges a, ConfigurationChanges b)
+inline bool operator ==(ConfigurationChanges a, ConfigurationChanges b)
 {
-    return (size_t) a == (size_t) b;
+    return (uint32_t) a == (uint32_t) b;
+}
+
+inline bool operator &(ConfigurationChanges a, ConfigurationChanges b)
+{
+    return ((uint32_t) a & (uint32_t) b) == (uint32_t) b;
 }
