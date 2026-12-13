@@ -18,11 +18,12 @@ public:
     transform_page_t(int id) : page_t(id) { }
 
     transform_page_t(const transform_page_t &) = delete;
-    transform_page_t & operator=(const transform_page_t &) = delete;
     transform_page_t(transform_page_t &&) = delete;
+
+    transform_page_t & operator=(const transform_page_t &) = delete;
     transform_page_t & operator=(transform_page_t &&) = delete;
 
-    virtual ~transform_page_t() noexcept { }
+    virtual ~transform_page_t() = default;
 
     BOOL OnInitDialog(CWindow w, LPARAM lParam) noexcept override final;
 

@@ -18,11 +18,12 @@ public:
     presets_page_t(int id) : page_t(id) { }
 
     presets_page_t(const presets_page_t &) = delete;
-    presets_page_t & operator=(const presets_page_t &) = delete;
     presets_page_t(presets_page_t &&) = delete;
+
+    presets_page_t & operator=(const presets_page_t &) = delete;
     presets_page_t & operator=(presets_page_t &&) = delete;
 
-    virtual ~presets_page_t() noexcept { }
+    virtual ~presets_page_t() = default;
 
     BOOL OnInitDialog(CWindow w, LPARAM lParam) noexcept override final;
 

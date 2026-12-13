@@ -13,8 +13,9 @@ public:
     common_page_t(int id) : page_t(id) { }
 
     common_page_t(const common_page_t &) = delete;
-    common_page_t & operator=(const common_page_t &) = delete;
     common_page_t(common_page_t &&) = delete;
+
+    common_page_t & operator=(const common_page_t &) = delete;
     common_page_t & operator=(common_page_t &&) = delete;
 
     virtual ~common_page_t() = default;

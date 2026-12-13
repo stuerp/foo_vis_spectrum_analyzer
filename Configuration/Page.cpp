@@ -187,6 +187,9 @@ void page_t::NotifyParent(ConfigurationChanges settings) const noexcept
     if (_IsInitializing)
         return;
 
+    // Clearing the active preset name signals that the current state is no longer the same as the serialized version.
+    _State->ActivePresetName.clear();
+
     Log.AtDebug().Write(STR_COMPONENT_BASENAME " configuration dialog notified parent of configuration change (%08X).", (uint32_t) settings);
 
     ::PostMessageW(_hParent, UM_CONFIGURATION_CHANGED, (WPARAM) settings, 0);

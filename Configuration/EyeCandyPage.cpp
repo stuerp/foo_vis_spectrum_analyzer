@@ -228,8 +228,6 @@ void eye_candy_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
 
         case IDC_PRESET_NAME:
         {
-            UpdateControls();
-
             return;
         }
     }
@@ -241,13 +239,6 @@ void eye_candy_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
 /// </summary>
 void eye_candy_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 {
-/*
-    if ((_State == nullptr) || _IgnoreNotifications)
-        return;
-
-    if (id == IDC_PRESETS_ROOT)
-        FillPresetListBox();
-*/
 }
 
 /// <summary>
@@ -266,13 +257,6 @@ void eye_candy_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
         case IDC_PRESET_DELETE:
         {
-            WCHAR PresetName[MAX_PATH] = { };
-
-            GetDlgItemTextW(IDC_PRESET_NAME, PresetName, _countof(PresetName));
-
-            PresetManager::Delete(_State->_PresetsDirectoryPath, PresetName);
-
-            FillPresetListBox();
             break;
         }
     }

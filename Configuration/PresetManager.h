@@ -15,8 +15,9 @@ public:
     PresetManager() = delete;
 
     PresetManager(const PresetManager &) = delete;
-    PresetManager & operator=(const PresetManager &) = delete;
     PresetManager(PresetManager &&) = delete;
+
+    PresetManager & operator=(const PresetManager &) = delete;
     PresetManager & operator=(PresetManager &&) = delete;
 
     ~PresetManager() = delete;

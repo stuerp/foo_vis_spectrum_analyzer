@@ -13,11 +13,12 @@ public:
     visualization_page_t(int id) : page_t(id) { }
 
     visualization_page_t(const visualization_page_t &) = delete;
-    visualization_page_t & operator=(const visualization_page_t &) = delete;
     visualization_page_t(visualization_page_t &&) = delete;
+
+    visualization_page_t & operator=(const visualization_page_t &) = delete;
     visualization_page_t & operator=(visualization_page_t &&) = delete;
 
-    virtual ~visualization_page_t() noexcept { }
+    virtual ~visualization_page_t() = default;
 
     BOOL OnInitDialog(CWindow w, LPARAM lParam) noexcept override final;
 

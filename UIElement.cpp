@@ -1,5 +1,5 @@
 
-/** $VER: UIElement.cpp (2026.12.12) P. Stuer - UIElement methods that run on the UI thread. **/
+/** $VER: UIElement.cpp (2026.12.13) P. Stuer - UIElement methods that run on the UI thread. **/
 
 #include "pch.h"
 
@@ -206,14 +206,14 @@ void uielement_t::OnContextMenu(CWindow wnd, CPoint position) noexcept
         {
             PresetMenu.CreatePopupMenu();
 
-            PresetManager::GetPresetNames(_UIState._PresetsDirectoryPath, PresetNames);
+            PresetManager::GetPresetNames(_UIState.PresetsDirectoryPath, PresetNames);
 
             UINT_PTR i = 0;
 
             for (auto & PresetName : PresetNames)
             {
-                PresetMenu.AppendMenu((UINT) MF_STRING | ((_UIState._ActivePresetName == PresetName) ? MF_CHECKED : 0), IDM_PRESET_NAME + i, PresetName.c_str());
-                i++;
+                PresetMenu.AppendMenu((UINT) MF_STRING | ((_UIState.ActivePresetName == PresetName) ? MF_CHECKED : 0), IDM_PRESET_NAME + i, PresetName.c_str());
+                ++i;
             }
 
             Menu.AppendMenu((UINT) MF_STRING, PresetMenu, L"Presets");
@@ -269,12 +269,12 @@ void uielement_t::OnContextMenu(CWindow wnd, CPoint position) noexcept
 
                 if (msc::InRange(Index, (size_t) 0, PresetNames.size() - (size_t) 1))
                 {
-                    PresetManager::Load(_UIState._PresetsDirectoryPath, PresetNames[Index], &NewState);
+                    PresetManager::Load(_UIState.PresetsDirectoryPath, PresetNames[Index], &NewState);
 
                     NewState._ArtworkDominantColor = _UIState._ArtworkDominantColor;
                     NewState._UserInterfaceColors  = _UIState._UserInterfaceColors;
 
-                    NewState._ActivePresetName = PresetNames[Index];
+                    NewState.ActivePresetName = PresetNames[Index];
 
                     _UIState = NewState;
 
@@ -337,7 +337,7 @@ void uielement_t::OnLButtonDown(UINT flags, CPoint point) noexcept
 
     DeleteTrackingToolTip();
 
-    _UIState._ShowToolTipsNow = true;
+    _UIState.ShowToolTipsNow = true;
 
     OnMouseMove(flags, point);
 }
@@ -354,7 +354,7 @@ void uielement_t::OnLButtonUp(UINT flags, CPoint point) noexcept
 
     DeleteTrackingToolTip();
 
-    _UIState._ShowToolTipsNow = false;
+    _UIState.ShowToolTipsNow = false;
 }
 
 /// <summary>

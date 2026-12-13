@@ -13,11 +13,12 @@ public:
     frequencies_page_t(int id) : page_t(id) { }
 
     frequencies_page_t(const frequencies_page_t &) = delete;
-    frequencies_page_t & operator=(const frequencies_page_t &) = delete;
     frequencies_page_t(frequencies_page_t &&) = delete;
+
+    frequencies_page_t & operator=(const frequencies_page_t &) = delete;
     frequencies_page_t & operator=(frequencies_page_t &&) = delete;
 
-    virtual ~frequencies_page_t() noexcept { }
+    virtual ~frequencies_page_t() = default;
 
     BOOL OnInitDialog(CWindow w, LPARAM lParam) noexcept override final;
 

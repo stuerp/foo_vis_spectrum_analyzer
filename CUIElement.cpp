@@ -19,7 +19,7 @@ cui_element_t::cui_element_t()
 {
     _IsVisible = true; // CUI does send notifications.
 
-    _UIState._IsDUI = false;
+    _UIState.IsDUI = false;
 
     GetColors();
 }

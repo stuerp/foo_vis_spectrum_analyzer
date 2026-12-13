@@ -18,11 +18,12 @@ public:
     filters_page_t(int id) : page_t(id) { }
 
     filters_page_t(const filters_page_t &) = delete;
-    filters_page_t & operator=(const filters_page_t &) = delete;
     filters_page_t(filters_page_t &&) = delete;
+
+    filters_page_t & operator=(const filters_page_t &) = delete;
     filters_page_t & operator=(filters_page_t &&) = delete;
 
-    virtual ~filters_page_t() noexcept { }
+    virtual ~filters_page_t() = default;
 
     BOOL OnInitDialog(CWindow w, LPARAM lParam) noexcept override final;
 

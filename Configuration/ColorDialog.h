@@ -16,14 +16,15 @@
 class color_dialog_t
 {
 public:
-    color_dialog_t() { }
+    color_dialog_t() = default;
 
     color_dialog_t(const color_dialog_t &) = delete;
-    color_dialog_t & operator=(const color_dialog_t &) = delete;
     color_dialog_t(color_dialog_t &&) = delete;
+
+    color_dialog_t & operator=(const color_dialog_t &) = delete;
     color_dialog_t & operator=(color_dialog_t &&) = delete;
 
-    virtual ~color_dialog_t() noexcept { }
+    virtual ~color_dialog_t() = default;
 
     bool SelectColor(HWND hWnd, D2D1_COLOR_F & color) noexcept;
 

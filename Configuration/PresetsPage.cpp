@@ -38,7 +38,7 @@ BOOL presets_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 void presets_page_t::InitializeControls() noexcept
 {
     {
-        SetDlgItemTextW(IDC_PRESETS_ROOT, _State->_PresetsDirectoryPath.c_str());
+        SetDlgItemTextW(IDC_PRESETS_ROOT, _State->PresetsDirectoryPath.c_str());
 
         FillPresetListBox();
     }
@@ -101,7 +101,7 @@ void presets_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
 
         case IDC_PRESETS_ROOT:
         {
-            _State->_PresetsDirectoryPath = Text;
+            _State->PresetsDirectoryPath = Text;
 
             FillPresetListBox();
 
@@ -144,11 +144,11 @@ void presets_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
         case IDC_PRESETS_ROOT_SELECT:
         {
-            pfc::string DirectoryPath = pfc::utf8FromWide(_State->_PresetsDirectoryPath.c_str());
+            pfc::string DirectoryPath = pfc::utf8FromWide(_State->PresetsDirectoryPath.c_str());
 
             if (::uBrowseForFolder(m_hWnd, "Locate preset files...", DirectoryPath))
             {
-                _State->_PresetsDirectoryPath = pfc::wideFromUTF8(DirectoryPath);
+                _State->PresetsDirectoryPath = pfc::wideFromUTF8(DirectoryPath);
 
                 pfc::wstringLite w = pfc::wideFromUTF8(DirectoryPath);
 
@@ -184,7 +184,7 @@ void presets_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
             GetDlgItemTextW(IDC_PRESET_NAME, PresetName, _countof(PresetName));
 
-            PresetManager::Save(_State->_PresetsDirectoryPath, PresetName, _State);
+            PresetManager::Save(_State->PresetsDirectoryPath, PresetName, _State);
 
             FillPresetListBox();
             break;
@@ -196,7 +196,7 @@ void presets_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
             GetDlgItemTextW(IDC_PRESET_NAME, PresetName, _countof(PresetName));
 
-            PresetManager::Delete(_State->_PresetsDirectoryPath, PresetName);
+            PresetManager::Delete(_State->PresetsDirectoryPath, PresetName);
 
             FillPresetListBox();
             break;
@@ -250,13 +250,13 @@ void presets_page_t::FillPresetListBox() noexcept
     int Count = 0;
     int SelectedIndex = -1;
 
-    if (PresetManager::GetPresetNames(_State->_PresetsDirectoryPath, _PresetNames))
+    if (PresetManager::GetPresetNames(_State->PresetsDirectoryPath, _PresetNames))
     {
         for (auto & PresetName : _PresetNames)
         {
             w.AddString(PresetName.c_str());
 
-            if (PresetName == _State->_ActivePresetName)
+            if (PresetName == _State->ActivePresetName)
                 SelectedIndex = Count;
 
             Count++;
@@ -273,12 +273,11 @@ void presets_page_t::GetPreset(const std::wstring & presetName) noexcept
 {
     state_t NewState;
 
-    PresetManager::Load(_State->_PresetsDirectoryPath, presetName, &NewState);
+    PresetManager::Load(_State->PresetsDirectoryPath, presetName, &NewState);
 
+    // Preserve some settings of this session.
     NewState._ArtworkDominantColor = _State->_ArtworkDominantColor;
     NewState._UserInterfaceColors  = _State->_UserInterfaceColors;
-
-    NewState._ActivePresetName = presetName;
 
     *_State = NewState;
 

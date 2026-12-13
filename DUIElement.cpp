@@ -16,7 +16,7 @@
 /// </summary>
 dui_element_t::dui_element_t(ui_element_config::ptr data, ui_element_instance_callback::ptr callback) : m_callback(callback)
 {
-    _UIState._IsDUI = true;
+    _UIState.IsDUI = true;
 
     GetColors();
 

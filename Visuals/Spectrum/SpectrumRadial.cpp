@@ -1,5 +1,5 @@
 
-/** $VER: SpectrumCurve.cpp (2026.11.23) P. Stuer - Implements a spectrum analyzer visualization **/
+/** $VER: SpectrumCurve.cpp (2026.12.13) P. Stuer - Implements a spectrum analyzer visualization **/
 
 #include "pch.h"
 
@@ -241,8 +241,6 @@ void spectrum_t::RenderRadialCurve(ID2D1DeviceContext * deviceContext) noexcept
     _Clockwise = (_State._AngularVelocity < 0.);
 
     // Start rendering.
-    HRESULT hr = S_OK;
-
     deviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
 
     geometry_points_t Points;
@@ -256,7 +254,7 @@ void spectrum_t::RenderRadialCurve(ID2D1DeviceContext * deviceContext) noexcept
         FLOAT a1 = (FLOAT) EndAngle;
         FLOAT a2 = (FLOAT) BeginAngle;
 
-        hr = CreateRadialGeometryPointsFromAmplitude(Points, true, Width, Height, a1, a2);
+        HRESULT hr = CreateRadialGeometryPointsFromAmplitude(Points, true, Width, Height, a1, a2);
 
         if (FAILED(hr))
             return;
@@ -284,7 +282,7 @@ void spectrum_t::RenderRadialCurve(ID2D1DeviceContext * deviceContext) noexcept
         FLOAT a1 = (FLOAT) EndAngle;
         FLOAT a2 = (FLOAT) BeginAngle;
 
-        hr = CreateRadialGeometryPointsFromAmplitude(Points, false, Width, Height, a1, a2);
+        HRESULT hr = CreateRadialGeometryPointsFromAmplitude(Points, false, Width, Height, a1, a2);
 
         if (FAILED(hr))
             return;
@@ -330,6 +328,8 @@ HRESULT spectrum_t::CreateRadialGeometryPointsFromAmplitude(geometry_points_t & 
     size_t i = 0;
 
     // Create all the knots.
+    points.p0.reserve(_Processor->FrequencyBands.size());
+
     for (const auto & fb: _Processor->FrequencyBands)
     {
         // Don't render anything above the Nyquist frequency.

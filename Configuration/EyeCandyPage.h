@@ -14,11 +14,12 @@ public:
     eye_candy_page_t(int id) : page_t(id) { }
 
     eye_candy_page_t(const eye_candy_page_t &) = delete;
-    eye_candy_page_t & operator=(const eye_candy_page_t &) = delete;
     eye_candy_page_t(eye_candy_page_t &&) = delete;
+
+    eye_candy_page_t & operator=(const eye_candy_page_t &) = delete;
     eye_candy_page_t & operator=(eye_candy_page_t &&) = delete;
 
-    virtual ~eye_candy_page_t() noexcept { }
+    virtual ~eye_candy_page_t() = default;
 
     BOOL OnInitDialog(CWindow w, LPARAM lParam) noexcept override final;
 

@@ -13,11 +13,12 @@ public:
     graphs_page_t(int id) : page_t(id) { }
 
     graphs_page_t(const graphs_page_t &) = delete;
-    graphs_page_t & operator=(const graphs_page_t &) = delete;
     graphs_page_t(graphs_page_t &&) = delete;
+
+    graphs_page_t & operator=(const graphs_page_t &) = delete;
     graphs_page_t & operator=(graphs_page_t &&) = delete;
 
-    virtual ~graphs_page_t() noexcept = default;
+    virtual ~graphs_page_t() = default;
 
     BOOL OnInitDialog(CWindow w, LPARAM lParam) noexcept override final;
 
