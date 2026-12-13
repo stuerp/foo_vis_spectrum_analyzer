@@ -1,5 +1,5 @@
 
-/** $VER: Constants.h (2026.12.12) P. Stuer **/
+/** $VER: Constants.h (2026.12.13) P. Stuer **/
 
 #pragma once
 
@@ -291,7 +291,7 @@ inline constexpr int MinNote                =   0;
 inline constexpr int MaxNote                = 143;
 
 inline constexpr int MinBandsPerOctave      =  1;
-inline constexpr int MaxBandsPerOctave      = 48;
+inline constexpr int MaxBandsPerOctave      = 12 * 18;
 
 inline constexpr double MinPitch            =    16.35;  // Hz, C0
 inline constexpr double MaxPitch            = 63'217.06; // Hz, B11
