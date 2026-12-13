@@ -71,8 +71,11 @@ void processor_t::Process(const audio_chunk & chunk) noexcept
 
     if (ChannelCount > 1)
     {
-        ChannelIndexL = (size_t)       std::countr_zero(ChannelMask);
-        ChannelIndexR = (size_t) (31 - std::countl_zero(ChannelMask));
+        const auto LeftBit  = (uint32_t)        std::countr_zero(ChannelMask);
+        const auto RightBit = (uint32_t) (31u - std::countl_zero(ChannelMask));
+
+        ChannelIndexL = (size_t) std::popcount(AvailableChannelMask << (32u - LeftBit));
+        ChannelIndexR = (size_t) std::popcount(AvailableChannelMask << (32u - RightBit));
     }
 
     {
