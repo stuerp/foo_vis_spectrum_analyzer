@@ -1809,8 +1809,7 @@ json state_t::ToJSON(bool isPreset) const
             })
         },
 
-        json::object_t::value_type
-        (
+        {
             "leds", json::object
             ({
                 { "enabled", _LEDMode },
@@ -1818,20 +1817,18 @@ json state_t::ToJSON(bool isPreset) const
                 { "gapSize", _LEDGap },
                 { "integralSize", _LEDIntegralSize },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "radial", json::object
             ({
                 { "innerRadius", _InnerRadius },
                 { "outerRadius", _OuterRadius },
                 { "angularVelocity", _AngularVelocity },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "spectrogram", json::object
             ({
                 { "scrolling", _IsScrollingSpectrogram },
@@ -1839,10 +1836,9 @@ json state_t::ToJSON(bool isPreset) const
                 { "useBarMetrics", _UseSpectrumBarMetrics },
                 { "legend", _SpectrogramLegend },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "peakMeter", json::object
             ({
                 { "rmsWindow", _RMSWindow },
@@ -1853,18 +1849,16 @@ json state_t::ToJSON(bool isPreset) const
                 { "barGap", _BarGap },
                 { "maxBarSize", _MaxBarSize },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "levelMeter", json::object
             ({
                 { "horizontally", _IsHorizontalLevelMeter },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "oscilloscope", json::object
             ({
                 { "xyMode", _XYMode },
@@ -1885,10 +1879,9 @@ json state_t::ToJSON(bool isPreset) const
                 { "downmix", _Downmix },
                 { "zeroCrossingTrigger", _ZeroCrossingTrigger },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "goniometer", json::object
             ({
                 { "colorMode", _GoniometerColorMode },
@@ -1896,20 +1889,18 @@ json state_t::ToJSON(bool isPreset) const
                 { "midVisualGain", _MidVisualGain },
                 { "highVisualGain", _HighVisualGain },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "bitMeter", json::object
             ({
                 { "mode", _BitMeterMode },
                 { "bitsPerInteger", _BitsPerInteger },
                 { "opacityMode", _OpacityMode },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "eyeCandy", json::object
             ({
                 { "category", _EffectCategoryId },
@@ -1920,11 +1911,10 @@ json state_t::ToJSON(bool isPreset) const
                 { "brightness", _EffectBrightness },
                 { "density", _EffectDensity },
             })
-        ),
+        },
 
         // FFT
-        json::object_t::value_type
-        (
+        {
             "transform", json::object
             ({
                 { "method", _TransformMethod },
@@ -1993,11 +1983,10 @@ json state_t::ToJSON(bool isPreset) const
                     })
                 ),
             })
-        ),
+        },
 
         // Frequencies
-        json::object_t::value_type
-        (
+        {
             "frequencies", json::object
             ({
                 { "distribution", _FrequencyDistribution },
@@ -2019,11 +2008,10 @@ json state_t::ToJSON(bool isPreset) const
                 { "skewFactor", _SkewFactor },
                 { "bandwidth", _Bandwidth },
             })
-        ),
+        },
 
         // Acoustic Filters
-        json::object_t::value_type
-        (
+        {
             "acousticFilters", json::object
             ({
                 { "weightingType",       _WeightingType },
@@ -2038,18 +2026,17 @@ json state_t::ToJSON(bool isPreset) const
 
                 { "weightingAmount",     _WeightingAmount },
             })
-        ), 
+        }, 
 
         // Crossover Filters
-        json::object_t::value_type
-        (
+        {
             "crossoverFilters", json::object
             ({
                 { "mode",     _CrossoverMode },
                 { "lowBand",  _LowBand },
                 { "highBand", _HighBand },
             })
-        ), 
+        }, 
 
         // Common
         { "smoothingMethod",                    _SmoothingMethod },
@@ -2062,8 +2049,7 @@ json state_t::ToJSON(bool isPreset) const
         { "alternateFullscreenMode",            _AltFullscreen },
         { "alternateFullscreenModeAnimation",   _AltFullscreenAnimation },
 
-        json::object_t::value_type
-        (
+        {
             "artwork", json::object
             ({
                 { "type", _ArtworkType },
@@ -2083,20 +2069,18 @@ json state_t::ToJSON(bool isPreset) const
                 { "blurSigma", _ArtworkBlurSigma },
                 { "filePath", msc::WideToUTF8(_ArtworkFilePath) },
             })
-        ), 
+        }, 
 
-        json::object_t::value_type
-        (
+        {
             "diagnostics", json::object
             ({
                 { "showWindowFunction", _ShowWindowFunction },
                 { "showWeighingFunction", _ShowWeighingFunction },
             })
-        ), 
+        }, 
 
         // Graphs
-        json::object_t::value_type
-        (
+        {
             "grid", json::object
             ({
                 { "rows", _GridRowCount },
@@ -2105,12 +2089,11 @@ json state_t::ToJSON(bool isPreset) const
                 { "overlapGraphs", _OverlapGraphs },
                 { "graphs", std::move(Graphs) },
             })
-        ), 
+        }, 
 
         { "channelOrder", _ChannelOrder },
 
 //      { "channelPair", _ChannelPair }, // FIXME: Shouldn't this be tied to a graph?
-
 
         // Styles
         { "styles", _StyleManager.ToJSON() },

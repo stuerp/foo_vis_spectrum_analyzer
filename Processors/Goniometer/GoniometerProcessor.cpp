@@ -1,5 +1,5 @@
 
-/** $VER: GoniometerProcessor.cpp (2026.10.28) P. Stuer - Implements an audio processor for the goniometer. **/
+/** $VER: GoniometerProcessor.cpp (2026.12.13) P. Stuer - Implements an audio processor for the goniometer. **/
 
 #include <pch.h>
 
@@ -71,11 +71,11 @@ void processor_t::Process(const audio_chunk & chunk) noexcept
 
     if (ChannelCount > 1)
     {
-        const auto LeftBit  = (uint32_t)        std::countr_zero(ChannelMask);
-        const auto RightBit = (uint32_t) (31u - std::countl_zero(ChannelMask));
+        const auto ChannelBitL = (uint32_t)        std::countr_zero(ChannelMask);
+        const auto ChannelBitR = (uint32_t) (31u - std::countl_zero(ChannelMask));
 
-        ChannelIndexL = (size_t) std::popcount(AvailableChannelMask << (32u - LeftBit));
-        ChannelIndexR = (size_t) std::popcount(AvailableChannelMask << (32u - RightBit));
+        ChannelIndexL = (size_t) std::popcount(AvailableChannelMask << (32u - ChannelBitL));
+        ChannelIndexR = (size_t) std::popcount(AvailableChannelMask << (32u - ChannelBitR));
     }
 
     {

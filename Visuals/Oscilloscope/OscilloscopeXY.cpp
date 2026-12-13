@@ -1,5 +1,5 @@
 
-/** $VER: OscilloscopeXY.cpp (2026.11.05) P. Stuer - Implements an oscilloscope in X-Y mode. **/
+/** $VER: OscilloscopeXY.cpp (2026.12.13) P. Stuer - Implements an oscilloscope in X-Y mode. **/
 
 #include <pch.h>
 
