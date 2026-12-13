@@ -1,5 +1,5 @@
 
-/** $VER: SWIFTAnalyzer.h (2026.10.24) P. Stuer - Implements a Sliding Windowed Infinite Fourier Transform (SWIFT) analyzer. **/
+/** $VER: SWIFTAnalyzer.h (2026.12.13) P. Stuer - Implements a Sliding Windowed Infinite Fourier Transform (SWIFT) analyzer. **/
 
 #pragma once
 
@@ -39,12 +39,14 @@ private:
 
     struct swift_coef_t
     {
-        swift_coef_t() noexcept { };
-        swift_coef_t(double rx, double ry, double decay) noexcept : rX(rx), rY(ry), Decay(decay), Values() { }
+        swift_coef_t() = default;
+        swift_coef_t(double rx, double ry, double decay, double oneMinusDecay, double scale) noexcept : OneMinusDecay(oneMinusDecay), RotX(rx * decay), RotY(ry * decay), Scale(scale), Values() { }
 
-        double rX;
-        double rY;
-        double Decay;
+        double OneMinusDecay;
+        double RotX;
+        double RotY;
+        double Scale;
+
         swift_value_t Values[MaxFilterBankOrder];
     };
 

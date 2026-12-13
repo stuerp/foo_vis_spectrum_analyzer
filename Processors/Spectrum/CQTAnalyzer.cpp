@@ -1,5 +1,5 @@
 
-/** $VER: CQTAnalyzer.cpp (2026.10.24) P. Stuer - Based on TF3RDL's Constant-Q analyzer, https://codepen.io/TF3RDL/pen/poQJwRW **/
+/** $VER: CQTAnalyzer.cpp (2026.12.13) P. Stuer - Based on TF3RDL's Constant-Q analyzer, https://codepen.io/TF3RDL/pen/poQJwRW **/
 
 #include "pch.h"
 
@@ -31,10 +31,7 @@ bool cqt_analyzer_t::AnalyzeAudio(const audio_sample * frames, size_t frameCount
     // Precompute the selected-channel average once, one value per audio frame.
     if (_MonoSamples.size() != frameCount)
         _MonoSamples.resize(frameCount);
-/*
-    for (size_t Frame = 0; Frame < frameCount; ++Frame)
-        _MonoSamples[Frame] = Downmix(&frames[Frame * _ChannelCount], selectedChannels);
-*/
+
     for (size_t SrcFrame = 0, DstFrame = 0; DstFrame < frameCount; SrcFrame += _ChannelCount, ++DstFrame)
         _MonoSamples[DstFrame] = Downmix(&frames[SrcFrame], selectedChannels);
 
@@ -61,20 +58,28 @@ bool cqt_analyzer_t::AnalyzeAudio(const audio_sample * frames, size_t frameCount
         }
 
         // Calculate the number of frames per band.
-        double BandFrameCountFloat = FrameDuration * (double) _SampleRate;
+        const size_t BandFrameCount = [&]() -> size_t
+        {
+            double Count = FrameDuration * (double) _SampleRate;
 
-        if (!UseGranularBandwidth)
-            BandFrameCountFloat = std::min(std::trunc(std::pow(2., std::round(std::log2(BandFrameCountFloat)))), (double) frameCount);
+            if (!UseGranularBandwidth)
+                Count = std::min(std::trunc(std::pow(2., std::round(std::log2(Count)))), (double) frameCount);
 
-        const size_t BandFrameCount = (size_t) std::clamp(std::trunc(BandFrameCountFloat), 1., (double) frameCount);
+            return (size_t) std::clamp(std::trunc(Count), 1., (double) frameCount);
+        }();
 
         // Calculate the optimal sampling period.
-        double SamplingPeriodFloat = std::max(1., std::trunc(((double) _SampleRate * _State._CQTDownSample) / (fb.Center + Bandwidth)));
+        const size_t SamplingPeriod = [&]() -> size_t
+        {
+            double Period = std::max(1., std::trunc(((double) _SampleRate * _State._CQTDownSample) / (fb.Center + Bandwidth)));
 
-        if (!UseGranularSamplingPeriod)
-            SamplingPeriodFloat = std::pow(2., std::trunc(std::log2(SamplingPeriodFloat)));
+            if (!UseGranularSamplingPeriod)
+                Period = std::pow(2., std::trunc(std::log2(Period)));
 
-        size_t SamplingPeriod = (size_t) std::max(1., SamplingPeriodFloat);
+            return (size_t) std::max(1., Period);
+        }();
+
+        const double EffectiveNyquist = (double) _SampleRate / (2. * (double) SamplingPeriod);
 
         // Goertzel coefficient. Effective sample rate is Fs / SamplingPeriod.
         const double Omega = TwoPi * fb.Center * (double) SamplingPeriod / (double) _SampleRate;
@@ -104,7 +109,7 @@ bool cqt_analyzer_t::AnalyzeAudio(const audio_sample * frames, size_t frameCount
 
         for (size_t SampleIndex = LoSample; SampleIndex <= HiSample; SampleIndex += SamplingPeriod)
         {
-            const double Position = (double)(SampleIndex - LoSample) / (double)(HiSample - LoSample);
+            const double Position = (double) (SampleIndex - LoSample) / (double) (HiSample - LoSample);
 
             const double x = Position * 2. - 1.;
             const double w = WindowFunction(x);
@@ -133,7 +138,12 @@ bool cqt_analyzer_t::AnalyzeAudio(const audio_sample * frames, size_t frameCount
 
         const double Magnitude = std::hypot(Real, Imag);
 
-        fb.Magnitude = Magnitude / WindowSum;
+        const bool IsDC      = (fb.Center == 0.);
+        const bool IsNyquist = (fb.Center == EffectiveNyquist);
+
+        const double Scale = (IsDC || IsNyquist) ? 1. : 2.;
+
+        fb.Magnitude = (Scale * Magnitude) / WindowSum;
     }
 
     return true;

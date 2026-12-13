@@ -1,5 +1,5 @@
 
-/** $VER: SWIFTAnalyzer.cpp (2025.10.05) P. Stuer - Based on TF3RDL's Sliding Windowed Infinite Fourier Transform (SWIFT), https://codepen.io/TF3RDL/pen/JjBzjeY **/
+/** $VER: SWIFTAnalyzer.cpp (2026.12.13) P. Stuer - Based on TF3RDL's Sliding Windowed Infinite Fourier Transform (SWIFT), https://codepen.io/TF3RDL/pen/JjBzjeY **/
 
 #include "pch.h"
 #include "SWIFTAnalyzer.h"
@@ -26,19 +26,26 @@ bool swift_analyzer_t::Initialize(const frequency_bands_t & frequencyBands) noex
     const double a = TwoPi / (double) _SampleRate;
 
     _Coefs.clear();
+    _Coefs.reserve(frequencyBands.size());
 
     // Note: x and y are used instead of real and imaginary numbers since vector rotation is the equivalent of the complex one.
     // Pre-calculate rX and rY here since sin and cos functions are pretty slow.
-    for (const frequency_band_t & fb : frequencyBands)
+    for (const auto & fb : frequencyBands)
     {
         assert(fb.Low <= fb.Center && fb.Center <= fb.High);
 
-        _Coefs.push_back(swift_coef_t
-        (
-            std::cos(fb.Center * a),
-            std::sin(fb.Center * a),
-            std::exp(-std::abs(fb.High - fb.Low) * Constant1 - Constant2)
-        ));
+        const double rX    = std::cos(fb.Center * a);
+        const double rY    = std::sin(fb.Center * a);
+
+        const double Exponent      = -std::abs(fb.High - fb.Low) * Constant1 - Constant2;
+        const double OneMinusDecay = -std::expm1(Exponent);
+        const double Decay         = 1. - OneMinusDecay;
+
+        const double Denominator   = std::hypot(OneMinusDecay, 2. * std::sqrt(Decay) * rY);
+        const double Leakage       = std::pow(OneMinusDecay / Denominator, (double) _State._FilterBankOrder);
+        const double Scale         = 2. / (1. + Leakage);
+
+        _Coefs.emplace_back(rX, rY, Decay, OneMinusDecay, Scale);
     }
 
     return true;
@@ -70,8 +77,8 @@ bool swift_analyzer_t::AnalyzeAudio(const audio_sample * frames, size_t frameCou
 
                 Value =
                 {
-                    (Value.x * Coef.rX - Value.y * Coef.rY) * Coef.Decay + CurValue.x * (1. - Coef.Decay),
-                    (Value.x * Coef.rY + Value.y * Coef.rX) * Coef.Decay + CurValue.y * (1. - Coef.Decay)
+                    Value.x * Coef.RotX - Value.y * Coef.RotY + CurValue.x * Coef.OneMinusDecay,
+                    Value.x * Coef.RotY + Value.y * Coef.RotX + CurValue.y * Coef.OneMinusDecay
                 };
 
                 CurValue = Value;
@@ -83,8 +90,9 @@ bool swift_analyzer_t::AnalyzeAudio(const audio_sample * frames, size_t frameCou
         }
     }
 
-    for (auto & fb : frequencyBands)
-        fb.Magnitude = ::sqrt(fb.Magnitude);
+    // Normalize the magnitudes taking into account negative-frequency leakage.
+    for (size_t i = 0; i < frequencyBands.size(); ++i)
+        frequencyBands[i].Magnitude = _Coefs[i].Scale * std::sqrt(frequencyBands[i].Magnitude);
 
     return true;
 }
