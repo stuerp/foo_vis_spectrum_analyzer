@@ -1,5 +1,5 @@
 
-/** $VER: Spectrogram.cpp (2026.12.05) P. Stuer - Represents a spectrum analysis as a 2D heat map **/
+/** $VER: Spectrogram.cpp (2026.12.14) P. Stuer - Represents a spectrum analysis as a 2D heat map **/
 
 #include "pch.h"
 
@@ -260,6 +260,8 @@ void spectrogram_t::Render(ID2D1DeviceContext * deviceContext) noexcept
 
         _PlaybackTime = _State._PreviousPlaybackTime;
     }
+
+    _History.push_back({ _Processor->FrequencyBands, _TrackTime });
 }
 
 /// <summary>
@@ -276,7 +278,7 @@ void spectrogram_t::RenderTimeAxis(ID2D1DeviceContext * deviceContext, bool firs
 
     if (_State._IsHorizontalSpectrogram)
     {
-        const FLOAT y1 = first ?                    0.f : _Size.height - _TimeTextStyle.Height;
+        const FLOAT y1 = first ?                   0.f : _Size.height - _TimeTextStyle.Height;
         const FLOAT y2 = first ? _TimeTextStyle.Height : _Size.height;
 
         rect_t Rect = { 0.f, y1, 0.f, y2 };
@@ -724,6 +726,8 @@ void spectrogram_t::InitializeFrequencyAxis() noexcept
 void spectrogram_t::Reset() noexcept
 {
     DeleteDeviceSpecificResources();
+
+    _History.clear();
 }
 
 /// <summary>
@@ -1291,6 +1295,11 @@ void spectrogram_t::Initialize() noexcept
             }
         }
     }
+
+    // Initialize the history buffer.
+    const size_t n = (size_t) (_State._IsHorizontalSpectrogram ? _BitmapSize.width : _BitmapSize.height);
+
+    _History.resize(n);
 }
 
 /// <summary>

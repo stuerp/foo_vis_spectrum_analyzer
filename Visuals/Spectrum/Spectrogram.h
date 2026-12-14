@@ -1,5 +1,5 @@
 
-/** $VER: Spectrogram.h (2026.12.05) P. Stuer - Represents a spectrum analysis as a 2D heat map. **/
+/** $VER: Spectrogram.h (2026.12.14) P. Stuer - Represents a spectrum analysis as a 2D heat map. **/
 
 #pragma once
 
@@ -17,6 +17,7 @@
 
 #include "Visualization.h"
 #include "SpectrumProcessor.h"
+#include "RingBuffer.h"
 
 #include <deque>
 
@@ -154,6 +155,15 @@ private:
 
     static constexpr FLOAT GradientSize = 24.f;
     static constexpr FLOAT TickSize     =  4.f;
+
+private:
+    struct history_item_t
+    {
+        std::vector<frequency_band_t> Bands;
+        double TrackTime;
+    };
+
+    ring_buffer_t<history_item_t> _History;
 };
 
 }

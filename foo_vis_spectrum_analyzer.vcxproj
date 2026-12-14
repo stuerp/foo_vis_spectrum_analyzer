@@ -277,6 +277,7 @@
     <ClInclude Include="MemoryStream.h" />
     <ClInclude Include="Visuals\BitMeter\BitMeter.h" />
     <ClInclude Include="Processors\Decimator.h" />
+    <ClInclude Include="Visuals\Spectrum\RingBuffer.h" />
     <ClInclude Include="Visuals\Test\D3DTester.h" />
     <ClInclude Include="Visuals\EyeCandy\Effects\DynamicSystems\AizawaAttractor.h" />
     <ClInclude Include="Visuals\EyeCandy\Effects\DynamicSystems\CliffordAttractor.h" />
@@ -411,7 +412,7 @@
     <ClCompile Include="Configuration\ColorListBox.cpp" />
     <ClCompile Include="Configuration\DirectXControl.cpp" />
     <ClCompile Include="Configuration\MenuListBox.cpp" />
-    <ClCompile Include="Tests.cpp" />
+    <ClCompile Include="Tests\Tests.cpp" />
     <ClCompile Include="UIElementToolTips.cpp" />
     <ClCompile Include="Visuals\EyeCandy\Effects\DynamicSystems\ChuaCircuit.cpp" />
     <ClCompile Include="Visuals\EyeCandy\Effects\DynamicSystems\DuffingOscillator.cpp" />

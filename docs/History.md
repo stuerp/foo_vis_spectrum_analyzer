@@ -1,6 +1,20 @@
 
 # foo_vis_spectrum_analyzer History
 
+v0.15.0.0-alpha2, 2026-12-13
+
+- Added: Option `Stop rendering when covered`. Default is on.
+- Added: The last loaded preset name is remembered between sessions as long as you don't change any parameters.
+- Improved: Optimized the SWIFT analyzer a little bit.
+- Changed: Built with foobar2000 SDK 2026-12-03.
+- Changed: Increased maximum bands per octave to 216 (12 * 18).
+- Fixed: Rendering would stop when the component was hosted in a foobar2000 child window that did not overlap with the main foob2000 window.
+- Fixed: Oscilloscope and goniometer did not always determine the correct sample index in an audio chunk for some signal pairs.
+- Fixed: The Peak Meter and Balance Meter did not process all frames from an audio chunk.
+- Fixed: Correlation calculation of the Balance Meter.
+- Fixed: 6dB bias in CQT and SWIFT analyzer.
+- Fixed: Various little user interface and edge case fixes.
+
 v0.15.0.0-alpha1, 2026-12-02
 
 - Changed: Removed WS_EX_TRANSPARENT window style which is supposed to fix stuttering in full screen mode on some systems.
