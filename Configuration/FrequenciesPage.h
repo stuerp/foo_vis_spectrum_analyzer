@@ -1,11 +1,13 @@
 
-/** $VER: FrequenciesPage.h (2026.11.05) P. Stuer - Declares a configuration dialog page. **/
+/** $VER: FrequenciesPage.h (2026.12.16) P. Stuer - Declares a configuration dialog page. **/
 
 #pragma once
 
 #include "pch.h"
 
 #include "Page.h"
+
+#include <unordered_set>
 
 class frequencies_page_t : public page_t
 {
@@ -33,4 +35,9 @@ private:
     void InitializeControls() noexcept override final;
     void UpdateControls() noexcept override final;
     void TerminateControls() noexcept override final;
+
+    bool CommitEdit(int id) noexcept;
+
+private:
+    std::unordered_set<int> _DirtyEdits;
 };

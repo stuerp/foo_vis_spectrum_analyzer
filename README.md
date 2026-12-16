@@ -100,9 +100,11 @@ To create the component first build the x86 configuration and next the x64 confi
 
 ## Change Log
 
-v0.15.0.0-alpha3, 2026-12-xx
+v0.15.0.0-alpha3, 2026-12-16
 
 - Improved: Spectrogram retains the rendered spectra when resizing.
+- Improved: Refactored the numeric controls of the Frequencies page to have friendlier spinner behavior and keyboard input support.
+- Changed: Reduced the minimum height of the configuration dialog a little to make it fit on a full HD screen at scale 150%.
 - Fixed: Vertical spectrogram did not always render the axis correctly.
 
 You can read the full history [here](docs/History.md).
