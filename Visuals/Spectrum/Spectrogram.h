@@ -1,5 +1,5 @@
 
-/** $VER: Spectrogram.h (2026.12.14) P. Stuer - Represents a spectrum analysis as a 2D heat map. **/
+/** $VER: Spectrogram.h (2026.12.16) P. Stuer - Represents a spectrum analysis as a 2D heat map. **/
 
 #pragma once
 
@@ -48,7 +48,12 @@ public:
     void Configure(graph_options_t * options, audio_processor_t * analysis, bool isFirst, bool isLast) noexcept override final;
 
 private:
-    bool RenderSpectrum(ID2D1BitmapRenderTarget * renderTarget) noexcept;
+    void PrivateRender(ID2D1DeviceContext * deviceContext, bool updateSpectrum) noexcept;
+
+    void RenderHistory() noexcept;
+    void AdvancePosition() noexcept;
+
+    bool RenderSpectrum(ID2D1BitmapRenderTarget * renderTarget, bool replayHistory = false) noexcept;
     void RenderNyquistFrequencyMarker(ID2D1BitmapRenderTarget * renderTarget) const noexcept;
 
     void RenderTimeAxis(ID2D1DeviceContext * deviceContext, bool top) const noexcept;
@@ -164,6 +169,7 @@ private:
     };
 
     ring_buffer_t<history_item_t> _History;
+    bool _RenderHistory = false;
 };
 
 }

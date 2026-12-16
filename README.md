@@ -102,7 +102,8 @@ To create the component first build the x86 configuration and next the x64 confi
 
 v0.15.0.0-alpha3, 2026-12-xx
 
-- 
+- Improved: Spectrogram retains the rendered spectra when resizing.
+- Fixed: Vertical spectrogram did not always render the axis correctly.
 
 You can read the full history [here](docs/History.md).
 
