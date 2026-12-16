@@ -47,7 +47,7 @@ public:
 
     void resize(size_t newCapacity)
     {
-        if (newCapacity == capacity())
+        if (newCapacity <= capacity())
             return;
 
         std::vector<std::optional<T>> NewItems(newCapacity);

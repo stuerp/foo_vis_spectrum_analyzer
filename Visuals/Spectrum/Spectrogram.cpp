@@ -8,7 +8,6 @@
 #include "Direct2D.h"
 #include "DirectWrite.h"
 #include "FrequencyScaler.h"
-#include <Toggle.h>
 
 #pragma hdrstop
 
@@ -62,11 +61,11 @@ void spectrogram_t::Render(ID2D1DeviceContext * deviceContext) noexcept
 
     if (_RenderHistory)
     {
-        RenderHistory();
+        const size_t RenderedCount = RenderHistory();
 
         PrivateRender(deviceContext, false);
 
-        if (!_History.empty())
+        if (RenderedCount != 0)
             AdvancePosition();
 
         _PlaybackTime = _State._PreviousPlaybackTime;
@@ -266,7 +265,7 @@ void spectrogram_t::PrivateRender(ID2D1DeviceContext * deviceContext, bool updat
 /// <summary>
 /// Advances the write position by one physical pixel.
 /// </summary>
-void spectrogram_t::AdvancePosition() noexcept
+void spectrogram_t::AdvancePosition(bool clearTimeLabels) noexcept
 {
     if (_State._IsHorizontalSpectrogram)
     {
@@ -276,7 +275,7 @@ void spectrogram_t::AdvancePosition() noexcept
         {
             PixelX = 0;
 
-            if (!_State._IsScrollingSpectrogram)
+            if (clearTimeLabels && !_State._IsScrollingSpectrogram)
                 _TimeLabels.clear();
         }
 
@@ -290,7 +289,7 @@ void spectrogram_t::AdvancePosition() noexcept
         {
             PixelY = 0;
 
-            if (!_State._IsScrollingSpectrogram)
+            if (clearTimeLabels && !_State._IsScrollingSpectrogram)
                 _TimeLabels.clear();
         }
 
@@ -301,36 +300,48 @@ void spectrogram_t::AdvancePosition() noexcept
 /// <summary>
 /// Reconstructs the offscreen bitmap from the retained spectra.
 /// </summary>
-void spectrogram_t::RenderHistory() noexcept
+size_t spectrogram_t::RenderHistory() noexcept
 {
     if (_BitmapRenderTarget == nullptr)
-        return;
+        return 0;
 
     _BitmapRenderTarget->BeginDraw();
     _BitmapRenderTarget->Clear(); // Transparent
 
     if (FAILED(_BitmapRenderTarget->EndDraw()))
-        return;
+        return 0;
 
     _X = 0.f;
     _Y = 0.f;
     _TimeLabels.clear();
     _TrackTime = -1.;
 
-    const auto CurrentBands     = std::move(_Processor->FrequencyBands);
+    auto CurrentBands           = std::move(_Processor->FrequencyBands);
     const auto CurrentTrackTime = _State._TrackTime;
+
+    const size_t PixelCount = _State._IsHorizontalSpectrogram ? _BitmapPixelSize.width : _BitmapPixelSize.height;
+    const size_t SkipCount = _History.size() > PixelCount ? _History.size() - PixelCount : 0;
+
+    size_t Index = 0;
+    size_t RenderedCount = 0;
 
     for (const auto & Item : _History)
     {
+        if (Index++ < SkipCount)
+            continue;
+
         _Processor->FrequencyBands = Item.Bands;
         _State._TrackTime          = Item.TrackTime;
 
         if (RenderSpectrum(_BitmapRenderTarget.Get(), true))
-            AdvancePosition();
+        {
+            AdvancePosition(false);
+            ++RenderedCount;
+        }
     }
 
     // Present the last written pixel, then advance to the next free position.
-    if (!_History.empty())
+    if (RenderedCount != 0)
     {
         if (_State._IsHorizontalSpectrogram)
         {
@@ -346,6 +357,8 @@ void spectrogram_t::RenderHistory() noexcept
 
     _Processor->FrequencyBands = std::move(CurrentBands);
     _State._TrackTime          = CurrentTrackTime;
+
+    return RenderedCount;
 }
 
 /// <summary>
@@ -917,7 +930,8 @@ HRESULT spectrogram_t::CreateSizeDependentResources(ID2D1DeviceContext * deviceC
             // Keep one history entry for each physical pixel along the time axis.
             const size_t Capacity = _State._IsHorizontalSpectrogram ? _BitmapPixelSize.width : _BitmapPixelSize.height;
 
-            _History.resize(Capacity);
+            if (Capacity > _History.capacity())
+                _History.resize(Capacity);
 
             _RenderHistory = true;
         }

@@ -48,10 +48,10 @@ public:
     void Configure(graph_options_t * options, audio_processor_t * analysis, bool isFirst, bool isLast) noexcept override final;
 
 private:
-    void PrivateRender(ID2D1DeviceContext * deviceContext, bool updateSpectrum) noexcept;
+    void PrivateRender(ID2D1DeviceContext * deviceContext, bool updateSpectrum = true) noexcept;
 
-    void RenderHistory() noexcept;
-    void AdvancePosition() noexcept;
+    size_t RenderHistory() noexcept;
+    void AdvancePosition(bool clearTimeLabels = true) noexcept;
 
     bool RenderSpectrum(ID2D1BitmapRenderTarget * renderTarget, bool replayHistory = false) noexcept;
     void RenderNyquistFrequencyMarker(ID2D1BitmapRenderTarget * renderTarget) const noexcept;
