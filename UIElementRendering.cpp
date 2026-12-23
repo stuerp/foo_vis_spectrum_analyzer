@@ -1,5 +1,5 @@
 
-/** $VER: UIElementRendering.cpp (2026.12.07) P. Stuer - UIElement methods that run on the render thread. **/
+/** $VER: UIElementRendering.cpp (2026.12.23) P. Stuer - UIElement methods that run on the render thread. **/
 
 #include "pch.h"
 
@@ -220,60 +220,6 @@ void uielement_t::ProcessEvents() noexcept
 /// <summary>
 /// Processes an audio chunk.
 /// </summary>
-#ifdef v1
-void uielement_t::ProcessAudio() noexcept
-{
-    assert(!fb2k::is_main_thread());
-
-    if (!_VisualisationStream.is_valid())
-        return;
-
-    double PlaybackTime; // in seconds
-
-    if (!(_VisualisationStream->get_absolute_time(PlaybackTime) && (PlaybackTime != _RenderState._PreviousPlaybackTime)))
-        return; // Playback is paused.
-
-    double WindowSize;   // in seconds
-    double WindowOffset; // in seconds
-
-    const bool IsSlidingWindow = (_RenderState._TransformMethod == TransformMethod::SWIFT) || (_RenderState._TransformMethod == TransformMethod::AnalogStyle);
-
-    if (!IsSlidingWindow)
-    {
-        if (_RenderState._SampleRate != 0)
-        {
-            const size_t FrameCount = (_RenderState._VisualizationType != VisualizationType::Oscilloscope) ? _RenderState._FFTSize : _RenderState._FrameCount;
-
-            WindowSize   = (double) FrameCount / (double) _RenderState._SampleRate;
-            WindowOffset = PlaybackTime - (WindowSize * (0.5 + _RenderState._ReactionAlignment));
-        }
-        else
-        {
-            // Get a very small chunk from the visualisation stream to initialize the sample rate dependent parameters. Test with DSF files.
-            WindowSize   = 0.0005; // 500 μs
-            WindowOffset = PlaybackTime;
-        }
-    }
-    else
-    {
-        WindowSize   = PlaybackTime - _RenderState._PreviousPlaybackTime;
-        WindowOffset = _RenderState._PreviousPlaybackTime;
-    }
-
-    audio_chunk_impl Chunk;
-
-    if (_VisualisationStream->get_chunk_absolute(Chunk, WindowOffset, WindowSize))
-//  if (GetAudioChunk(Chunk, 44'100, (uint32_t) _RenderState._BinCount))
-    {
-        InitializeSampleRateDependentParameters(Chunk);
-
-        for (auto & Item : _Grid)
-            Item->Process(Chunk);
-    }
-
-    _RenderState._PreviousPlaybackTime = PlaybackTime;
-}
-#else
 void uielement_t::ProcessAudio() noexcept
 {
     assert(!fb2k::is_main_thread());
@@ -466,7 +412,6 @@ void uielement_t::ProcessAudio() noexcept
 
     _RenderState._PreviousPlaybackTime = PlaybackTime;
 }
-#endif
 
 /// <summary>
 /// Renders a frame.
