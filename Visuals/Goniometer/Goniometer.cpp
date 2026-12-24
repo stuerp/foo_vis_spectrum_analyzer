@@ -1,5 +1,5 @@
 
-/** $VER: Goniometer.cpp (2026.11.06) P. Stuer - Implements a goniometer. **/
+/** $VER: Goniometer.cpp (2026.12.24) P. Stuer - Implements a goniometer. **/
 
 #include <pch.h>
 
@@ -60,9 +60,45 @@ void goniometer_t::Render(ID2D1DeviceContext * deviceContext) noexcept
 
     // Create the sprite batch from the audio points.
     if (_Processor->_PointCount != 0)
-        CreateSprites();
+    {
+        hr = CreateSprites();
+
+        if (FAILED(hr))
+            return;
+    }
     else
         _SpriteBatch->Clear();
+
+    // Render only the current sprites into a separate command list for the glow. The accumulated phosphor history must never be blurred again.
+    ComPtr<ID2D1CommandList> Glow;
+
+    if (_State._HasPhosphorDecay && (_State._BlurSigma > 0.f) && (_SpriteBatch->GetSpriteCount() != 0))
+    {
+        hr = _DeviceContext->CreateCommandList(Glow.GetAddressOf());
+
+        if (FAILED(hr))
+            return;
+
+        _DeviceContext->SetTarget(Glow.Get());
+
+        _DeviceContext->BeginDraw();
+
+        _DeviceContext->Clear(); // Transparent
+        _DeviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+        _DeviceContext->DrawSpriteBatch(_SpriteBatch.Get(), _Sprite.Get(), D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1_SPRITE_OPTIONS_NONE);
+
+        hr = _DeviceContext->EndDraw();
+
+        _DeviceContext->SetTarget(nullptr);
+
+        if (FAILED(hr))
+            return;
+
+        hr = Glow->Close();
+
+        if (FAILED(hr))
+            return;
+    }
 
     const size_t BitmapIndex = 1 - _PrevBitmapIndex;
 
@@ -76,7 +112,7 @@ void goniometer_t::Render(ID2D1DeviceContext * deviceContext) noexcept
 
         _DeviceContext->Clear(); // Transparent
 
-        // Draw a faded and blurred version of the previous bitmap.
+        // Draw a faded version of the previous bitmap without blurring the history.
         if (_State._HasPhosphorDecay)
         {
             {
@@ -88,8 +124,14 @@ void goniometer_t::Render(ID2D1DeviceContext * deviceContext) noexcept
             }
 
             _OpacityEffect->SetInput(0, _Bitmaps[_PrevBitmapIndex].Get());
+            _DeviceContext->DrawImage(_OpacityEffect.Get());
 
-            _DeviceContext->DrawImage(_BlurEffect.Get());
+            // Blur only the current sprites, not the accumulated previous bitmap.
+            if (Glow)
+            {
+                _BlurEffect->SetInput(0, Glow.Get());
+                _DeviceContext->DrawImage(_BlurEffect.Get());
+            }
         }
 
         // Draw the sprites.
@@ -113,6 +155,12 @@ void goniometer_t::Render(ID2D1DeviceContext * deviceContext) noexcept
         }
 */
         hr = _DeviceContext->EndDraw();
+
+        _DeviceContext->SetTarget(nullptr);
+
+        // Do not retain references to either ping-pong bitmap or the temporary glow.
+        _OpacityEffect->SetInput(0, nullptr);
+        _BlurEffect->SetInput(0, nullptr);
 
         if (FAILED(hr))
             return;
@@ -222,9 +270,7 @@ HRESULT goniometer_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceC
         if (FAILED(hr))
             return hr;
 
-        _BlurEffect->SetInputEffect(0, _OpacityEffect.Get());
-
-        _BlurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION, D2D1_DIRECTIONALBLUR_OPTIMIZATION_BALANCED);
+        _BlurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION, D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED);
         _BlurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_BORDER_MODE, D2D1_BORDER_MODE_HARD);
     }
 
@@ -255,7 +301,7 @@ HRESULT goniometer_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceC
         if (FAILED(hr))
             return hr;
 
-        if (_State._SizeHasChanged)
+        if (_State._SizeHasChanged || _State._ColorsHaveChanged)
         {
             DeleteSizeDependentResources();
 
@@ -274,6 +320,15 @@ HRESULT goniometer_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceC
 /// </summary>
 void goniometer_t::DeleteDeviceSpecificResources() noexcept
 {
+    if (_DeviceContext)
+        _DeviceContext->SetTarget(nullptr);
+
+    if (_OpacityEffect)
+        _OpacityEffect->SetInput(0, nullptr);
+
+    if (_BlurEffect)
+        _BlurEffect->SetInput(0, nullptr);
+
     _SpriteBatch.Reset();
     _Sprite.Reset();
 
@@ -335,7 +390,7 @@ HRESULT goniometer_t::CreateSizeDependentResources(ID2D1DeviceContext * deviceCo
         else
         if (_Processor->GetColorMode() == goniometer::ColorMode::Triband)
         {
-            if (_SignalStyle._ColorSource == ColorSource::Gradient)
+            if ((_SignalStyle._ColorSource == ColorSource::Gradient) && !_SignalStyle.CurrentGradientStops.empty())
             {
                 auto cl = _SignalStyle.CurrentGradientStops.front().color;
                 auto ch = _SignalStyle.CurrentGradientStops.back().color;
@@ -443,6 +498,15 @@ HRESULT goniometer_t::CreateSizeDependentResources(ID2D1DeviceContext * deviceCo
 /// </summary>
 void goniometer_t::DeleteSizeDependentResources() noexcept
 {
+    if (_DeviceContext)
+        _DeviceContext->SetTarget(nullptr);
+
+    if (_OpacityEffect)
+        _OpacityEffect->SetInput(0, nullptr);
+
+    if (_BlurEffect)
+        _BlurEffect->SetInput(0, nullptr);
+
     _StaticContent.Reset();
 
     _Bitmaps[1].Reset();
@@ -764,6 +828,9 @@ void goniometer_t::OnConfigurationChanged(ConfigurationChanges configurationChan
     _Processor->SetColorMode(_State._GoniometerColorMode);
     _Processor->SetCrossoverMode(_State._CrossoverMode);
     _Processor->SetVisualGain(_State._LowVisualGain, _State._MidVisualGain, _State._HighVisualGain);
+
+    // Recreate the signal style to refresh the Mono and Triband colors.
+    _State._SizeHasChanged = true;
 }
 
 }
