@@ -104,6 +104,7 @@ v0.15.0.0-alpha4, 2026-xx-xx
 
 - Improved: Transparent background handling.
 - Improved: The alternate fullscreen animation is now performed with DirectComposition.
+- Improved: The Oscilloscope afterglow does not build up over time to leave a ghost image.
 
 You can read the full history [here](docs/History.md).
 

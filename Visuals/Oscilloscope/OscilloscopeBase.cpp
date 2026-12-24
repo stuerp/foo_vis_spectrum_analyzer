@@ -1,5 +1,5 @@
 
-/** $VER: OscilloscopeBase.cpp (2026.11.05) P. Stuer - Implements a base class for an oscilloscope. **/
+/** $VER: OscilloscopeBase.cpp (2026.12.24) P. Stuer - Implements a base class for an oscilloscope. **/
 
 #include <pch.h>
 
@@ -111,9 +111,7 @@ HRESULT oscilloscope_base_t::CreateDeviceSpecificResources(ID2D1DeviceContext * 
         if (FAILED(hr))
             return hr;
 
-        _BlurEffect->SetInputEffect(0, _OpacityEffect.Get());
-
-        _BlurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION, D2D1_DIRECTIONALBLUR_OPTIMIZATION_BALANCED);
+        _BlurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION, D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED);
         _BlurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_BORDER_MODE, D2D1_BORDER_MODE_HARD);
     }
 
@@ -127,6 +125,15 @@ HRESULT oscilloscope_base_t::CreateDeviceSpecificResources(ID2D1DeviceContext * 
 /// </summary>
 void oscilloscope_base_t::DeleteDeviceSpecificResources() noexcept
 {
+    if (_DeviceContext)
+        _DeviceContext->SetTarget(nullptr);
+
+    if (_OpacityEffect)
+        _OpacityEffect->SetInput(0, nullptr);
+
+    if (_BlurEffect)
+        _BlurEffect->SetInput(0, nullptr);
+
     DeleteSizeDependentResources();
 
     _BlurEffect.Reset();

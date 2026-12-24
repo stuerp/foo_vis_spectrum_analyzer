@@ -1,5 +1,5 @@
 
-/** $VER: Oscilloscope.cpp (2026.11.05) P. Stuer - Implements an oscilloscope. **/
+/** $VER: Oscilloscope.cpp (2026.12.24) P. Stuer - Implements an oscilloscope. **/
 
 #include <pch.h>
 
@@ -142,6 +142,43 @@ void oscilloscope_t::Render(ID2D1DeviceContext * deviceContext) noexcept
         _BlurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, _State._BlurSigma);
     }
 
+    // Render the current signal into a separate command list so the blur never processes pixels accumulated during previous frames.
+    ComPtr<ID2D1CommandList> Glow;
+
+    if (_State._HasPhosphorDecay && Geometry && (_State._BlurSigma > 0.f))
+    {
+        hr = _DeviceContext->CreateCommandList(Glow.GetAddressOf());
+
+        if (FAILED(hr))
+            return;
+
+        _DeviceContext->SetTarget(Glow.Get());
+
+        _DeviceContext->BeginDraw();
+        _DeviceContext->Clear(); // Transparent
+        _DeviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+
+        const FLOAT OldOpacity = _SignalLineStyle.Brush->GetOpacity();
+
+        _SignalLineStyle.Brush->SetOpacity(OldOpacity * .25f);
+
+        _DeviceContext->DrawGeometry(Geometry.Get(), _SignalLineStyle.Brush.Get(), _SignalLineStyle._Thickness * 6.f, _SignalStrokeStyle.Get());
+
+        _SignalLineStyle.Brush->SetOpacity(OldOpacity);
+
+        hr = _DeviceContext->EndDraw();
+
+        _DeviceContext->SetTarget(nullptr);
+
+        if (FAILED(hr))
+            return;
+
+        hr = Glow->Close();
+
+        if (FAILED(hr))
+            return;
+    }
+
     const size_t BitmapIndex = 1 - _PrevBitmapIndex;
 
     // Draw the signal in the composite buffer.
@@ -156,22 +193,28 @@ void oscilloscope_t::Render(ID2D1DeviceContext * deviceContext) noexcept
 
         if (_State._HasPhosphorDecay)
         {
-            // Draw a faded and blurred version of the previous bitmap.
+            // Draw a faded version of the previous bitmap without blurring the history.
             {
                 _OpacityEffect->SetInput(0, _Bitmaps[_PrevBitmapIndex].Get());
 
-                _DeviceContext->DrawImage(_BlurEffect.Get());
+                _DeviceContext->DrawImage(_OpacityEffect.Get());
             }
 
-            // Draw a faded and wide version of the signal.
+            // Blur only the current signal, never the accumulated previous bitmap.
+            if (Glow)
+            {
+                _BlurEffect->SetInput(0, Glow.Get());
+
+                _DeviceContext->DrawImage(_BlurEffect.Get());
+            }
+            else
             if (Geometry)
             {
-                FLOAT OldOpacity = _SignalLineStyle.Brush->GetOpacity();
+                // Draw a faded and wide version of the signal when blur is disabled.
+                const FLOAT OldOpacity = _SignalLineStyle.Brush->GetOpacity();
 
                 _SignalLineStyle.Brush->SetOpacity(OldOpacity * .25f);
-
                 _DeviceContext->DrawGeometry(Geometry.Get(), _SignalLineStyle.Brush.Get(), _SignalLineStyle._Thickness * 3.f, _SignalStrokeStyle.Get());
-
                 _SignalLineStyle.Brush->SetOpacity(OldOpacity);
             }
         }
@@ -183,6 +226,14 @@ void oscilloscope_t::Render(ID2D1DeviceContext * deviceContext) noexcept
         }
 
         hr = _DeviceContext->EndDraw();
+        _DeviceContext->SetTarget(nullptr);
+
+        // Do not retain references to either ping-pong bitmap or the temporary glow.
+        _OpacityEffect->SetInput(0, nullptr);
+        _BlurEffect->SetInput(0, nullptr);
+
+        if (FAILED(hr))
+            return;
     }
 
     {
