@@ -145,43 +145,12 @@ void oscilloscope_t::Render(ID2D1DeviceContext * deviceContext) noexcept
     // Render the current signal into a separate command list so the blur never processes pixels accumulated during previous frames.
     ComPtr<ID2D1CommandList> Glow;
 
-    if (_State._HasPhosphorDecay && Geometry && (_State._BlurSigma > 0.f))
-    {
-        hr = _DeviceContext->CreateCommandList(Glow.GetAddressOf());
-
-        if (FAILED(hr))
-            return;
-
-        _DeviceContext->SetTarget(Glow.Get());
-
-        _DeviceContext->BeginDraw();
-        _DeviceContext->Clear(); // Transparent
-        _DeviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-
-        const FLOAT OldOpacity = _SignalLineStyle.Brush->GetOpacity();
-
-        _SignalLineStyle.Brush->SetOpacity(OldOpacity * .25f);
-
-        _DeviceContext->DrawGeometry(Geometry.Get(), _SignalLineStyle.Brush.Get(), _SignalLineStyle._Thickness * 6.f, _SignalStrokeStyle.Get());
-
-        _SignalLineStyle.Brush->SetOpacity(OldOpacity);
-
-        hr = _DeviceContext->EndDraw();
-
-        _DeviceContext->SetTarget(nullptr);
-
-        if (FAILED(hr))
-            return;
-
-        hr = Glow->Close();
-
-        if (FAILED(hr))
-            return;
-    }
+    hr = CreateGlow(Geometry.Get(), Glow.GetAddressOf());
 
     const size_t BitmapIndex = 1 - _PrevBitmapIndex;
 
     // Draw the signal in the composite buffer.
+    if (SUCCEEDED(hr))
     {
         _DeviceContext->SetTarget(_Bitmaps[BitmapIndex].Get());
 

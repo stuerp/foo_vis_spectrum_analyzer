@@ -55,10 +55,10 @@
 
 /** Window **/
 
-#define GUID_UI_ELEMENT         {0x3247c894,0xe585,0x4025,{0xa8,0x66,0xc7,0xd4,0x93,0x3f,0xb2,0xe3}} // {3247c894-e585-4025-a866-c7d4933fb2e3}
-#define STR_WINDOW_CLASS_NAME   "{08e851a2-ec49-467e-a336-775d79ee26de}"
+#define GUID_UI_ELEMENT                 {0x3247c894,0xe585,0x4025,{0xa8,0x66,0xc7,0xd4,0x93,0x3f,0xb2,0xe3}} // {3247c894-e585-4025-a866-c7d4933fb2e3}
+#define STR_WINDOW_CLASS_NAME           "{08e851a2-ec49-467e-a336-775d79ee26de}"
 
-#define UM_CONFIGURATION_CHANGED        WM_USER + 1
+#define UM_CONFIGURATION_CHANGED        (WM_USER + 1)
 
 #define CC_PRESET_LOADED                1       // The user has loaded a preset from the context menu.
 #define CC_COLORS                       2       // The colors have changed, either by the render thread or by the user in the main foobar2000 preference dialog.

@@ -325,4 +325,53 @@ size_t oscilloscope_base_t::FindZeroCrossing(const audio_sample * frames, size_t
     return CrossIndex;
 }
 
+/// <summary>
+///Renders the signal geometry into a separate command list.
+/// </summary>
+HRESULT oscilloscope_base_t::CreateGlow(ID2D1Geometry * geometry, ID2D1CommandList ** glow) noexcept
+{
+    *glow = nullptr;
+
+    if (!_State._HasPhosphorDecay || (_State._BlurSigma <= 0.f) || (geometry == nullptr))
+        return S_OK;
+
+    ID2D1CommandList * Glow = nullptr;
+
+    HRESULT hr = _DeviceContext->CreateCommandList(&Glow);
+
+    if (FAILED(hr))
+        return hr;
+
+    _DeviceContext->SetTarget(Glow);
+
+    _DeviceContext->BeginDraw();
+
+    _DeviceContext->Clear(); // Transparent
+    _DeviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+
+    const FLOAT OldOpacity = _SignalLineStyle.Brush->GetOpacity();
+
+    _SignalLineStyle.Brush->SetOpacity(OldOpacity * .25f);
+
+    _DeviceContext->DrawGeometry(geometry, _SignalLineStyle.Brush.Get(), _SignalLineStyle._Thickness * 6.f, _SignalStrokeStyle.Get());
+
+    _SignalLineStyle.Brush->SetOpacity(OldOpacity);
+
+    hr = _DeviceContext->EndDraw();
+
+    _DeviceContext->SetTarget(nullptr);
+
+    if (FAILED(hr))
+        return hr;
+
+    hr = Glow->Close();
+
+    if (SUCCEEDED(hr))
+        *glow = Glow;
+    else
+        Glow->Release();
+
+    return hr;
+}
+
 }

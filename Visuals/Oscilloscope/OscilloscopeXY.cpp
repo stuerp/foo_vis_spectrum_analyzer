@@ -78,9 +78,15 @@ void oscilloscope_xy_t::Render(ID2D1DeviceContext * deviceContext) noexcept
         _BlurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, _State._BlurSigma);
     }
 
+    // Render the current signal into a separate command list so the blur never processes pixels accumulated during previous frames.
+    ComPtr<ID2D1CommandList> Glow;
+
+    hr = CreateGlow(TransformedGeometry.Get(), Glow.GetAddressOf());
+
     const size_t BitmapIndex = 1 - _PrevBitmapIndex;
 
     // Draw the signal in the composite buffer. Keep drawing even if no signal data is available to create the blur effect.
+    if (SUCCEEDED(hr))
     {
         _DeviceContext->SetTarget(_Bitmaps[BitmapIndex].Get());
 
@@ -96,12 +102,20 @@ void oscilloscope_xy_t::Render(ID2D1DeviceContext * deviceContext) noexcept
             {
                 _OpacityEffect->SetInput(0, _Bitmaps[_PrevBitmapIndex].Get());
 
-                _DeviceContext->DrawImage(_BlurEffect.Get());
+                _DeviceContext->DrawImage(_OpacityEffect.Get());
             }
 
-            // Draw a faded and wide version of the signal.
+            // Blur only the current signal, never the accumulated previous bitmap.
+            if (Glow)
+            {
+                _BlurEffect->SetInput(0, Glow.Get());
+
+                _DeviceContext->DrawImage(_BlurEffect.Get());
+            }
+            else
             if (TransformedGeometry)
             {
+                // Draw a faded and wide version of the signal.
                 FLOAT OldOpacity = _SignalLineStyle.Brush->GetOpacity();
 
                 _SignalLineStyle.Brush->SetOpacity(OldOpacity * .25f);
@@ -110,6 +124,7 @@ void oscilloscope_xy_t::Render(ID2D1DeviceContext * deviceContext) noexcept
 
                 _SignalLineStyle.Brush->SetOpacity(OldOpacity);
             }
+
         }
 
         // Draw the new content.

@@ -36,7 +36,7 @@ public:
 
     static DWORD GetWndExStyle(DWORD exStyle)
     {
-        return exStyle | WS_EX_NOREDIRECTIONBITMAP; // Required for alpha transparency
+        return exStyle | WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT; // Required for alpha transparency
     }
 
     void OnColorsChanged() noexcept;
