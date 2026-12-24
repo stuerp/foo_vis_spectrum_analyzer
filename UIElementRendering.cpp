@@ -1,5 +1,5 @@
 
-/** $VER: UIElementRendering.cpp (2026.12.23) P. Stuer - UIElement methods that run on the render thread. **/
+/** $VER: UIElementRendering.cpp (2026.12.24) P. Stuer - UIElement methods that run on the render thread. **/
 
 #include "pch.h"
 
@@ -81,7 +81,7 @@ void uielement_t::RenderThreadProc() noexcept
             }
         }
 
-        if (_RenderState._StopRenderingWhenCovered)
+        if (_RenderState._StopRenderingWhenCovered && !_FullScreen.IsActive)
         {
             // Probe if the window is fully covered by another window.
             if (IsWindowVisible() && !::IsIconic(_hParent) && (Chrono.Now() > NextProbeTime))
@@ -575,6 +575,16 @@ HRESULT uielement_t::CreateDeviceIndependentResources() noexcept
         return hr;
     }
 
+    return hr;
+}
+
+/// <summary>
+/// 
+/// </summary>
+HRESULT uielement_t::CreateDeviceResources() noexcept
+{
+    HRESULT hr = E_FAIL;
+
     // Create the device chain: ID3D11Device -> IDXGIDevice -> ID2D1Device -> ID2D1DeviceContext
     {
         UINT Flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT; // Required for Direct3D and Direct2D interoperation
@@ -670,18 +680,24 @@ HRESULT uielement_t::CreateDeviceIndependentResources() noexcept
 }
 
 /// <summary>
-/// Releases the device independent resources.
+/// Releases the device resources.
 /// </summary>
-void uielement_t::DeleteDeviceIndependentResources() noexcept
+void uielement_t::DeleteDeviceResources() noexcept
 {
     _RenderContext.D3DDevice = nullptr;
     _RenderContext.D3DDeviceContext = nullptr;
 
-    _FrameCounter.DeleteDeviceIndependentResources();
-
     _CompositionDevice.Reset();
     _D3DDeviceContext.Reset();
     _D3DDevice.Reset();
+}
+
+/// <summary>
+/// Releases the device independent resources.
+/// </summary>
+void uielement_t::DeleteDeviceIndependentResources() noexcept
+{
+    _FrameCounter.DeleteDeviceIndependentResources();
 
     WICFactory::Shutdown();
     DirectWriteFactory::Shutdown();
@@ -746,6 +762,7 @@ HRESULT uielement_t::CreateDeviceSpecificResources() noexcept
             if (FAILED(hr))
                 return hr;
 
+            // Create the D2D device context.
             hr = _D2DDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_ENABLE_MULTITHREADED_OPTIMIZATIONS, _D2DDeviceContext.GetAddressOf());
 
             if (FAILED(hr))
@@ -790,17 +807,17 @@ HRESULT uielement_t::CreateDeviceSpecificResources() noexcept
             if (FAILED(hr))
                 return hr;
 
-            hr = _CompositionDevice->CreateVisual(_CompositionVisual.GetAddressOf());
+            hr = _CompositionDevice->CreateVisual(_CompositionRoot.GetAddressOf());
 
             if (FAILED(hr))
                 return hr;
 
-            hr = _CompositionVisual->SetContent(_SwapChain.Get());
+            hr = _CompositionRoot->SetContent(_SwapChain.Get());
 
             if (FAILED(hr))
                 return hr;
 
-            hr = _CompositionTarget->SetRoot(_CompositionVisual.Get());
+            hr = _CompositionTarget->SetRoot(_CompositionRoot.Get());
 
             if (FAILED(hr))
                 return hr;
@@ -826,6 +843,7 @@ HRESULT uielement_t::CreateDeviceSpecificResources() noexcept
             return hr;
 
         {
+            // Set the target buffer of the device context.
             _D2DDeviceContext->SetTarget(_BackBuffer.Get());
 
             _D2DDeviceContext->SetTransform(D2D1::Matrix3x2F::Identity());
@@ -872,7 +890,7 @@ void uielement_t::DeleteDeviceSpecificResources() noexcept
     _RenderContext.D2DDeviceContext = nullptr;
 
     _BackBuffer.Reset();
-    _CompositionVisual.Reset();
+    _CompositionRoot.Reset();
     _CompositionTarget.Reset();
 
     _SwapChain.Reset();
@@ -891,34 +909,45 @@ HRESULT uielement_t::ResizeSwapChain(UINT width, UINT height) noexcept
 
     msc::lock_t Lock(_CriticalSection);
 
-    // Remove the bitmap from the device context.
-    _D2DDeviceContext->SetTarget(nullptr);
+    // Unbind and reset the Direct2D target.
+    {
+        _D2DDeviceContext->SetTarget(nullptr);
 
-    // Release the bitmap so that the swap chain can be resized.
-    _BackBuffer.Reset();
+        _BackBuffer.Reset();
+    }
+
+    // Clear all remaining pipeline references.
+    _D3DDeviceContext->ClearState();
 
     // Resize the swap chain.
-    HRESULT hr = _SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_B8G8R8A8_UNORM, 0);
+    HRESULT hr = _SwapChain->ResizeBuffers(2, width, height, DXGI_FORMAT_B8G8R8A8_UNORM, 0);
 
     if (FAILED(hr))
         return hr;
 
-    // Recreate the Direct2D back buffer.
-    hr = CreateBackBuffer();
+    // Recreate and rebind the Direct2D target.
+    {
+        hr = CreateBackBuffer();
 
-    if (FAILED(hr))
-        return hr;
+        if (FAILED(hr))
+            return hr;
 
-    // Set the target buffer of the device context.
-    _D2DDeviceContext->SetTarget(_BackBuffer.Get());
+        // Set the target buffer of the device context.
+        _D2DDeviceContext->SetTarget(_BackBuffer.Get());
+    }
 
     // Recreate the Direct3D render target.
-    hr = _RenderContext.CreateD3DRenderTarget(width, height, (FLOAT) _DPI, (FLOAT) _DPI);
+    {
+        hr = _RenderContext.CreateD3DRenderTarget(width, height, (FLOAT) _DPI, (FLOAT) _DPI);
 
-    if (FAILED(hr))
-        return hr;
+        if (FAILED(hr))
+            return hr;
+    }
 
-    return S_OK;
+    // Commit DirectComposition changes.
+    hr = _CompositionDevice->Commit();
+
+    return hr;
 }
 
 /// <summary>
@@ -929,9 +958,9 @@ HRESULT uielement_t::CreateBackBuffer() noexcept
     HRESULT hr = E_FAIL;
 
     {
-        // Get the DXGI back buffer from the swap chain.
         ComPtr<IDXGISurface> Surface;
 
+        // Get the DXGI back buffer from the swap chain.
         hr = _SwapChain->GetBuffer(0, IID_PPV_ARGS(Surface.GetAddressOf()));
 
         if (FAILED(hr))
@@ -950,23 +979,7 @@ HRESULT uielement_t::CreateBackBuffer() noexcept
         if (FAILED(hr))
             return hr;
     }
-/*
-    // Update the DirectComposition visual. Only needs to be called when the composition tree properties change.
-    if (_CompositionVisual && _CompositionTarget)
-    {
-        hr = _CompositionVisual->SetContent(_SwapChain.Get());
 
-        if (FAILED(hr))
-            return hr;
-
-        hr = _CompositionTarget->SetRoot(_CompositionVisual.Get());
-
-        if (FAILED(hr))
-            return hr;
-
-        hr = _DCompositionDevice->Commit();
-    }
-*/
     return hr;
 }
 

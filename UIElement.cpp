@@ -1,5 +1,5 @@
 
-/** $VER: UIElement.cpp (2026.12.13) P. Stuer - UIElement methods that run on the UI thread. **/
+/** $VER: UIElement.cpp (2026.12.24) P. Stuer - UIElement methods that run on the UI thread. **/
 
 #include "pch.h"
 
@@ -42,7 +42,7 @@ CWndClassInfo & uielement_t::GetWndClassInfo()
             NULL, // Instance,
             NULL, // Icon
             NULL, // Cursor
-            NULL, // Background brush
+            NULL, // No background class brush. Required for alpha transparency.
             NULL, // Menu
             TEXT(STR_WINDOW_CLASS_NAME), // Class name
             NULL // Small Icon
@@ -60,9 +60,12 @@ LRESULT uielement_t::OnCreate(LPCREATESTRUCT cs) noexcept
 {
     _hParent = ::GetAncestor(m_hWnd, GA_ROOT); // This is usually the main foobar2000 window but it can also be a flowin window.
 
-//  ::SetWindowLongPtrW(m_hWnd, GWL_EXSTYLE, ::GetWindowLongPtrW(m_hWnd, GWL_EXSTYLE) | WS_EX_TRANSPARENT); // Required for alpha transparency
-
     HRESULT hr = CreateDeviceIndependentResources();
+
+    if (FAILED(hr))
+        return -1;
+
+    hr = CreateDeviceResources();
 
     if (FAILED(hr))
         return -1;
@@ -128,6 +131,8 @@ void uielement_t::OnDestroy() noexcept
         _VisualisationStream.release();
 
         DeleteDeviceSpecificResources();
+
+        DeleteDeviceResources();
 
         DeleteDeviceIndependentResources();
     }
@@ -722,6 +727,35 @@ void uielement_t::NotifyDialog(WPARAM wParam) noexcept
 }
 
 /// <summary>
+/// Applies a screen-space rectangle to a visual hosted by a stationary fullscreen window.
+/// <returns></returns>
+static HRESULT SetFullScreenVisualRect(IDCompositionDevice * device, IDCompositionVisual * visual, const RECT & bounds, const RECT & rect) noexcept
+{
+    if (!device || !visual)
+        return E_FAIL;
+
+    const float Width  = (float) (bounds.right  - bounds.left);
+    const float Height = (float) (bounds.bottom - bounds.top);
+
+    if (Width <= 0.f || Height <= 0.f)
+        return E_INVALIDARG;
+
+    const D2D_MATRIX_3X2_F Transform =
+    {
+        (float) (rect.right - rect.left) / Width, 0.f,
+        0.f, (float) (rect.bottom - rect.top) / Height,
+        (float) (rect.left - bounds.left), (float) (rect.top - bounds.top)
+    };
+
+    HRESULT hr = visual->SetTransform(Transform);
+
+    if (SUCCEEDED(hr))
+        hr = device->Commit();
+
+    return hr;
+}
+
+/// <summary>
 /// Enters fullscreen mode using the existing DUI child window and animates it to the monitor bounds.
 /// </summary>
 bool uielement_t::EnterFullScreen() noexcept
@@ -783,9 +817,17 @@ bool uielement_t::EnterFullScreen() noexcept
     ::SetWindowLongPtrW(m_hWnd, GWL_STYLE,   (LONG_PTR) FullScreenStyle);
     ::SetWindowLongPtrW(m_hWnd, GWL_EXSTYLE, (LONG_PTR) FullScreenExStyle);
 
-    ::SetWindowPos(m_hWnd, HWND_TOP, StartRect.left, StartRect.top, StartRect.right - StartRect.left, StartRect.bottom - StartRect.top, SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    // Resize the HWND only once. DirectComposition animates its content thereafter.
+    const RECT & Bounds = mi.rcMonitor;
 
-    StartFullScreenTransition(StartRect, mi.rcMonitor, true);
+    if (!::SetWindowPos(m_hWnd, HWND_TOP, Bounds.left, Bounds.top, Bounds.right - Bounds.left, Bounds.bottom - Bounds.top, SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOOWNERZORDER))
+    {
+        CompleteFullScreenExit();
+
+        return false;
+    }
+
+    StartFullScreenTransition(StartRect, Bounds, true);
 
     DeleteTrackingToolTip();
 
@@ -949,48 +991,106 @@ void uielement_t::StartFullScreenTransition(const RECT & startRect, const RECT &
 }
 
 /// <summary>
-/// Advances the fullscreen zoom transition using smoothstep easing.
+/// Advances the fullscreen zoom transition using a DirectComposition visual transform.
 /// </summary>
 void uielement_t::UpdateFullScreenTransition() noexcept
 {
     if (!_FullScreen.TransitionActive)
         return;
 
-    if (_UIState._AltFullscreenAnimation)
+    // The HWND stays at the fullscreen monitor bounds for the entire transition.
+    RECT Bounds { };
+
+    if (!::GetWindowRect(m_hWnd, &Bounds))
+        return;
+
+    // CreateDeviceSpecificResources() runs on the render thread and may still be initializing or recreating the DirectComposition visual after the resize.
     {
-        const auto Elapsed = std::chrono::steady_clock::now() - _FullScreen.TransitionStartTime;
+        msc::lock_t Lock(_CriticalSection);
 
-        float Progress = std::chrono::duration<float>(Elapsed).count() / std::chrono::duration<float>(FullScreenTransitionDuration).count();
-
-        Progress = std::clamp(Progress, 0.f, 1.f);
-
-        const float EasedProgress = Progress * Progress * (3.f - (2.f * Progress));
-
-        const auto Interpolate = [](LONG start, LONG end, float amount) noexcept
+        if (!_CompositionDevice || !_CompositionRoot)
         {
-            return start + (LONG) std::lround((float) (end - start) * amount);
-        };
+            // Keep the HWND visible so the render thread can initialize its visual.
+            _FullScreen.TransitionStartTime = std::chrono::steady_clock::now();
 
-        RECT CurrentRect
-        {
-            Interpolate(_FullScreen.TransitionStartRect.left,   _FullScreen.TransitionEndRect.left,   EasedProgress),
-            Interpolate(_FullScreen.TransitionStartRect.top,    _FullScreen.TransitionEndRect.top,    EasedProgress),
-            Interpolate(_FullScreen.TransitionStartRect.right,  _FullScreen.TransitionEndRect.right,  EasedProgress),
-            Interpolate(_FullScreen.TransitionStartRect.bottom, _FullScreen.TransitionEndRect.bottom, EasedProgress)
-        };
-
-        ::SetWindowPos(m_hWnd, HWND_TOP, CurrentRect.left, CurrentRect.top, std::max(1L, CurrentRect.right - CurrentRect.left), std::max(1L, CurrentRect.bottom - CurrentRect.top), SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
-
-        if (Progress < 1.0f)
             return;
+        }
     }
+
+    const auto Elapsed = std::chrono::steady_clock::now() - _FullScreen.TransitionStartTime;
+
+    float Progress = std::chrono::duration<float>(Elapsed).count() / std::chrono::duration<float>(FullScreenTransitionDuration).count();
+
+    Progress = std::clamp(Progress, 0.f, 1.f);
+
+    if (!_UIState._AltFullscreenAnimation)
+        Progress = 1.f;
+
+    const float EasedProgress = Progress * Progress * (3.f - (2.f * Progress));
+
+    const auto Interpolate = [](LONG start, LONG end, float amount) noexcept
+    {
+        return start + (LONG) std::lround((float) (end - start) * amount);
+    };
+
+    const RECT CurrentRect
+    {
+        Interpolate(_FullScreen.TransitionStartRect.left,   _FullScreen.TransitionEndRect.left,   EasedProgress),
+        Interpolate(_FullScreen.TransitionStartRect.top,    _FullScreen.TransitionEndRect.top,    EasedProgress),
+        Interpolate(_FullScreen.TransitionStartRect.right,  _FullScreen.TransitionEndRect.right,  EasedProgress),
+        Interpolate(_FullScreen.TransitionStartRect.bottom, _FullScreen.TransitionEndRect.bottom, EasedProgress)
+    };
+
+    HRESULT hr = E_FAIL;
+
+    {
+        msc::lock_t Lock(_CriticalSection);
+
+        hr = SetFullScreenVisualRect(_CompositionDevice.Get(), _CompositionRoot.Get(), Bounds, CurrentRect);
+    }
+
+    if (FAILED(hr))
+    {
+        ::KillTimer(m_hWnd, FullScreenTransitionTimerId);
+
+        _FullScreen.TransitionActive = false;
+
+        if (_FullScreen.TransitionEntering)
+        {
+            msc::lock_t Lock(_CriticalSection);
+
+            if (_CompositionRoot && _CompositionDevice)
+            {
+                (void) _CompositionRoot->SetTransform((IDCompositionTransform *) nullptr);
+
+                (void) _CompositionDevice->Commit();
+            }
+        }
+        else
+            CompleteFullScreenExit();
+
+        if (_FullScreen.TransitionEntering)
+            ::ShowWindow(m_hWnd, SW_SHOW);
+
+        return;
+    }
+
+    if (_FullScreen.TransitionEntering && !::IsWindowVisible(m_hWnd))
+        ::ShowWindow(m_hWnd, SW_SHOW);
+
+    if (Progress < 1.f)
+        return;
 
     ::KillTimer(m_hWnd, FullScreenTransitionTimerId);
 
     _FullScreen.TransitionActive = false;
 
     if (_FullScreen.TransitionEntering)
-        ::SetWindowPos(m_hWnd, HWND_TOP, _FullScreen.TransitionEndRect.left, _FullScreen.TransitionEndRect.top, _FullScreen.TransitionEndRect.right - _FullScreen.TransitionEndRect.left, _FullScreen.TransitionEndRect.bottom - _FullScreen.TransitionEndRect.top, SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+    {
+        msc::lock_t Lock(_CriticalSection);
+        (void) _CompositionRoot->SetTransform((IDCompositionTransform *) nullptr);
+        (void) _CompositionDevice->Commit();
+    }
     else
         CompleteFullScreenExit();
 }
@@ -1008,6 +1108,17 @@ void uielement_t::CompleteFullScreenExit() noexcept
     ::SetThreadExecutionState(ES_CONTINUOUS);
 
     ::ShowWindow(m_hWnd, SW_HIDE);
+
+    // Restore the visual coordinate system before returning to child-window mode.
+    {
+        msc::lock_t Lock(_CriticalSection);
+
+        if (_CompositionRoot && _CompositionDevice)
+        {
+            (void) _CompositionRoot->SetTransform((IDCompositionTransform *) nullptr);
+            (void) _CompositionDevice->Commit();
+        }
+    }
 
     ::SetWindowLongPtrW(m_hWnd, GWL_STYLE,   (LONG_PTR) State.Style);
     ::SetWindowLongPtrW(m_hWnd, GWL_EXSTYLE, (LONG_PTR) State.ExStyle);

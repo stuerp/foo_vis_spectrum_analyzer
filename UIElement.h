@@ -34,6 +34,11 @@ public:
 
     static CWndClassInfo & GetWndClassInfo();
 
+    static DWORD GetWndExStyle(DWORD exStyle)
+    {
+        return exStyle | WS_EX_NOREDIRECTIONBITMAP; // Required for alpha transparency
+    }
+
     void OnColorsChanged() noexcept;
 
     #pragma endregion
@@ -199,6 +204,9 @@ private:
     HRESULT CreateDeviceIndependentResources() noexcept;
     void DeleteDeviceIndependentResources() noexcept;
 
+    HRESULT CreateDeviceResources() noexcept;
+    void DeleteDeviceResources() noexcept;
+
     HRESULT CreateDeviceSpecificResources() noexcept;
     void DeleteDeviceSpecificResources() noexcept;
 
@@ -338,7 +346,7 @@ private:
     ComPtr<ID2D1Device> _D2DDevice;
     ComPtr<ID2D1DeviceContext> _D2DDeviceContext;
 
-    ComPtr<IDCompositionVisual>  _CompositionVisual;
+    ComPtr<IDCompositionVisual>  _CompositionRoot;
     ComPtr<IDCompositionTarget>  _CompositionTarget;
 
     ComPtr<ID2D1Bitmap1> _BackBuffer;

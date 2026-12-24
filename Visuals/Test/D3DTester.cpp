@@ -169,71 +169,7 @@ HRESULT d3d_tester_t::CreatePipeline() noexcept
         return _RenderContext.D3DDevice->CreateBuffer(&bd, &sd, _VertexBuffer.GetAddressOf());
     }
 }
-/*
-/// <summary>
-/// Renders the 3D content.
-/// </summary>
-void d3d_tester_t::Render3D(render_context_t & renderContext) noexcept
-{
-    assert(renderContext.IsValid());
 
-    // Create and bind a render target view for the swap-chain back buffer.
-    {
-        ComPtr<ID3D11Texture2D> BackBuffer;
-
-        HRESULT hr = renderContext.SwapChain->GetBuffer(0, IID_PPV_ARGS(BackBuffer.GetAddressOf()));
-
-        if (FAILED(hr))
-            return;
-
-        ComPtr<ID3D11RenderTargetView> RenderTarget;
-
-        hr = _D3DDevice->CreateRenderTargetView(BackBuffer.Get(), nullptr, RenderTarget.GetAddressOf());
-
-        if (FAILED(hr))
-            return;
-
-        _D3DDeviceContext->OMSetRenderTargets(1, RenderTarget.GetAddressOf(), nullptr);
-    }
-
-    // Configure a viewport to restrict rasterization.
-    {
-        const D3D11_VIEWPORT Viewport = { 0.f, 0.f, _Size.width, _Size.height, 0.f, 1.f };
-
-        _D3DDeviceContext->RSSetViewports(1, &Viewport);
-    }
-
-    // Configure the graphics pipeline and draw the content.
-    {
-        constexpr UINT Stride = sizeof(vertex_t);
-        constexpr UINT Offset = 0;
-
-        ID3D11Buffer * VertexBuffers[] =
-        {
-            _VertexBuffer.Get()
-        };
-
-        _D3DDeviceContext->IASetInputLayout(_InputLayout.Get());
-        _D3DDeviceContext->IASetVertexBuffers(0, _countof(VertexBuffers), VertexBuffers, &Stride, &Offset);
-        _D3DDeviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        _D3DDeviceContext->VSSetShader(_VertexShader.Get(), nullptr, 0);
-        _D3DDeviceContext->PSSetShader(_PixelShader.Get(), nullptr, 0);
-
-        // Do not call ClearRenderTargetView(). Preserve the background previously drawn by Direct2D.
-
-        _D3DDeviceContext->Draw(3, 0);
-    }
-
-    // Unbind the back buffer so that Direct2D can use it again.
-    {
-        ID3D11RenderTargetView * NullRenderTarget = nullptr;
-
-        _D3DDeviceContext->OMSetRenderTargets(1, &NullRenderTarget, nullptr);
-    }
-
-//  _D3DDeviceContext->Flush();
-}
-*/
 /// <summary>
 /// Renders the 3D content.
 /// </summary>
@@ -243,16 +179,10 @@ void d3d_tester_t::Render3D() noexcept
     constexpr UINT Stride = sizeof(vertex_t);
     constexpr UINT Offset = 0;
 
-    ID3D11Buffer * VertexBuffers[] =
-    {
-        _VertexBuffer.Get()
-    };
-
     auto * dc = _RenderContext.D3DDeviceContext;
 
+    dc->IASetVertexBuffers(0, 1, _VertexBuffer.GetAddressOf(), &Stride, &Offset);
     dc->IASetInputLayout(_InputLayout.Get());
-
-    dc->IASetVertexBuffers(0, _countof(VertexBuffers), VertexBuffers, &Stride, &Offset);
     dc->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
     dc->VSSetShader(_VertexShader.Get(), nullptr, 0);
