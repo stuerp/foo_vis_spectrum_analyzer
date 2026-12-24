@@ -1,5 +1,5 @@
 
-/** $VER: OscilloscopeXY.cpp (2026.12.13) P. Stuer - Implements an oscilloscope in X-Y mode. **/
+/** $VER: OscilloscopeXY.cpp (2026.12.24) P. Stuer - Implements an oscilloscope in X-Y mode. **/
 
 #include <pch.h>
 
@@ -396,14 +396,14 @@ HRESULT oscilloscope_xy_t::CreateSignalGeometry(const audio_chunk & chunk, ComPt
     if (FrameCount < 2)
         return S_FALSE;
 
-    const auto Channel1Bit = (uint32_t)        std::countr_zero(ChannelMask);
-    const auto Channel2Bit = (uint32_t) (31u - std::countl_zero(ChannelMask));
+    const auto ChannelBitL = (uint32_t)        std::countr_zero(ChannelMask);
+    const auto ChannelBitR = (uint32_t) (31u - std::countl_zero(ChannelMask));
 
-    auto Channel1Index = (size_t) std::popcount(AvailableChannelMask << (32u - Channel1Bit));  // Index of the channel 1 sample in the audio chunk.
-    auto Channel2Index = (size_t) std::popcount(AvailableChannelMask << (32u - Channel2Bit)); // Index of the channel 2 sample in the audio chunk.
+    auto ChannelIndexL = (size_t) std::popcount(AvailableChannelMask & ((1u << ChannelBitL) - 1u)); // Index of the channel 1 sample in the audio chunk.
+    auto ChannelIndexR = (size_t) std::popcount(AvailableChannelMask & ((1u << ChannelBitR) - 1u)); // Index of the channel 2 sample in the audio chunk.
 
     if (_GraphOptions->_SwapChannels)
-        std::swap(Channel1Index, Channel2Index);
+        std::swap(ChannelIndexL, ChannelIndexR);
 
     // Create the signal geometry.
     {
@@ -417,15 +417,15 @@ HRESULT oscilloscope_xy_t::CreateSignalGeometry(const audio_chunk & chunk, ComPt
 
             hr = Geometry->Open(Sink.GetAddressOf());
 
-            auto x = (FLOAT) std::clamp(Frames[Channel1Index] * _State._XInputGain, -1., 1.);
-            auto y = (FLOAT) std::clamp(Frames[Channel2Index] * _State._YInputGain, -1., 1.);
+            auto x = (FLOAT) std::clamp(Frames[ChannelIndexL] * _State._XInputGain, -1., 1.);
+            auto y = (FLOAT) std::clamp(Frames[ChannelIndexR] * _State._YInputGain, -1., 1.);
 
             Sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_HOLLOW);
 
             for (size_t i = ChannelCount; i < FrameCount; i += ChannelCount)
             {
-                x = (FLOAT) std::clamp(Frames[Channel1Index + i] * _State._XInputGain, -1., 1.);
-                y = (FLOAT) std::clamp(Frames[Channel2Index + i] * _State._YInputGain, -1., 1.);
+                x = (FLOAT) std::clamp(Frames[ChannelIndexL + i] * _State._XInputGain, -1., 1.);
+                y = (FLOAT) std::clamp(Frames[ChannelIndexR + i] * _State._YInputGain, -1., 1.);
 
                 Sink->AddLine(D2D1::Point2F(x, y));
             }

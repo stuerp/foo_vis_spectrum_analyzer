@@ -106,8 +106,8 @@ private:
     inline void AddPoint(double left, double right, const D2D1_COLOR_F color) noexcept;
 
 public:
-    std::vector<point_t> _Points;
-    size_t _PointCount = 0;
+    std::vector<point_t> Points;
+    size_t PointCount = 0;
 
 private:
     audio_chunk_impl _Chunk;

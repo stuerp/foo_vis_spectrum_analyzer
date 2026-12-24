@@ -59,7 +59,7 @@ void goniometer_t::Render(ID2D1DeviceContext * deviceContext) noexcept
         return;
 
     // Create the sprite batch from the audio points.
-    if (_Processor->_PointCount != 0)
+    if (_Processor->PointCount != 0)
     {
         hr = CreateSprites();
 
@@ -566,20 +566,20 @@ HRESULT goniometer_t::CreateSprites() noexcept
 {
     HRESULT hr = S_OK;
 
-    if (_SpriteDestinations.size() != _Processor->_PointCount)
+    if (_SpriteDestinations.size() != _Processor->PointCount)
     {
-        _SpriteDestinations.resize(_Processor->_PointCount);
-        _SpriteSources     .resize(_Processor->_PointCount);
-        _SpriteColors      .resize(_Processor->_PointCount);
-        _SpriteTransforms  .resize(_Processor->_PointCount);
+        _SpriteDestinations.resize(_Processor->PointCount);
+        _SpriteSources     .resize(_Processor->PointCount);
+        _SpriteColors      .resize(_Processor->PointCount);
+        _SpriteTransforms  .resize(_Processor->PointCount);
 
         std::fill(_SpriteSources.begin(),    _SpriteSources.end(),    SpriteRectangle);
         std::fill(_SpriteTransforms.begin(), _SpriteTransforms.end(), D2D1::Matrix3x2F::Identity());
     }
 
-    for (size_t i = 0; i < _Processor->_PointCount; ++i)
+    for (size_t i = 0; i < _Processor->PointCount; ++i)
     {
-        const auto & Point = _Processor->_Points[i];
+        const auto & Point = _Processor->Points[i];
 
         const FLOAT CenterX = _HalfSide + (Point.x * _HalfSide * _Radius);
         const FLOAT CenterY = _HalfSide + (Point.y * _HalfSide * _Radius);
@@ -590,7 +590,7 @@ HRESULT goniometer_t::CreateSprites() noexcept
 
     const auto SpriteCount = _SpriteBatch->GetSpriteCount();
 
-    if (SpriteCount != _Processor->_PointCount)
+    if (SpriteCount != _Processor->PointCount)
     {
         _SpriteBatch->Clear();
 

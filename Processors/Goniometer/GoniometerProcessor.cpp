@@ -1,5 +1,5 @@
 
-/** $VER: GoniometerProcessor.cpp (2026.12.13) P. Stuer - Implements an audio processor for the goniometer. **/
+/** $VER: GoniometerProcessor.cpp (2026.12.24) P. Stuer - Implements an audio processor for the goniometer. **/
 
 #include <pch.h>
 
@@ -33,7 +33,7 @@ void processor_t::Reset() noexcept
 {
     __super::Reset();
 
-    _PointCount = 0;
+    PointCount = 0;
 
     _Chunk.reset();
 }
@@ -43,7 +43,7 @@ void processor_t::Reset() noexcept
 /// </summary>
 void processor_t::Process(const audio_chunk & chunk) noexcept
 {
-    _PointCount = 0;
+    PointCount = 0;
 
     if (chunk.is_empty())
     {
@@ -55,11 +55,11 @@ void processor_t::Process(const audio_chunk & chunk) noexcept
     Configure(_LowBand, _HighBand, (double) chunk.get_sample_rate());
 
     const size_t FrameCount             = chunk.get_sample_count();    // get_sample_count() actually returns the number of frames.
-    const uint32_t ChannelCount         = chunk.get_channel_count();
-    const uint32_t AvailableChannelMask = chunk.get_channel_config();  // Mask containing the channels in the audio chunk.
 
-    const uint32_t ActiveChannelMask = _Options->_ActiveChannelMask;                                       // Mask containing the channels selected by the user.
-    const uint32_t PairedChannelMask = audio_processor_t::ChannelPairs[(size_t) _Options->_ChannelPair];   // Mask containing the channels selected by the user as a channel pair.
+    const uint32_t ChannelCount         = chunk.get_channel_count();
+    const uint32_t AvailableChannelMask = chunk.get_channel_config();                                       // Mask containing the channels in the audio chunk.
+    const uint32_t ActiveChannelMask    = _Options->_ActiveChannelMask;                                     // Mask containing the channels selected by the user.
+    const uint32_t PairedChannelMask    = audio_processor_t::ChannelPairs[(size_t) _Options->_ChannelPair]; // Mask containing the channels selected by the user as a channel pair.
 
     const uint32_t ChannelMask = AvailableChannelMask & ActiveChannelMask & ((ChannelCount > 1) ? PairedChannelMask : ~0u);
 
@@ -74,15 +74,15 @@ void processor_t::Process(const audio_chunk & chunk) noexcept
         const auto ChannelBitL = (uint32_t)        std::countr_zero(ChannelMask);
         const auto ChannelBitR = (uint32_t) (31u - std::countl_zero(ChannelMask));
 
-        ChannelIndexL = (size_t) std::popcount(AvailableChannelMask << (32u - ChannelBitL));
-        ChannelIndexR = (size_t) std::popcount(AvailableChannelMask << (32u - ChannelBitR));
+        ChannelIndexL = (size_t) std::popcount(AvailableChannelMask & ((1u << ChannelBitL) - 1u)); // Index of the channel 1 sample in the audio chunk.
+        ChannelIndexR = (size_t) std::popcount(AvailableChannelMask & ((1u << ChannelBitR) - 1u)); // Index of the channel 2 sample in the audio chunk.
     }
 
     {
         const auto PointCapacity = (_ColorMode == goniometer::ColorMode::Triband) ? (FrameCount * 3) : FrameCount;
 
-        if (_Points.size() < PointCapacity)
-            _Points.resize(PointCapacity);
+        if (Points.size() < PointCapacity)
+            Points.resize(PointCapacity);
     }
 
     double LeftPowerSum = 0., RightPowerSum = 0., CrossPowerSum = 0.;
@@ -170,7 +170,7 @@ void processor_t::AddPoint(double l, double r, const D2D1_COLOR_F color) noexcep
     const auto x = (FLOAT) std::clamp((l - r) * InverseSqrt2 * _State._XInputGain, -1., 1.); // Side component
     const auto y = (FLOAT) std::clamp((l + r) * InverseSqrt2 * _State._YInputGain, -1., 1.); // Mid component
 
-    _Points[_PointCount++] =
+    Points[PointCount++] =
     {
         x, y,
         color,
