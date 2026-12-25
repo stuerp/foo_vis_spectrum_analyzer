@@ -207,9 +207,10 @@ private:
     HRESULT CreateDeviceResources() noexcept;
     void DeleteDeviceResources() noexcept;
 
-    HRESULT CreateDeviceSpecificResources() noexcept;
-    void DeleteDeviceSpecificResources() noexcept;
+    HRESULT CreateDeviceDependentResources() noexcept;
+    void DeleteDeviceDependentResources() noexcept;
 
+    HRESULT CreateSwapChain(UINT width, UINT height) noexcept;
     HRESULT ResizeSwapChain(UINT width, UINT height) noexcept;
     HRESULT CreateBackBuffer() noexcept;
 
@@ -337,14 +338,14 @@ private:
 
     // Device-dependent resources.
     ComPtr<ID3D11Device> _D3DDevice;
-    ComPtr<ID3D11DeviceContext> _D3DDeviceContext;
+    ComPtr<ID3D11DeviceContext> _D3DContext;
 
     ComPtr<IDCompositionDevice> _CompositionDevice;
 
-    ComPtr<IDXGISwapChain1> _SwapChain;
-
     ComPtr<ID2D1Device> _D2DDevice;
-    ComPtr<ID2D1DeviceContext> _D2DDeviceContext;
+    ComPtr<ID2D1DeviceContext> _D2DContext;
+
+    ComPtr<IDXGISwapChain1> _SwapChain;
 
     ComPtr<IDCompositionVisual>  _CompositionRoot;
     ComPtr<IDCompositionTarget>  _CompositionTarget;

@@ -1,5 +1,5 @@
 
-/** $VER: UIElement.cpp (2026.12.24) P. Stuer - UIElement methods that run on the UI thread. **/
+/** $VER: UIElement.cpp (2026.12.25) P. Stuer - UIElement methods that run on the UI thread. **/
 
 #include "pch.h"
 
@@ -83,8 +83,8 @@ LRESULT uielement_t::OnCreate(LPCREATESTRUCT cs) noexcept
 
     // Initialize the render context.
     _RenderContext.D3DDevice        = _D3DDevice.Get();
-    _RenderContext.D3DDeviceContext = _D3DDeviceContext.Get();
-    _RenderContext.D2DDeviceContext = _D2DDeviceContext.Get();
+    _RenderContext.D3DDeviceContext = _D3DContext.Get();
+    _RenderContext.D2DDeviceContext = _D2DContext.Get();
 
     // Create the visualisation stream.
     try
@@ -146,7 +146,7 @@ void uielement_t::OnDestroy() noexcept
 
         _VisualisationStream.release();
 
-        DeleteDeviceSpecificResources();
+        DeleteDeviceDependentResources();
 
         _RenderContext.Reset();
 
@@ -407,7 +407,7 @@ LRESULT uielement_t::OnDPIChanged(UINT dpiX, UINT dpiY, PRECT newRect) noexcept
 
     _DPI = dpiX;
 
-    DeleteDeviceSpecificResources();
+    DeleteDeviceDependentResources();
 
     return 0;
 }
@@ -466,12 +466,12 @@ LRESULT uielement_t::OnConfigurationChanged(UINT uMsg, WPARAM wParam, LPARAM lPa
 /// </summary>
 void uielement_t::Resize()
 {
-    if (_D2DDeviceContext == nullptr)
+    if (_D2DContext == nullptr)
         return;
 
     DeleteTrackingToolTip();
 
-    const D2D1_SIZE_F SizeF = _D2DDeviceContext->GetSize(); // Gets the size in DPIs.
+    const D2D1_SIZE_F SizeF = _D2DContext->GetSize(); // Gets the size in DPIs.
 
     // Reposition the frame counter.
     _FrameCounter.Resize(SizeF.width, SizeF.height);
