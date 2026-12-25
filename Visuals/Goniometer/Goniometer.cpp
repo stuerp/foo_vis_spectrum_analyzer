@@ -290,7 +290,7 @@ HRESULT goniometer_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceC
             return hr;
     }
 
-    if (_State._ColorsHaveChanged || _State._SizeHasChanged)
+    if (_State.ColorsHaveChanged || _State.SizeHasChanged)
     {
         DeleteColorDependentResources();
 
@@ -301,7 +301,7 @@ HRESULT goniometer_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceC
         if (FAILED(hr))
             return hr;
 
-        if (_State._SizeHasChanged || _State._ColorsHaveChanged)
+        if (_State.SizeHasChanged || _State.ColorsHaveChanged)
         {
             DeleteSizeDependentResources();
 
@@ -830,7 +830,7 @@ void goniometer_t::OnConfigurationChanged(ConfigurationChanges configurationChan
     _Processor->SetVisualGain(_State._LowVisualGain, _State._MidVisualGain, _State._HighVisualGain);
 
     // Recreate the signal style to refresh the Mono and Triband colors.
-    _State._SizeHasChanged = true;
+    _State.SizeHasChanged = true;
 }
 
 }

@@ -65,10 +65,26 @@ LRESULT uielement_t::OnCreate(LPCREATESTRUCT cs) noexcept
     if (FAILED(hr))
         return -1;
 
+    hr = _FrameCounter.CreateDeviceIndependentResources();
+
+    if (FAILED(hr))
+    {
+        msc::error_t LastError((DWORD) hr);
+
+        Log.AtFatal().Write(STR_COMPONENT_BASENAME " is unable to create frame counter resources: %s (0x%08X)", msc::WideToUTF8(LastError.Message()).c_str(), (int) hr);
+
+        return -1;
+    }
+
     hr = CreateDeviceResources();
 
     if (FAILED(hr))
         return -1;
+
+    // Initialize the render context.
+    _RenderContext.D3DDevice        = _D3DDevice.Get();
+    _RenderContext.D3DDeviceContext = _D3DDeviceContext.Get();
+    _RenderContext.D2DDeviceContext = _D2DDeviceContext.Get();
 
     // Create the visualisation stream.
     try
@@ -132,7 +148,11 @@ void uielement_t::OnDestroy() noexcept
 
         DeleteDeviceSpecificResources();
 
+        _RenderContext.Reset();
+
         DeleteDeviceResources();
+
+        _FrameCounter.DeleteDeviceIndependentResources();
 
         DeleteDeviceIndependentResources();
     }
@@ -283,8 +303,8 @@ void uielement_t::OnContextMenu(CWindow wnd, CPoint position) noexcept
 
                     _UIState = NewState;
 
-                    _UIState._SizeHasChanged    = true;
-                    _UIState._ColorsHaveChanged = true;
+                    _UIState.SizeHasChanged    = true;
+                    _UIState.ColorsHaveChanged = true;
 
                     UpdateState(ConfigurationChanges::All);
 
@@ -411,37 +431,6 @@ void uielement_t::OnTimer(UINT_PTR timerId) noexcept
 }
 
 /// <summary>
-/// Resizes all visual elements.
-/// </summary>
-void uielement_t::Resize()
-{
-    if (_D2DDeviceContext == nullptr)
-        return;
-
-    DeleteTrackingToolTip();
-
-    const D2D1_SIZE_F SizeF = _D2DDeviceContext->GetSize(); // Gets the size in DPIs.
-
-    // Reposition the frame counter.
-    _FrameCounter.Resize(SizeF.width, SizeF.height);
-
-    // Resize the grid.
-    {
-        RemoveTools();
-
-        {
-            msc::lock_t Lock(_CriticalSection);
-
-            _Grid.Resize(SizeF.width, SizeF.height);
-
-            _RenderState._SizeHasChanged = true;
-        }
-
-        AddTools();
-    }
-}
-
-/// <summary>
 /// Handles a change of the user interface colors.
 /// </summary>
 void uielement_t::OnColorsChanged() noexcept
@@ -470,6 +459,37 @@ LRESULT uielement_t::OnConfigurationChanged(UINT uMsg, WPARAM wParam, LPARAM lPa
     UpdateState((ConfigurationChanges) wParam);
 
     return 0;
+}
+
+/// <summary>
+/// Resizes all visual elements.
+/// </summary>
+void uielement_t::Resize()
+{
+    if (_D2DDeviceContext == nullptr)
+        return;
+
+    DeleteTrackingToolTip();
+
+    const D2D1_SIZE_F SizeF = _D2DDeviceContext->GetSize(); // Gets the size in DPIs.
+
+    // Reposition the frame counter.
+    _FrameCounter.Resize(SizeF.width, SizeF.height);
+
+    // Resize the grid.
+    {
+        RemoveTools();
+
+        {
+            msc::lock_t Lock(_CriticalSection);
+
+            _Grid.Resize(SizeF.width, SizeF.height);
+
+            _RenderState.SizeHasChanged = true;
+        }
+
+        AddTools();
+    }
 }
 
 /// <summary>
@@ -632,8 +652,8 @@ void uielement_t::UpdateState(ConfigurationChanges configurationChanges) noexcep
             {
                 _RenderState._SampleRate        = 0;
 
-                _RenderState._SizeHasChanged    = true;
-                _RenderState._ColorsHaveChanged = true;
+                _RenderState.SizeHasChanged    = true;
+                _RenderState.ColorsHaveChanged = true;
 
                 // Get the artwork colors.
                 GetArtworkColors();
@@ -673,7 +693,7 @@ void uielement_t::UpdateState(ConfigurationChanges configurationChanges) noexcep
             case ConfigurationChanges::UserInterfaceColors:
             {
                 _RenderState._UserInterfaceColors = _UIState._UserInterfaceColors;
-                _RenderState._ColorsHaveChanged   = true;
+                _RenderState.ColorsHaveChanged   = true;
                 break;
             }
 

@@ -1,5 +1,5 @@
 
-/** $VER: UIElementRendering.cpp (2026.12.24) P. Stuer - UIElement methods that run on the render thread. **/
+/** $VER: UIElementRendering.cpp (2026.12.25) P. Stuer - UIElement methods that run on the render thread. **/
 
 #include "pch.h"
 
@@ -183,7 +183,7 @@ void uielement_t::ProcessEvents() noexcept
             _RenderState._ArtworkDominantColor = D2D1::ColorF(D2D1::ColorF::Black);
             _RenderState._ArtworkGradientStops = gradient_t::GetBuiltIn(ColorScheme::Artwork);
 
-            _RenderState._ColorsHaveChanged = true;
+            _RenderState.ColorsHaveChanged = true;
         }
 
         _IsConfigurationChanged = true;
@@ -214,7 +214,7 @@ void uielement_t::ProcessEvents() noexcept
     }
 
     if (event_t::IsRaised(Flags, event_t::ArtworkColorsChanged) || event_t::IsRaised(Flags, event_t::UserInterfaceColorsChanged))
-        _RenderState._ColorsHaveChanged = true;
+        _RenderState.ColorsHaveChanged = true;
 }
 
 /// <summary>
@@ -443,14 +443,16 @@ void uielement_t::Render() noexcept
 
     // Present the swap chain immediately.
     if (SUCCEEDED(hr))
-        hr = _SwapChain->Present(0, 0);
+    {
+        hr = _SwapChain->Present(0, DXGI_PRESENT_ALLOW_TEARING); // _SwapChain->Present(1, 0);
 
-    if (hr == D2DERR_RECREATE_TARGET || hr == DXGI_ERROR_DEVICE_REMOVED)
-        DeleteDeviceSpecificResources();
+        if (hr == D2DERR_RECREATE_TARGET || hr == DXGI_ERROR_DEVICE_REMOVED)
+            DeleteDeviceSpecificResources();
+    }
 
     // Reset the flags for the next loop.
-    _RenderState._SizeHasChanged  = false;
-    _RenderState._ColorsHaveChanged = false;
+    _RenderState.SizeHasChanged    = false;
+    _RenderState.ColorsHaveChanged = false;
 }
 
 /// <summary>
@@ -527,10 +529,17 @@ void uielement_t::InitializeSampleRateDependentParameters(const audio_chunk & ch
 }
 
 /// <summary>
-/// Creates resources which are not bound to any D3D device. Their lifetime effectively extends for the duration of the app.
+/// Creates resources that don't depend on the Direct3D device. Their lifetime effectively extends for the duration of the app.
 /// </summary>
 HRESULT uielement_t::CreateDeviceIndependentResources() noexcept
 {
+    if (!DirectX::XMVerifyCPUSupport())
+    {
+        Log.AtFatal().Write(STR_COMPONENT_BASENAME ": Your CPU does not support mathematics intrinsics required by DirectX.");
+
+        return E_FAIL;
+    }
+
     HRESULT hr = DXGIFactory::Startup();
 
     if (FAILED(hr))
@@ -579,7 +588,18 @@ HRESULT uielement_t::CreateDeviceIndependentResources() noexcept
 }
 
 /// <summary>
-/// 
+/// Releases the device independent resources.
+/// </summary>
+void uielement_t::DeleteDeviceIndependentResources() noexcept
+{
+    WICFactory::Shutdown();
+    DirectWriteFactory::Shutdown();
+    Direct2DFactory::Shutdown();
+    DXGIFactory::Shutdown();
+}
+
+/// <summary>
+/// Creates the Direct3D and DirectComposition device.
 /// </summary>
 HRESULT uielement_t::CreateDeviceResources() noexcept
 {
@@ -593,7 +613,9 @@ HRESULT uielement_t::CreateDeviceResources() noexcept
         Flags |= D3D11_CREATE_DEVICE_DEBUG;
     #endif
 
-        hr = ::D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, Flags, nullptr, 0, D3D11_SDK_VERSION, _D3DDevice.GetAddressOf(), nullptr, _D3DDeviceContext.GetAddressOf());
+        D3D_FEATURE_LEVEL FeatureLevelUsed = { };
+
+        hr = ::D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, Flags, nullptr, 0, D3D11_SDK_VERSION, _D3DDevice.GetAddressOf(), &FeatureLevelUsed, _D3DDeviceContext.GetAddressOf());
 
         if (FAILED(hr))
         {
@@ -603,127 +625,46 @@ HRESULT uielement_t::CreateDeviceResources() noexcept
 
             return hr;
         }
+    }
 
     #if defined(_DEBUG)
-        hr = _D3DDevice->QueryInterface<ID3D11Debug>(&_D3DDebug);
+    // Enable debug break for Direct3D.
+    {
+        ComPtr<ID3D11Debug> D3DDebug;
 
-        // Enable debug break for Direct3D.
-        if (SUCCEEDED(hr))
+        HRESULT hrDebug = _D3DDevice->QueryInterface<ID3D11Debug>(D3DDebug.GetAddressOf());
+
+        if (SUCCEEDED(hrDebug))
         {
             ComPtr<ID3D11InfoQueue> InfoQueue;
 
-            hr = _D3DDevice->QueryInterface<ID3D11InfoQueue>(&InfoQueue);
+            hrDebug = _D3DDevice->QueryInterface<ID3D11InfoQueue>(InfoQueue.GetAddressOf());
 
-            if (SUCCEEDED(hr))
+            if (SUCCEEDED(hrDebug))
             {
                 InfoQueue->SetBreakOnSeverity(D3D11_MESSAGE_SEVERITY_CORRUPTION, TRUE);
                 InfoQueue->SetBreakOnSeverity(D3D11_MESSAGE_SEVERITY_ERROR, TRUE);
             }
         }
+    }
     #endif
-
-        // Create the DirectComposition device and associate it with the Direct3D device. It assures that the device's surface factory is associated with a DXGI device.
-        {
-            ComPtr<IDXGIDevice> DXGIDevice;
-
-            hr = _D3DDevice.As(&DXGIDevice);
-
-            if (FAILED(hr))
-                return hr;
-
-            hr = ::DCompositionCreateDevice(DXGIDevice.Get(), IID_PPV_ARGS(&_CompositionDevice));
-        }
-
-        if (FAILED(hr))
-        {
-            msc::error_t LastError((DWORD) hr);
-
-            Log.AtFatal().Write(STR_COMPONENT_BASENAME " is unable to create DirectComposition device: %s (0x%08X)", msc::WideToUTF8(LastError.Message()).c_str(), (int) hr);
-
-            return hr;
-        }
 
     #if defined(_DEBUG)
-        // Enable debug break for DXGI.
-        if (SUCCEEDED(hr))
-        {
-            ComPtr<IDXGIInfoQueue> InfoQueue;
-
-            hr = ::DXGIGetDebugInterface1(0, IID_PPV_ARGS(&InfoQueue));
-
-            if (SUCCEEDED(hr))
-            {
-                InfoQueue->SetBreakOnSeverity(DXGI_DEBUG_ALL, DXGI_INFO_QUEUE_MESSAGE_SEVERITY_CORRUPTION, TRUE);
-                InfoQueue->SetBreakOnSeverity(DXGI_DEBUG_ALL, DXGI_INFO_QUEUE_MESSAGE_SEVERITY_ERROR, TRUE);
-            }
-        }
-    #endif
-    }
-
-    // Store the Direct3D device and device context in the render context.
-    _RenderContext.D3DDevice        = _D3DDevice.Get();
-    _RenderContext.D3DDeviceContext = _D3DDeviceContext.Get();
-
-    // Initialize the device independent resources of the frame counter.
-    hr = _FrameCounter.CreateDeviceIndependentResources();
-
-    if (FAILED(hr))
+    // Enable debug break for DXGI.
     {
-        msc::error_t LastError((DWORD) hr);
+        ComPtr<IDXGIInfoQueue> InfoQueue;
 
-        Log.AtFatal().Write(STR_COMPONENT_BASENAME " is unable to create frame counter resources: %s (0x%08X)", msc::WideToUTF8(LastError.Message()).c_str(), (int) hr);
+        HRESULT hrDebug = ::DXGIGetDebugInterface1(0, IID_PPV_ARGS(InfoQueue.GetAddressOf()));
 
-        return hr;
+        if (SUCCEEDED(hrDebug))
+        {
+            InfoQueue->SetBreakOnSeverity(DXGI_DEBUG_ALL, DXGI_INFO_QUEUE_MESSAGE_SEVERITY_CORRUPTION, TRUE);
+            InfoQueue->SetBreakOnSeverity(DXGI_DEBUG_ALL, DXGI_INFO_QUEUE_MESSAGE_SEVERITY_ERROR, TRUE);
+        }
     }
+    #endif
 
-    return hr;
-}
-
-/// <summary>
-/// Releases the device resources.
-/// </summary>
-void uielement_t::DeleteDeviceResources() noexcept
-{
-    _RenderContext.D3DDevice = nullptr;
-    _RenderContext.D3DDeviceContext = nullptr;
-
-    _CompositionDevice.Reset();
-    _D3DDeviceContext.Reset();
-    _D3DDevice.Reset();
-}
-
-/// <summary>
-/// Releases the device independent resources.
-/// </summary>
-void uielement_t::DeleteDeviceIndependentResources() noexcept
-{
-    _FrameCounter.DeleteDeviceIndependentResources();
-
-    WICFactory::Shutdown();
-    DirectWriteFactory::Shutdown();
-    Direct2DFactory::Shutdown();
-    DXGIFactory::Shutdown();
-}
-
-/// <summary>
-/// Creates resources which are bound to a particular D3D device.
-/// </summary>
-HRESULT uielement_t::CreateDeviceSpecificResources() noexcept
-{
-    HRESULT hr = S_OK;
-
-    CRect cr;
-
-    GetClientRect(cr);
-
-    const auto Width  = (UINT32) cr.Width();
-    const auto Height = (UINT32) cr.Height();
-
-    if ((Width == 0) || (Height == 0))
-        return DXGI_ERROR_INVALID_CALL;
-
-    // Create the device context.
-    if (_D2DDeviceContext == nullptr)
+    // Create the Direct2D device and device context.
     {
         // Create the Direct2D device and the device context and get the monitor refresh from the DXGI device.
         {
@@ -775,30 +716,88 @@ HRESULT uielement_t::CreateDeviceSpecificResources() noexcept
 
             _D2DDeviceContext->SetDpi((FLOAT) _DPI, (FLOAT) _DPI);
 
-            // Store the Direct2D device context in the render context.
-            _RenderContext.D2DDeviceContext = _D2DDeviceContext.Get();
+            _D2DDeviceContext->SetTransform(D2D1::Matrix3x2F::Identity());
+            _D2DDeviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            _D2DDeviceContext->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE); // https://learn.microsoft.com/en-us/windows/win32/direct2d/improving-direct2d-performance
         }
+    }
 
-        if (_SwapChain == nullptr)
+    // Create the DirectComposition device and associate it with the Direct3D device. It assures that the device's surface factory is associated with a DXGI device.
+    {
+        ComPtr<IDXGIDevice> DXGIDevice;
+
+        hr = _D3DDevice.As(&DXGIDevice);
+
+        if (FAILED(hr))
+            return hr;
+
+        hr = ::DCompositionCreateDevice(DXGIDevice.Get(), IID_PPV_ARGS(_CompositionDevice.GetAddressOf()));
+
+        if (FAILED(hr))
         {
-            const DXGI_SWAP_CHAIN_DESC1 scd =
-            {
-                .Width       = Width,
-                .Height      = Height,
-                .Format      = DXGI_FORMAT_B8G8R8A8_UNORM,
-                .SampleDesc  = { .Count = 1 },
-                .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT,
-                .BufferCount = 2,
-                .Scaling     = DXGI_SCALING_STRETCH,
-                .SwapEffect  = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
-                .AlphaMode   = DXGI_ALPHA_MODE_PREMULTIPLIED, // Required for alpha transparency.
-            };
+            msc::error_t LastError((DWORD) hr);
 
-            hr = DXGIFactory::Get()->CreateSwapChainForComposition(_D3DDevice.Get(), &scd, nullptr, _SwapChain.GetAddressOf());
+            Log.AtFatal().Write(STR_COMPONENT_BASENAME " is unable to create DirectComposition device: %s (0x%08X)", msc::WideToUTF8(LastError.Message()).c_str(), (int) hr);
 
-            if (FAILED(hr))
-                return hr;
+            return hr;
         }
+    }
+
+    return hr;
+}
+
+/// <summary>
+/// Releases the device resources.
+/// </summary>
+void uielement_t::DeleteDeviceResources() noexcept
+{
+    _CompositionDevice.Reset();
+
+    _D2DDeviceContext.Reset();
+    _D2DDevice.Reset();
+
+    _D3DDeviceContext.Reset();
+    _D3DDevice.Reset();
+}
+
+/// <summary>
+/// Creates resources which are bound to a particular D3D device.
+/// </summary>
+HRESULT uielement_t::CreateDeviceSpecificResources() noexcept
+{
+    HRESULT hr = S_OK;
+
+    // Create the swap chain.
+    if (!_SwapChain)
+    {
+        CRect cr;
+
+        GetClientRect(cr);
+
+        const auto Width  = (UINT32) cr.Width();
+        const auto Height = (UINT32) cr.Height();
+
+        if ((Width == 0) || (Height == 0))
+            return DXGI_ERROR_INVALID_CALL;
+
+        const DXGI_SWAP_CHAIN_DESC1 scd =
+        {
+            .Width       = Width,
+            .Height      = Height,
+            .Format      = DXGI_FORMAT_B8G8R8A8_UNORM,
+            .SampleDesc  = { .Count = 1 },
+            .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT,
+            .BufferCount = 2,
+            .Scaling     = DXGI_SCALING_STRETCH,
+            .SwapEffect  = DXGIFactory::AllowTearing() ? DXGI_SWAP_EFFECT_FLIP_DISCARD : DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
+            .AlphaMode   = DXGI_ALPHA_MODE_PREMULTIPLIED, // Required for alpha transparency.
+            .Flags       = DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING,
+        };
+
+        hr = DXGIFactory::Get()->CreateSwapChainForComposition(_D3DDevice.Get(), &scd, nullptr, _SwapChain.GetAddressOf());
+
+        if (FAILED(hr))
+            return hr;
 
         // Set up DirectComposition.
         {
@@ -829,41 +828,50 @@ HRESULT uielement_t::CreateDeviceSpecificResources() noexcept
         }
     }
 
-    if (_BackBuffer == nullptr)
+    if (!_BackBuffer)
     {
-        hr = CreateBackBuffer();
+        CRect cr;
 
-        if (FAILED(hr))
-            return hr;
+        GetClientRect(cr);
+
+        const auto Width  = (UINT32) cr.Width();
+        const auto Height = (UINT32) cr.Height();
+
+        if ((Width == 0) || (Height == 0))
+            return DXGI_ERROR_INVALID_CALL;
 
         // Create the Direct3D render target.
-        hr = _RenderContext.CreateD3DRenderTarget(Width, Height, (FLOAT) _DPI, (FLOAT) _DPI);
-
-        if (FAILED(hr))
-            return hr;
-
         {
+            hr = _RenderContext.CreateD3DRenderTarget(Width, Height, (FLOAT) _DPI, (FLOAT) _DPI);
+
+            if (FAILED(hr))
+                return hr;
+        }
+
+        // Create the Direct2D render target.
+        {
+            hr = CreateBackBuffer();
+
+            if (FAILED(hr))
+                return hr;
+
             // Set the target buffer of the device context.
             _D2DDeviceContext->SetTarget(_BackBuffer.Get());
+        }
 
-            _D2DDeviceContext->SetTransform(D2D1::Matrix3x2F::Identity());
-            _D2DDeviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-            _D2DDeviceContext->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE); // https://learn.microsoft.com/en-us/windows/win32/direct2d/improving-direct2d-performance
+        // Initialize the size-dependent resources.
+        {
+            const D2D1_SIZE_F SizeF = _D2DDeviceContext->GetSize(); // Gets the size in DPIs.
 
-            // Initialize the size-dependent resources.
-            {
-                const D2D1_SIZE_F SizeF = _D2DDeviceContext->GetSize(); // Gets the size in DPIs.
+            _Grid.Resize(SizeF.width, SizeF.height);
+            _FrameCounter.Resize(SizeF.width, SizeF.height);
 
-                _Grid.Resize(SizeF.width, SizeF.height);
-                _FrameCounter.Resize(SizeF.width, SizeF.height);
-
-                _RenderState._SizeHasChanged = true;
-            }
+            _RenderState.SizeHasChanged = true;
         }
     }
 
 #ifdef _DEBUG
-    if (_DebugBrush == nullptr)
+    if (!_DebugBrush)
         (void) _D2DDeviceContext->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::Red), _DebugBrush.GetAddressOf());
 #endif
 
@@ -887,16 +895,12 @@ void uielement_t::DeleteDeviceSpecificResources() noexcept
 
     _RenderContext.ReleaseD3DRenderTarget();
 
-    _RenderContext.D2DDeviceContext = nullptr;
-
     _BackBuffer.Reset();
+
     _CompositionRoot.Reset();
     _CompositionTarget.Reset();
 
     _SwapChain.Reset();
-
-    _D2DDeviceContext.Reset();
-    _D2DDevice.Reset();
 }
 
 /// <summary>
@@ -904,7 +908,7 @@ void uielement_t::DeleteDeviceSpecificResources() noexcept
 /// </summary>
 HRESULT uielement_t::ResizeSwapChain(UINT width, UINT height) noexcept
 {
-    if ((_D2DDeviceContext == nullptr) || (width == 0) || (height == 0))
+    if (!_D2DDeviceContext || !_SwapChain || (width == 0) || (height == 0))
         return E_INVALIDARG;
 
     msc::lock_t Lock(_CriticalSection);
@@ -920,7 +924,9 @@ HRESULT uielement_t::ResizeSwapChain(UINT width, UINT height) noexcept
     _D3DDeviceContext->ClearState();
 
     // Resize the swap chain.
-    HRESULT hr = _SwapChain->ResizeBuffers(2, width, height, DXGI_FORMAT_B8G8R8A8_UNORM, 0);
+    const UINT Flags = DXGIFactory::AllowTearing() ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0u;
+
+    HRESULT hr = _SwapChain->ResizeBuffers(2, width, height, DXGI_FORMAT_B8G8R8A8_UNORM, Flags);
 
     if (FAILED(hr))
         return hr;

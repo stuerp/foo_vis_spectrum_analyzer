@@ -1,5 +1,5 @@
 
-/** $VER: UIElement.h (2026.11.11) P. Stuer **/
+/** $VER: UIElement.h (2026.12.25) P. Stuer **/
 
 #pragma once
 
@@ -352,8 +352,6 @@ private:
     ComPtr<ID2D1Bitmap1> _BackBuffer;
 
 #if defined(_DEBUG)
-    ComPtr<ID3D11Debug> _D3DDebug;
-
     ComPtr<ID2D1SolidColorBrush> _DebugBrush;
 #endif
 

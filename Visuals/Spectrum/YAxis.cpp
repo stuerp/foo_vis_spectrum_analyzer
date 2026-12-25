@@ -93,7 +93,7 @@ HRESULT y_axis_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceConte
 {
     HRESULT hr = S_OK;
 
-    if (_State._ColorsHaveChanged || _State._SizeHasChanged)
+    if (_State.ColorsHaveChanged || _State.SizeHasChanged)
     {
         DeleteColorDependentResources();
 
@@ -104,7 +104,7 @@ HRESULT y_axis_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceConte
 
         RecalculateSizeDependentParameters();
 
-        if (_State._SizeHasChanged)
+        if (_State.SizeHasChanged)
         {
             DeleteSizeDependentResources();
 

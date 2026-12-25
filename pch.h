@@ -1,5 +1,5 @@
 
-/** $VER: pch.h (2026.11.16) P. Stuer **/
+/** $VER: pch.h (2026.12.25) P. Stuer **/
 
 #pragma once
 
@@ -10,18 +10,21 @@
 #include <SDKDDKVer.h>
 
 #define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
 
 #include <helpers/foobar2000+atl.h>
 #include <helpers/helpers.h>
 
-#include <dxgi1_3.h>
+#include <dxgi1_6.h>
 #include <dxgidebug.h>
 #include <d3d11_2.h>
 #include <d3dcompiler.h>
 #include <d2d1_3.h>
 #include <d2d1helper.h>
 #include <dcomp.h>
-#include <dwrite.h>
+#include <dwrite_1.h>
+
+#include <DirectXMath.h>
 
 #include <wincodec.h>
 
@@ -33,6 +36,11 @@ using Microsoft::WRL::ComPtr;
 
 #include <stdlib.h>
 #include <strsafe.h>
+
+#if defined(_DEBUG) && !defined(__SANITIZE_ADDRESS__)
+#define _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+#endif
 
 #include <algorithm>
 #include <bit>

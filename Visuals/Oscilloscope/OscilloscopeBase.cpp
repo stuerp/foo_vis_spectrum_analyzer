@@ -1,5 +1,5 @@
 
-/** $VER: OscilloscopeBase.cpp (2026.12.24) P. Stuer - Implements a base class for an oscilloscope. **/
+/** $VER: OscilloscopeBase.cpp (2026.12.25) P. Stuer - Implements a base class for an oscilloscope. **/
 
 #include <pch.h>
 
@@ -74,7 +74,7 @@ void oscilloscope_base_t::DeleteDeviceIndependentResources() noexcept
 /// </summary>
 HRESULT oscilloscope_base_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceContext) noexcept
 {
-    if (_State._ColorsHaveChanged || _State._SizeHasChanged)
+    if (_State.ColorsHaveChanged || _State.SizeHasChanged)
         DeleteDeviceSpecificResources();
 
     HRESULT hr = S_OK;
@@ -335,14 +335,14 @@ HRESULT oscilloscope_base_t::CreateGlow(ID2D1Geometry * geometry, ID2D1CommandLi
     if (!_State._HasPhosphorDecay || (_State._BlurSigma <= 0.f) || (geometry == nullptr))
         return S_OK;
 
-    ID2D1CommandList * Glow = nullptr;
+    ComPtr<ID2D1CommandList> Glow;
 
-    HRESULT hr = _DeviceContext->CreateCommandList(&Glow);
+    HRESULT hr = _DeviceContext->CreateCommandList(Glow.GetAddressOf());
 
     if (FAILED(hr))
         return hr;
 
-    _DeviceContext->SetTarget(Glow);
+    _DeviceContext->SetTarget(Glow.Get());
 
     _DeviceContext->BeginDraw();
 
@@ -367,9 +367,7 @@ HRESULT oscilloscope_base_t::CreateGlow(ID2D1Geometry * geometry, ID2D1CommandLi
     hr = Glow->Close();
 
     if (SUCCEEDED(hr))
-        *glow = Glow;
-    else
-        Glow->Release();
+        *glow = Glow.Detach();
 
     return hr;
 }

@@ -1,5 +1,5 @@
 
-/** $VER: DXGI.cpp (2026.10.04) P. Stuer **/
+/** $VER: DXGI.cpp (2026.12.25) P. Stuer **/
 
 #include "pch.h"
 
@@ -11,10 +11,15 @@
 
 ComPtr<DXGIFactory::Interface> DXGIFactory::_Factory;
 int64_t DXGIFactory::_ReferenceCount = 0;
+bool DXGIFactory::_SupportsFlip = true;
+bool DXGIFactory::_SupportsHDR = true;
+bool DXGIFactory::_AllowTearing = true;
 
 HRESULT DXGIFactory::Initialize() noexcept
 {
     std::lock_guard Lock(_Mutex);
+
+    HRESULT hr = E_FAIL;
 
     ++_ReferenceCount;
 
@@ -28,8 +33,45 @@ HRESULT DXGIFactory::Initialize() noexcept
             constexpr UINT Flags = 0;
         #endif
 
-        return ::CreateDXGIFactory2(Flags, IID_PPV_ARGS(_Factory.GetAddressOf()));
+        hr = ::CreateDXGIFactory2(Flags, IID_PPV_ARGS(_Factory.GetAddressOf()));
+
+        if (FAILED(hr))
+            return hr;
     }
+
+    // Is Flip supported by this OS?
+    if (_SupportsFlip)
+    {
+        ComPtr<IDXGIFactory4> Factory4;
+
+        _SupportsFlip = SUCCEEDED(_Factory.As(&Factory4));
+    }
+
+    // Is HDR supported by this OS?
+    if (_SupportsHDR)
+    {
+        ComPtr<IDXGIFactory5> Factory5;
+
+        _SupportsHDR = SUCCEEDED(_Factory.As(&Factory5));
+    }
+
+    // Is tearing supported for fullscreen borderless windows?
+    if (_AllowTearing)
+    {
+        ComPtr<IDXGIFactory5> Factory5;
+
+        if (SUCCEEDED(_Factory.As(&Factory5)))
+        {
+            BOOL IsFeatureSupported = FALSE;
+
+            hr = Factory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &IsFeatureSupported, sizeof(IsFeatureSupported));
+
+            if (FAILED(hr) || !IsFeatureSupported)
+                _AllowTearing = false;
+        }
+    }
+
+    return hr;
 }
 
 void DXGIFactory::Terminate() noexcept

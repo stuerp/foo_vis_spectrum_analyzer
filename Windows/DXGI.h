@@ -1,5 +1,5 @@
 
-/** $VER: DXGI.h (2026.10.04) P. Stuer **/
+/** $VER: DXGI.h (2026.12.25) P. Stuer **/
 
 #pragma once
 
@@ -38,6 +38,21 @@ public:
         Instance().Terminate();
     }
 
+    static bool SupportsFlip() noexcept
+    {
+        return _SupportsFlip;
+    }
+
+    static bool SupportsHDR() noexcept
+    {
+        return _SupportsHDR;
+    }
+
+    static bool AllowTearing() noexcept
+    {
+        return _AllowTearing;
+    }
+
 private:
     DXGIFactory() noexcept = default;
 
@@ -54,6 +69,10 @@ private:
 private:
     static ComPtr<Interface> _Factory;
     static int64_t _ReferenceCount;
+
+    static bool _SupportsFlip;
+    static bool _SupportsHDR;
+    static bool _AllowTearing;
 
     std::mutex _Mutex;
 };

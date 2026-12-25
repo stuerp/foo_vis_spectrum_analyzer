@@ -130,7 +130,7 @@ void color_button_t::OnPaint(HDC) noexcept
 
     hr = _RenderTarget->EndDraw();
 
-    if (hr == D2DERR_RECREATE_TARGET)
+    if (hr == D2DERR_RECREATE_TARGET || hr == DXGI_ERROR_DEVICE_REMOVED)
         DeleteDeviceSpecificResources();
 
     ValidateRect(NULL);

@@ -169,11 +169,11 @@ HRESULT bit_meter_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceCo
     {
         _MeasurementCount = _Processor->_BitMeasurements.size();
 
-        _State._SizeHasChanged    = true;
-        _State._ColorsHaveChanged = true;
+        _State.SizeHasChanged    = true;
+        _State.ColorsHaveChanged = true;
     }
 
-    if (_State._ColorsHaveChanged || _State._SizeHasChanged)
+    if (_State.ColorsHaveChanged || _State.SizeHasChanged)
     {
         DeleteColorDependentResources();
 
@@ -184,7 +184,7 @@ HRESULT bit_meter_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceCo
         if (FAILED(hr))
             return hr;
 
-        if (_State._SizeHasChanged)
+        if (_State.SizeHasChanged)
         {
             DeleteSizeDependentResources();
 
@@ -487,7 +487,7 @@ void bit_meter_t::OnConfigurationChanged(ConfigurationChanges configurationChang
     if (!IsSet(configurationChanges, ConfigurationChanges::Layout))
         _StaticContentCommandList.Reset();
 
-    _State._SizeHasChanged = true;
+    _State.SizeHasChanged = true;
 }
 
 }

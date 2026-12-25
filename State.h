@@ -376,8 +376,8 @@ public:
 
     std::vector<D2D1_COLOR_F> _UserInterfaceColors;
 
-    bool _SizeHasChanged;                                               // True if the DirectX resources need to be recreated, e.g. because the artwork colors changed or the size of the back buffer changed.
-    bool _ColorsHaveChanged;                                            // True if the colors have changed.
+    bool SizeHasChanged;                                               // True if the DirectX resources need to be recreated, e.g. because the artwork colors changed or the size of the back buffer changed.
+    bool ColorsHaveChanged;                                            // True if the colors have changed.
 
     #pragma endregion
 

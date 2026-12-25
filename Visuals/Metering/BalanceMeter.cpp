@@ -259,7 +259,7 @@ HRESULT balance_meter_t::CreateDeviceSpecificResources(ID2D1DeviceContext * devi
         (void) deviceContext->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::Red), _DebugBrush.GetAddressOf());
 #endif
 
-    if (_State._ColorsHaveChanged || _State._SizeHasChanged)
+    if (_State.ColorsHaveChanged || _State.SizeHasChanged)
     {
         DeleteColorDependentResources();
 
@@ -270,7 +270,7 @@ HRESULT balance_meter_t::CreateDeviceSpecificResources(ID2D1DeviceContext * devi
         if (FAILED(hr))
             return hr;
 
-        if (_State._SizeHasChanged)
+        if (_State.SizeHasChanged)
         {
             DeleteSizeDependentResources();
 
@@ -449,7 +449,7 @@ void balance_meter_t::OnConfigurationChanged(ConfigurationChanges configurationC
     if (!IsSet(configurationChanges, ConfigurationChanges::Layout))
         return;
 
-    _State._SizeHasChanged = true;
+    _State.SizeHasChanged = true;
 }
 
 }
