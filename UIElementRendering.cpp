@@ -441,14 +441,13 @@ void uielement_t::Render() noexcept
 
     hr = _D2DDeviceContext->EndDraw();
 
-    // Present the swap chain immediately.
-    if (SUCCEEDED(hr))
-    {
-        hr = _SwapChain->Present(0, DXGI_PRESENT_ALLOW_TEARING); // _SwapChain->Present(1, 0);
+    if (FAILED(hr))
+        return;
 
-        if (hr == D2DERR_RECREATE_TARGET || hr == DXGI_ERROR_DEVICE_REMOVED)
-            DeleteDeviceSpecificResources();
-    }
+    hr = DXGIFactory::AllowTearing() ? _SwapChain->Present(0, DXGI_PRESENT_ALLOW_TEARING) : _SwapChain->Present(1, 0);
+
+    if (hr == D2DERR_RECREATE_TARGET || hr == DXGI_ERROR_DEVICE_REMOVED)
+        DeleteDeviceSpecificResources();
 
     // Reset the flags for the next loop.
     _RenderState.SizeHasChanged    = false;
@@ -791,7 +790,7 @@ HRESULT uielement_t::CreateDeviceSpecificResources() noexcept
             .Scaling     = DXGI_SCALING_STRETCH,
             .SwapEffect  = DXGIFactory::AllowTearing() ? DXGI_SWAP_EFFECT_FLIP_DISCARD : DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
             .AlphaMode   = DXGI_ALPHA_MODE_PREMULTIPLIED, // Required for alpha transparency.
-            .Flags       = DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING,
+            .Flags       = DXGIFactory::AllowTearing() ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0u,
         };
 
         hr = DXGIFactory::Get()->CreateSwapChainForComposition(_D3DDevice.Get(), &scd, nullptr, _SwapChain.GetAddressOf());
