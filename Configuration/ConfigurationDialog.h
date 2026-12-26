@@ -34,6 +34,7 @@ public:
     BOOL OnInitDialog(CWindow w, LPARAM lParam) noexcept;
 
     LRESULT OnSize(UINT msg, WPARAM wParam, LPARAM lParam, BOOL & isHandled) noexcept;
+    LRESULT OnMove(UINT msg, WPARAM wParam, LPARAM lParam, BOOL & isHandled) noexcept;
     HBRUSH OnCtlColorDlg(HDC, HWND) const noexcept;
 
     void OnSelectionChanged(UINT, int, CWindow) noexcept;
@@ -44,6 +45,7 @@ public:
     BEGIN_MSG_MAP_EX(configuration_dialog_t)
         MSG_WM_INITDIALOG(OnInitDialog)
         MESSAGE_HANDLER(WM_SIZE, OnSize)
+        MESSAGE_HANDLER(WM_MOVE, OnMove)
         MSG_WM_CTLCOLORDLG(OnCtlColorDlg)
 
         COMMAND_CODE_HANDLER_EX(CBN_SELCHANGE, OnSelectionChanged) // This also handles LBN_SELCHANGE

@@ -1,5 +1,5 @@
 
-/** $VER: ConfigurationDialog.cpp (2026.10.21) P. Stuer - Implements the configuration dialog. **/
+/** $VER: ConfigurationDialog.cpp (2026.12.26) P. Stuer - Implements the configuration dialog. **/
 
 #include "pch.h"
 
@@ -71,6 +71,18 @@ LRESULT configuration_dialog_t::OnSize(UINT msg, WPARAM wParam, LPARAM lParam, B
 
     if (wParam != SIZE_MINIMIZED)
         ResizePages();
+
+    GetWindowRect(&_State->_Bounds);
+
+    return 0;
+}
+
+/// <summary>
+/// Handles a WM_MOVE message.
+/// </summary>
+LRESULT configuration_dialog_t::OnMove(UINT, WPARAM, LPARAM, BOOL & handled) noexcept
+{
+    GetWindowRect(&_State->_Bounds);
 
     return 0;
 }
@@ -145,8 +157,6 @@ void configuration_dialog_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
                 NotifyParent(ConfigurationChanges::All);
             }
-
-            GetWindowRect(&_State->_Bounds);
 
             TerminateControls(); // Don't call from WM_DESTROY handler.
             DestroyWindow();
@@ -284,6 +294,7 @@ void configuration_dialog_t::TerminateControls() noexcept
 void configuration_dialog_t::ResizePages() noexcept
 {
     auto Menu = GetDlgItem(IDC_MENULIST);
+
     RECT MenuRect = { };
     RECT MenuClientRect = { };
 
@@ -297,6 +308,7 @@ void configuration_dialog_t::ResizePages() noexcept
     }
 
     auto Button = GetDlgItem(IDCANCEL);
+
     RECT ButtonRect = { };
 
     if (Button.IsWindow())

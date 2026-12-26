@@ -1,6 +1,12 @@
 
 # foo_vis_spectrum_analyzer History
 
+v0.15.0.0-alpha4, 2026-12-26
+
+- Improved: Semi-transparent background handling thanks to code kindly contributed by [oops](https://hydrogenaudio.org/index.php?action=profile;u=160042).
+- Improved: The alternate fullscreen animation is now performed with DirectComposition resulting a smoother transition.
+- Fixed: The Oscilloscope and Goniometer afterglow no longer builds up a ghost image.
+
 v0.15.0.0-alpha3, 2026-12-16
 
 - Improved: Spectrogram retains the rendered spectra when resizing.
