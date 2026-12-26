@@ -41,6 +41,8 @@ protected:
 
     HRESULT ClearBitmaps() noexcept;
 
+    HRESULT CreateGlow(ID2D1Geometry * geometry, ID2D1CommandList ** glow) noexcept;
+
     static size_t FindZeroCrossing(const audio_sample * frames, size_t frameCount, uint32_t channelCount) noexcept;
 
 protected:

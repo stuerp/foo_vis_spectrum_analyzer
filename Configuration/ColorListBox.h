@@ -28,14 +28,15 @@
 class color_list_box_t : public owner_drawn_listbox_t<color_list_box_t>, public directx_control_t
 {
 public:
-    color_list_box_t() { }
+    color_list_box_t() = default;
 
     color_list_box_t(const color_list_box_t &) = delete;
-    color_list_box_t & operator=(const color_list_box_t &) = delete;
     color_list_box_t(color_list_box_t &&) = delete;
+
+    color_list_box_t & operator=(const color_list_box_t &) = delete;
     color_list_box_t & operator=(color_list_box_t &&) = delete;
 
-    virtual ~color_list_box_t() noexcept { }
+    virtual ~color_list_box_t() = default;
 
     void Initialize(HWND hWnd) noexcept;
     void Terminate() noexcept;

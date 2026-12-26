@@ -1,5 +1,5 @@
 
-/** $VER: Page.h (2026.10.21) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: Page.h (2026.12.13) P. Stuer - Implements a configuration dialog page. **/
 
 #pragma once
 
@@ -104,11 +104,11 @@ public:
     int IDD;
 
 protected:
-    HWND _hParent {};
-    state_t * _State {};
+    HWND _hParent = NULL;
+    state_t * _State = nullptr;
 
-    bool _IsInitializing { false };         // True of the dialog is initializing a lot of controls and the UI thread should not be notified of the changes.
-    bool _IgnoreNotifications { false };    // True if the notifications of the controls should be ignored.
+    bool _IsInitializing        = false;    // True of the dialog is initializing a lot of controls and the UI thread should not be notified of the changes.
+    bool _IgnoreNotifications   = false;    // True if the notifications of the controls should be ignored.
 
     CToolTipCtrl _ToolTipControl;
 

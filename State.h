@@ -1,5 +1,5 @@
 
-/** $VER: State.h (2026.11.10) P. Stuer **/
+/** $VER: State.h (2026.12.13) P. Stuer **/
 
 #pragma once
 
@@ -45,6 +45,31 @@ public:
     bool SupportsOverlappingGraphs() const noexcept;
     bool OverlapGraphs() const noexcept;
 
+private:
+    /// <summary>
+    /// Helper that avoids copying nested JSON values.
+    /// </summary>
+    static const json & GetObject(const json & object, const char * key)
+    {
+        static const json Empty = json::object();
+
+        auto Iter = object.find(key);
+
+        return (Iter != object.end() && Iter->is_object()) ? *Iter : Empty;
+    }
+
+    /// <summary>
+    /// Helper that avoids copying nested JSON values.
+    /// </summary>
+    static const json & GetArray(const json & object, const char * key)
+    {
+        static const json Empty = json::array();
+
+        auto Iter = object.find(key);
+
+        return (Iter != object.end() && Iter->is_array()) ? *Iter : Empty;
+    }
+
 public:
     // Configuration Dialog
     RECT _Bounds;                                                       // Position and size of the configuration dialog. Will be initialized in OnInitDialog()
@@ -89,6 +114,8 @@ public:
 
         #pragma region Radial Bars
 
+            FLOAT _BeginAngle;                                          // degrees
+            FLOAT _EndAngle;                                            // degrees
             FLOAT _InnerRadius;                                         // Percentage of the smallest side of the graph area
             FLOAT _OuterRadius;                                         // Percentage of the smallest side of the graph area
             FLOAT _AngularVelocity;                                     // degrees / s
@@ -280,6 +307,7 @@ public:
         bool _ShowToolTipsAlways;                                       // True if tooltips should be displayed.
         bool _SuppressMirrorImage;                                      // True if the mirror image of the spectrum is not rendered.
         bool _VisualizeDuringPause;                                     // True if visualization should continue when playback is paused.
+        bool _StopRenderingWhenCovered;                                 // True if rendering should stop when the window is completely covered by other windows.
         bool _AltFullscreen;                                            // True if the alternate fullscreen mode is enabled.
         bool _AltFullscreenAnimation;                                   // True if the transition to fullscreen mode should be animated.
 
@@ -337,8 +365,6 @@ public:
 
     #pragma endregion
 
-    std::wstring _PresetsDirectoryPath;
-
     #pragma region Not Serialized
 
     // These parameters will never be serialized.
@@ -350,16 +376,18 @@ public:
 
     std::vector<D2D1_COLOR_F> _UserInterfaceColors;
 
-    bool _SizeHasChanged;                                               // True if the DirectX resources need to be recreated, e.g. because the artwork colors changed or the size of the back buffer changed.
-    bool _ColorsHaveChanged;                                            // True if the colors have changed.
+    bool SizeHasChanged;                                               // True if the DirectX resources need to be recreated, e.g. because the artwork colors changed or the size of the back buffer changed.
+    bool ColorsHaveChanged;                                            // True if the colors have changed.
 
     #pragma endregion
 
     #pragma region UI thread
 
-    bool _IsDUI;                                                        // True if the Default User Interface is being used.
-    std::wstring _ActivePresetName;                                     // The name of the last loaded preset.
-    bool _ShowToolTipsNow;                                              // True when the tool tip is forced to be visible (left mousebutton down)
+    bool IsDUI;                                                         // True if the Default User Interface is being used.
+    bool ShowToolTipsNow;                                               // True when the tool tip is forced to be visible (left mousebutton down)
+
+    std::wstring PresetsDirectoryPath;                                  // Not serialized to preset files.
+    std::wstring ActivePresetName;                                      // The name of the last loaded preset. The name will be cleared if any of the parameters are changed,
 
     uint32_t _SampleRate;
 

@@ -1,5 +1,5 @@
 
-/** $VER: FrequenciesPage.h (2026.11.05) P. Stuer - Declares a configuration dialog page. **/
+/** $VER: FrequenciesPage.h (2026.12.16) P. Stuer - Declares a configuration dialog page. **/
 
 #pragma once
 
@@ -7,17 +7,20 @@
 
 #include "Page.h"
 
+#include <unordered_set>
+
 class frequencies_page_t : public page_t
 {
 public:
     frequencies_page_t(int id) : page_t(id) { }
 
     frequencies_page_t(const frequencies_page_t &) = delete;
-    frequencies_page_t & operator=(const frequencies_page_t &) = delete;
     frequencies_page_t(frequencies_page_t &&) = delete;
+
+    frequencies_page_t & operator=(const frequencies_page_t &) = delete;
     frequencies_page_t & operator=(frequencies_page_t &&) = delete;
 
-    virtual ~frequencies_page_t() noexcept { }
+    virtual ~frequencies_page_t() = default;
 
     BOOL OnInitDialog(CWindow w, LPARAM lParam) noexcept override final;
 
@@ -32,4 +35,9 @@ private:
     void InitializeControls() noexcept override final;
     void UpdateControls() noexcept override final;
     void TerminateControls() noexcept override final;
+
+    bool CommitEdit(int id) noexcept;
+
+private:
+    std::unordered_set<int> _DirtyEdits;
 };

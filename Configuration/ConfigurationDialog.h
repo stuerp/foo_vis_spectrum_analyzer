@@ -1,5 +1,5 @@
 
-/** $VER: ConfigurationDialog.h (2026.09.26) P. Stuer - Implements the configuration dialog. **/
+/** $VER: ConfigurationDialog.h (2026.12.13) P. Stuer - Implements the configuration dialog. **/
 
 #pragma once
 
@@ -21,14 +21,15 @@
 class configuration_dialog_t : public CDialogImpl<configuration_dialog_t>, public CDialogResize<configuration_dialog_t>
 {
 public:
-    configuration_dialog_t() : m_bMsgHandled(false), _hParent(), _IsInitializing() { }
+    configuration_dialog_t() = default;
 
     configuration_dialog_t(const configuration_dialog_t &) = delete;
-    configuration_dialog_t & operator=(const configuration_dialog_t &) = delete;
     configuration_dialog_t(configuration_dialog_t &&) = delete;
+
+    configuration_dialog_t & operator=(const configuration_dialog_t &) = delete;
     configuration_dialog_t & operator=(configuration_dialog_t &&) = delete;
 
-    virtual ~configuration_dialog_t() noexcept { }
+    virtual ~configuration_dialog_t() = default;
 
     BOOL OnInitDialog(CWindow w, LPARAM lParam) noexcept;
 
@@ -76,14 +77,14 @@ public:
     enum { IDD = IDD_MAIN_DIALOG };
 
 private:
-    const dialog_parameters_t * _DialogParameters;
+    const dialog_parameters_t * _DialogParameters = nullptr;
 
-    HWND _hParent;
+    HWND _hParent = NULL;
 
-    state_t * _State;
+    state_t * _State = nullptr;
     state_t _OldState;
-    bool _IsInitializing;
-    bool _IgnoreNotifications;
+    bool _IsInitializing = false;
+    bool _IgnoreNotifications = false;
 
     menu_list_box_t _MenuList;
     std::vector<std::shared_ptr<page_t>> _Pages;

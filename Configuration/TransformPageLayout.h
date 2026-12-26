@@ -1,5 +1,5 @@
 
-/** $VER: TransformPageLayout.h (2026.11.11) P. Stuer - Defines the layout of a configuration dialog page. **/
+/** $VER: TransformPageLayout.h (2026.12.13) P. Stuer - Defines the layout of a configuration dialog page. **/
 
 #pragma once
 
@@ -137,7 +137,7 @@
     #define Y_A81    Y_A80
 
     // Label
-    #define W_A82   4
+    #define W_A82   6
     #define H_A82   H_LBL
     #define X_A82   X_A81 + W_A81 + IX
     #define Y_A82   Y_A81

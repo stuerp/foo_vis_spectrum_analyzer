@@ -22,8 +22,9 @@ public:
     directx_control_t() = default;
 
     directx_control_t(const directx_control_t &) = delete;
-    directx_control_t & operator=(const directx_control_t &) = delete;
     directx_control_t(directx_control_t &&) = delete;
+
+    directx_control_t & operator=(const directx_control_t &) = delete;
     directx_control_t & operator=(directx_control_t &&) = delete;
 
     virtual ~directx_control_t() noexcept

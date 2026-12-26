@@ -30,7 +30,10 @@ public:
 
     void Composite3D(const D2D1_RECT_F & destinationRectangle, FLOAT opacity = 1.f) noexcept;
 
-    bool IsValid() const noexcept { return (D3DDevice && D3DDeviceContext && _D3DRenderTargetView); };
+    bool IsValid() const noexcept
+    {
+        return (D3DDevice && D3DDeviceContext && _D3DRenderTargetView);
+    };
 
     void Reset() noexcept
     {

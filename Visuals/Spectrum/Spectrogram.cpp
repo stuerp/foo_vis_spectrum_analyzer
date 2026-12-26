@@ -1,5 +1,5 @@
 
-/** $VER: Spectrogram.cpp (2026.11.12) P. Stuer - Represents a spectrum analysis as a 2D heat map **/
+/** $VER: Spectrogram.cpp (2026.12.16) P. Stuer - Represents a spectrum analysis as a 2D heat map **/
 
 #include "pch.h"
 
@@ -43,6 +43,8 @@ void spectrogram_t::Configure(graph_options_t * options, audio_processor_t * pro
 void spectrogram_t::Move(const D2D1_RECT_F & rect) noexcept
 {
     InitializeMetrics(rect);
+
+    _RenderHistory = true;
 }
 
 /// <summary>
@@ -55,8 +57,33 @@ void spectrogram_t::Render(ID2D1DeviceContext * deviceContext) noexcept
     if (FAILED(hr))
         return;
 
+    _History.push_back({ _Processor->FrequencyBands, _State._TrackTime });
+
+    if (_RenderHistory)
+    {
+        const size_t RenderedCount = RenderHistory();
+
+        PrivateRender(deviceContext, false);
+
+        if (RenderedCount != 0)
+            AdvancePosition();
+
+        _PlaybackTime = _State._PreviousPlaybackTime;
+        _RenderHistory = false;
+    }
+    else
+        PrivateRender(deviceContext, true);
+
+}
+
+/// <summary>
+/// Renders the spectrum analysis as a spectrogram.
+/// </summary>
+void spectrogram_t::PrivateRender(ID2D1DeviceContext * deviceContext, bool updateSpectrum) noexcept
+{
     // Update the offscreen bitmap.
-    RenderSpectrum(_BitmapRenderTarget.Get());
+    if (updateSpectrum)
+        RenderSpectrum(_BitmapRenderTarget.Get());
 
     {
         deviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
@@ -227,169 +254,117 @@ void spectrogram_t::Render(ID2D1DeviceContext * deviceContext) noexcept
     if (_State._SpectrogramLegend)
         deviceContext->DrawBitmap(_LegendBitmap.Get(), _LegendRect, 1.f);
 
-    if (_State._PreviousPlaybackTime != _PlaybackTime) // Not paused
+    if (updateSpectrum && (_State._PreviousPlaybackTime != _PlaybackTime)) // Not paused
     {
-        if (_State._IsHorizontalSpectrogram)
-        {
-            UINT32 PixelX = (UINT32) std::lround(ToPixels(_X)) + 1;
-
-            if (PixelX >= _BitmapPixelSize.width)
-            {
-                PixelX = 0;
-
-                if (!_State._IsScrollingSpectrogram)
-                    _TimeLabels.clear();
-            }
-
-            _X = ToDIPs((FLOAT) PixelX);
-        }
-        else
-        {
-            UINT32 PixelY = (UINT32) std::lround(ToPixels(_Y)) + 1;
-
-            if (PixelY >= _BitmapPixelSize.height)
-            {
-                PixelY = 0;
-
-                if (!_State._IsScrollingSpectrogram)
-                    _TimeLabels.clear();
-            }
-
-            _Y = ToDIPs((FLOAT) PixelY);
-        }
+        AdvancePosition();
 
         _PlaybackTime = _State._PreviousPlaybackTime;
     }
 }
 
 /// <summary>
-/// Renders an X-axis (Time)
+/// Advances the write position by one physical pixel.
 /// </summary>
-void spectrogram_t::RenderTimeAxis(ID2D1DeviceContext * deviceContext, bool first) const noexcept
+void spectrogram_t::AdvancePosition(bool clearTimeLabels) noexcept
 {
-    deviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
-
-    ID2D1Brush * TimeLineBrush = _TimeLineStyle.Brush.Get();
-    ID2D1Brush * TimeTextBrush = _TimeTextStyle.Brush.Get();
-
-    IDWriteTextFormat * TimeTextFormat = _TimeTextStyle.TextFormat.Get();
-
     if (_State._IsHorizontalSpectrogram)
     {
-        const FLOAT y1 = first ?                    0.f : _Size.height - _TimeTextStyle.Height;
-        const FLOAT y2 = first ? _TimeTextStyle.Height : _Size.height;
+        UINT32 PixelX = (UINT32) std::lround(ToPixels(_X)) + 1;
 
-        rect_t Rect = { 0.f, y1, 0.f, y2 };
-
-        deviceContext->PushAxisAlignedClip({ _BitmapRect.left, y1, _BitmapRect.right, y2 }, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-
-        _TimeTextStyle.SetHorizontalAlignment(_GraphOptions->_FlipHorizontally ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING);
-
-        for (const auto & Label : _TimeLabels)
+        if (PixelX >= _BitmapPixelSize.width)
         {
-            const FLOAT x = !_GraphOptions->_FlipHorizontally ? _BitmapRect.left + Label.X : Label.X + _TimeTextStyle.Width;
+            PixelX = 0;
 
-            // Draw the tick.
-            deviceContext->DrawLine( { x, y1 }, { x, y2 }, TimeLineBrush, _TimeLineStyle._Thickness);
-
-            if (!_GraphOptions->_FlipHorizontally)
-            {
-                Rect.x1 = x + TickSize;
-                Rect.x2 = Rect.x1 + _TimeTextStyle.Width;
-            }
-            else
-            {
-                Rect.x2 = x - TickSize;
-                Rect.x1 = Rect.x2 - _TimeTextStyle.Width;
-            }
-
-            // Draw the label.
-            deviceContext->DrawTextW(Label.Text.c_str(), (UINT32) Label.Text.size(), TimeTextFormat, Rect, TimeTextBrush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            if (clearTimeLabels && !_State._IsScrollingSpectrogram)
+                _TimeLabels.clear();
         }
 
-        deviceContext->PopAxisAlignedClip();
+        _X = ToDIPs((FLOAT) PixelX);
     }
     else
     {
-        const FLOAT x1 = first ? _BitmapRect.right                         : _BitmapRect.left - _TimeTextStyle.Width;
-        const FLOAT x2 = first ? _BitmapRect.right + _TimeTextStyle.Width : _BitmapRect.left;
+        UINT32 PixelY = (UINT32) std::lround(ToPixels(_Y)) + 1;
 
-        rect_t Rect = { x1, 0.f, x2, 0.f };
-
-        deviceContext->PushAxisAlignedClip({ x1, _BitmapRect.top, x2, _BitmapRect.bottom }, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-
-        _TimeTextStyle.SetHorizontalAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-
-        for (const auto & Label : _TimeLabels)
+        if (PixelY >= _BitmapPixelSize.height)
         {
-            const FLOAT y = !_GraphOptions->_FlipVertically ? _BitmapRect.top - _TimeTextStyle.Height + Label.Y : _BitmapRect.top + Label.Y;
+            PixelY = 0;
 
-            // Draw the tick.
-            deviceContext->DrawLine( { x1, y }, { x2, y }, TimeLineBrush, _TimeLineStyle._Thickness);
-
-            if (!_GraphOptions->_FlipVertically)
-            {
-                Rect.y2 = y;
-                Rect.y1 = y - _TimeTextStyle.Height;
-            }
-            else
-            {
-                Rect.y1 = y;
-                Rect.y2 = y + _TimeTextStyle.Height;
-            }
-
-            // Draw the label.
-            deviceContext->DrawTextW(Label.Text.c_str(), (UINT32) Label.Text.size(), TimeTextFormat, Rect, TimeTextBrush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            if (clearTimeLabels && !_State._IsScrollingSpectrogram)
+                _TimeLabels.clear();
         }
 
-        deviceContext->PopAxisAlignedClip();
+        _Y = ToDIPs((FLOAT) PixelY);
     }
 }
 
 /// <summary>
-/// Renders a Y-axis (Frequency)
+/// Reconstructs the offscreen bitmap from the retained spectra.
 /// </summary>
-void spectrogram_t::RenderFreqAxis(ID2D1DeviceContext * deviceContext, bool left) const noexcept
+size_t spectrogram_t::RenderHistory() noexcept
 {
-    deviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+    if (_BitmapRenderTarget == nullptr)
+        return 0;
 
-    ID2D1Brush * TextBrush = _FreqTextStyle.Brush.Get();
-    ID2D1Brush * LineBrush = _FreqLineStyle.Brush.Get();
+    _BitmapRenderTarget->BeginDraw();
+    _BitmapRenderTarget->Clear(); // Transparent
 
-    IDWriteTextFormat * TextFormat = _FreqTextStyle.TextFormat.Get();
+    if (FAILED(_BitmapRenderTarget->EndDraw()))
+        return 0;
 
-    const FLOAT Opacity      = TextBrush->GetOpacity();
-    const FLOAT MinorOpacity = Opacity / 2.f;
+    _X = 0.f;
+    _Y = 0.f;
+    _TimeLabels.clear();
+    _TrackTime = -1.;
 
-    if (_State._IsHorizontalSpectrogram)
-        _FreqTextStyle.SetHorizontalAlignment(left ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING);
-    else
-        _FreqTextStyle.SetHorizontalAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    auto CurrentBands           = std::move(_Processor->FrequencyBands);
+    const auto CurrentTrackTime = _State._TrackTime;
 
-    for (const auto & Label : _FreqLabels)
+    const size_t PixelCount = _State._IsHorizontalSpectrogram ? _BitmapPixelSize.width : _BitmapPixelSize.height;
+    const size_t SkipCount = _History.size() > PixelCount ? _History.size() - PixelCount : 0;
+
+    size_t Index = 0;
+    size_t RenderedCount = 0;
+
+    for (const auto & Item : _History)
     {
-        if (Label.IsHidden)
+        if (Index++ < SkipCount)
             continue;
 
-        _FreqTextStyle.Brush->SetOpacity(Label.IsMinor ? MinorOpacity : Opacity);
+        _Processor->FrequencyBands = Item.Bands;
+        _State._TrackTime          = Item.TrackTime;
 
-        const D2D1_RECT_F & r = left ? Label.Rect1 : Label.Rect2;
-
-        deviceContext->DrawTextW(Label.Text.c_str(), (UINT32) Label.Text.size(), TextFormat, r, TextBrush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
-
-        if (left)
-            deviceContext->DrawLine({ r.right + 1.f, Label.Tick }, { r.right + 1.f + TickSize, Label.Tick }, LineBrush);
-        else
-            deviceContext->DrawLine({ r.left - 2.f - TickSize, Label.Tick }, { r.left - 2.f, Label.Tick }, LineBrush);
+        if (RenderSpectrum(_BitmapRenderTarget.Get(), true))
+        {
+            AdvancePosition(false);
+            ++RenderedCount;
+        }
     }
 
-    TextBrush->SetOpacity(Opacity);
+    // Present the last written pixel, then advance to the next free position.
+    if (RenderedCount != 0)
+    {
+        if (_State._IsHorizontalSpectrogram)
+        {
+            const UINT32 PixelX = ((UINT32) std::lround(ToPixels(_X)) + _BitmapPixelSize.width - 1) % _BitmapPixelSize.width;
+            _X = ToDIPs((FLOAT) PixelX);
+        }
+        else
+        {
+            const UINT32 PixelY = ((UINT32) std::lround(ToPixels(_Y)) + _BitmapPixelSize.height - 1) % _BitmapPixelSize.height;
+            _Y = ToDIPs((FLOAT) PixelY);
+        }
+    }
+
+    _Processor->FrequencyBands = std::move(CurrentBands);
+    _State._TrackTime          = CurrentTrackTime;
+
+    return RenderedCount;
 }
 
 /// <summary>
 /// Render the spectrum.
 /// </summary>
-bool spectrogram_t::RenderSpectrum(ID2D1BitmapRenderTarget * renderTarget) noexcept
+bool spectrogram_t::RenderSpectrum(ID2D1BitmapRenderTarget * renderTarget, bool replayHistory) noexcept
 {
     if (_Processor->NyquistFrequency == 0.)
         return false;
@@ -402,7 +377,7 @@ bool spectrogram_t::RenderSpectrum(ID2D1BitmapRenderTarget * renderTarget) noexc
 
     const FLOAT SpectrumSize = IsHorizontalSpectrogram ? _BitmapSize.height : _BitmapSize.width;
 
-    const auto Bands = (SpectrumSize < (FLOAT) _Processor->FrequencyBands.size()) ? ResampleSpectrum(_Processor->FrequencyBands, (size_t) SpectrumSize) : _Processor->FrequencyBands;
+    const auto Bands = (SpectrumSize < (FLOAT) _Processor->FrequencyBands.size()) ? _Processor->ResampleSpectrum(_Processor->FrequencyBands, (size_t) SpectrumSize) : _Processor->FrequencyBands;
 
     if (Bands.empty())
         return false;
@@ -477,11 +452,11 @@ bool spectrogram_t::RenderSpectrum(ID2D1BitmapRenderTarget * renderTarget) noexc
     if (FAILED(hr))
         return false;
 
-    const double PlaybackTime = _State._PreviousPlaybackTime;
-    const double TrackTime    = _State._TrackTime;
+    const auto PlaybackTime = _State._PreviousPlaybackTime;
+    const auto TrackTime    = _State._TrackTime;
 
     // Update the time axis.
-    if (IsScrollingSpectrogram && (PlaybackTime != _PlaybackTime))
+    if (IsScrollingSpectrogram && (replayHistory || (PlaybackTime != _PlaybackTime)))
     {
         if (IsHorizontalSpectrogram)
         {
@@ -528,7 +503,7 @@ bool spectrogram_t::RenderSpectrum(ID2D1BitmapRenderTarget * renderTarget) noexc
         {
             if (IsScrollingSpectrogram)
             {
-                _TimeLabels.push_front({ Text, 0.f, FlipVertically ? _BitmapSize.height : _BitmapRect.top });
+                _TimeLabels.push_front({ Text, 0.f, FlipVertically ? _BitmapSize.height : 0.f });
 
                 if (!_TimeLabels.empty())
                 {
@@ -580,6 +555,142 @@ void spectrogram_t::RenderNyquistFrequencyMarker(ID2D1BitmapRenderTarget * rende
 
         renderTarget->FillRectangle(D2D1_RECT_F(x, _Y, x + _NyquistMarkerStyle._Thickness, std::min(_Y + _DIPsPerPixel, _BitmapHeight)), _NyquistMarkerStyle.Brush.Get());
     }
+}
+
+/// <summary>
+/// Renders an X-axis (Time)
+/// </summary>
+void spectrogram_t::RenderTimeAxis(ID2D1DeviceContext * deviceContext, bool first) const noexcept
+{
+    deviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+
+    ID2D1Brush * TimeLineBrush = _TimeLineStyle.Brush.Get();
+    ID2D1Brush * TimeTextBrush = _TimeTextStyle.Brush.Get();
+
+    IDWriteTextFormat * TimeTextFormat = _TimeTextStyle.TextFormat.Get();
+
+    if (_State._IsHorizontalSpectrogram)
+    {
+        const FLOAT y1 = first ?                   0.f : _Size.height - _TimeTextStyle.Height;
+        const FLOAT y2 = first ? _TimeTextStyle.Height : _Size.height;
+
+        rect_t Rect = { 0.f, y1, 0.f, y2 };
+
+        deviceContext->PushAxisAlignedClip({ _BitmapRect.left, y1, _BitmapRect.right, y2 }, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+
+        _TimeTextStyle.SetHorizontalAlignment(_GraphOptions->_FlipHorizontally ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING);
+
+        for (const auto & Label : _TimeLabels)
+        {
+            const FLOAT x = !_GraphOptions->_FlipHorizontally ? _BitmapRect.left + Label.X : Label.X + _TimeTextStyle.Width;
+
+            // Draw the tick.
+            deviceContext->DrawLine( { x, y1 }, { x, y2 }, TimeLineBrush, _TimeLineStyle._Thickness);
+
+            if (!_GraphOptions->_FlipHorizontally)
+            {
+                Rect.x1 = x + TickSize;
+                Rect.x2 = Rect.x1 + _TimeTextStyle.Width;
+            }
+            else
+            {
+                Rect.x2 = x - TickSize;
+                Rect.x1 = Rect.x2 - _TimeTextStyle.Width;
+            }
+
+            // Draw the label.
+            deviceContext->DrawTextW(Label.Text.c_str(), (UINT32) Label.Text.size(), TimeTextFormat, Rect, TimeTextBrush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        }
+
+        deviceContext->PopAxisAlignedClip();
+    }
+    else
+    {
+        const FLOAT x1 = first ? _BitmapRect.left - _TimeTextStyle.Width : _BitmapRect.right;
+        const FLOAT x2 = first ? _BitmapRect.left                        : _BitmapRect.right + _TimeTextStyle.Width;
+
+        rect_t Rect = { x1, 0.f, x2, 0.f };
+
+        deviceContext->PushAxisAlignedClip({ x1, _BitmapRect.top, x2, _BitmapRect.bottom }, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+
+        _TimeTextStyle.SetHorizontalAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+
+        for (const auto & Label : _TimeLabels)
+        {
+            const FLOAT y = _BitmapRect.top + Label.Y;
+
+            // Draw the tick.
+            deviceContext->DrawLine( { x1, y }, { x2, y }, TimeLineBrush, _TimeLineStyle._Thickness);
+
+            if (!_GraphOptions->_FlipVertically)
+            {
+                Rect.y2 = y;
+                Rect.y1 = y - _TimeTextStyle.Height;
+            }
+            else
+            {
+                Rect.y1 = y;
+                Rect.y2 = y + _TimeTextStyle.Height;
+            }
+
+            // Draw the label.
+            deviceContext->DrawTextW(Label.Text.c_str(), (UINT32) Label.Text.size(), TimeTextFormat, Rect, TimeTextBrush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        }
+
+        deviceContext->PopAxisAlignedClip();
+    }
+}
+
+/// <summary>
+/// Renders a Y-axis (Frequency)
+/// </summary>
+void spectrogram_t::RenderFreqAxis(ID2D1DeviceContext * deviceContext, bool left) const noexcept
+{
+    deviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+
+    ID2D1Brush * TextBrush = _FreqTextStyle.Brush.Get();
+    ID2D1Brush * LineBrush = _FreqLineStyle.Brush.Get();
+
+    IDWriteTextFormat * TextFormat = _FreqTextStyle.TextFormat.Get();
+
+    const FLOAT Opacity      = TextBrush->GetOpacity();
+    const FLOAT MinorOpacity = Opacity / 2.f;
+
+    if (_State._IsHorizontalSpectrogram)
+        _FreqTextStyle.SetHorizontalAlignment(left ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING);
+    else
+        _FreqTextStyle.SetHorizontalAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+
+    for (const auto & Label : _FreqLabels)
+    {
+        if (Label.IsHidden)
+            continue;
+
+        _FreqTextStyle.Brush->SetOpacity(Label.IsMinor ? MinorOpacity : Opacity);
+
+        const D2D1_RECT_F & r = left ? Label.Rect1 : Label.Rect2;
+
+        deviceContext->DrawTextW(Label.Text.c_str(), (UINT32) Label.Text.size(), TextFormat, r, TextBrush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+
+        if (_State._IsHorizontalSpectrogram)
+        {
+            if (left)
+                deviceContext->DrawLine({ r.right + 1.f, Label.Tick }, { r.right + 1.f + TickSize, Label.Tick }, LineBrush);
+            else
+                deviceContext->DrawLine({ r.left - 2.f - TickSize, Label.Tick }, { r.left - 2.f, Label.Tick }, LineBrush);
+        }
+        else
+        {
+            const FLOAT x = (r.left + r.right) / 2.f;
+
+            if (left) // Top axis
+                deviceContext->DrawLine({ x, r.bottom - TickSize }, { x, r.bottom }, LineBrush);
+            else // Bottom axis
+                deviceContext->DrawLine({ x, r.top }, { x, r.top + TickSize }, LineBrush);
+        }
+    }
+
+    TextBrush->SetOpacity(Opacity);
 }
 
 /// <summary>
@@ -724,6 +835,8 @@ void spectrogram_t::InitializeFrequencyAxis() noexcept
 void spectrogram_t::Reset() noexcept
 {
     DeleteDeviceSpecificResources();
+
+    _History.clear();
 }
 
 /// <summary>
@@ -736,7 +849,7 @@ HRESULT spectrogram_t::CreateDeviceSpecificResources(ID2D1DeviceContext * device
         (void) deviceContext->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::Green), _DebugBrush.GetAddressOf());
 #endif
 
-    if (_State._ColorsHaveChanged || _State._SizeHasChanged)
+    if (_State.ColorsHaveChanged || _State.SizeHasChanged)
     {
         DeleteColorDependentResources();
 
@@ -747,7 +860,7 @@ HRESULT spectrogram_t::CreateDeviceSpecificResources(ID2D1DeviceContext * device
         if (FAILED(hr))
             return hr;
 
-        if (_State._SizeHasChanged)
+        if (_State.SizeHasChanged)
         {
             DeleteSizeDependentResources();
 
@@ -813,6 +926,14 @@ HRESULT spectrogram_t::CreateSizeDependentResources(ID2D1DeviceContext * deviceC
 
             _BitmapWidth  = ToDIPs((FLOAT) _BitmapPixelSize.width);
             _BitmapHeight = ToDIPs((FLOAT) _BitmapPixelSize.height);
+
+            // Keep one history entry for each physical pixel along the time axis.
+            const size_t Capacity = _State._IsHorizontalSpectrogram ? _BitmapPixelSize.width : _BitmapPixelSize.height;
+
+            if (Capacity > _History.capacity())
+                _History.resize(Capacity);
+
+            _RenderHistory = true;
         }
     }
 
@@ -1164,11 +1285,6 @@ void spectrogram_t::Initialize() noexcept
                 Label.Rect2.right = _Rect.right;
 
                 Label.IsHidden = (Label.Tick < _BitmapRect.top) || (Label.Tick > _BitmapRect.bottom);
-/*
-                Label.IsHidden = (Rect.y2 < _BitmapRect.top) || (Rect.y1 > _BitmapRect.bottom);
-
-                Label.Tick = (Label.Rect1.bottom + Label.Rect1.top) / 2.f;
-*/
             }
 
             if (_FreqLabels.size() > 2)
@@ -1253,7 +1369,7 @@ void spectrogram_t::Initialize() noexcept
                 Label.Rect2 = Rect;
 
                 Label.Rect2.top    = _BitmapRect.bottom;
-                Label.Rect2.bottom = _Rect.bottom;
+                Label.Rect2.bottom = _State._SpectrogramLegend ? _LegendRect.top : _Rect.bottom;
 
                 Label.IsHidden = (Rect.x2 < _BitmapRect.left) || (Rect.x1 > _BitmapRect.right);
             }
@@ -1291,127 +1407,7 @@ void spectrogram_t::Initialize() noexcept
             }
         }
     }
-}
 
-/// <summary>
-/// Decimates the spectrum while preserving the energy.
-/// </summary>
-frequency_bands_t spectrogram_t::DecimateSpectrum(const frequency_bands_t & fb, size_t targetCount) noexcept
-{
-    if (fb.empty() || targetCount == 0)
-        return {};
-
-    if ((targetCount == 1) || (fb.size() == 1))
-    {
-        frequency_bands_t Dst(1);
-
-        double Sum = 0.;
-
-        for (const auto & Band : fb)
-            Sum += Band.Value;
-
-        Dst[0] = fb.front();
-        Dst[0].Value = std::clamp(Sum / (double) fb.size(), 0., 1.);
-
-        return Dst;
-    }
-
-    const double Scale = (double) (fb.size() - 1) / (double) (targetCount - 1);
-
-    const size_t SrcCount = fb.size();
-    const size_t DstCount = targetCount;
-
-    frequency_bands_t Dst(DstCount);
-    std::vector<double> Weights(DstCount, 0.);
-
-    for (size_t j = 0; j < SrcCount; ++j)
-    {
-        const double Index = (double) j / Scale;
-
-        const size_t i0 = (size_t) std::floor(Index);
-        const size_t i1 = std::min(i0 + 1, DstCount - 1);
-
-        double Fraction = Index - (double) i0;
-
-        // Linearly distribute the energy.
-        Dst[i0].Value += fb[j].Value * (1. - Fraction);
-        Weights[i0]   +=               (1. - Fraction);
-
-        if (i1 != i0)
-        {
-            Dst[i1].Value += fb[j].Value * Fraction;
-            Weights[i1]   += Fraction;
-        }
-
-        Dst[i0].Low = fb[j].Low;
-    }
-
-    for (size_t i = 0; i < DstCount; ++i)
-    {
-        if (Weights[i] > 0.f)
-            Dst[i].Value /= Weights[i];
-    }
-
-    return Dst;
-}
-
-/// <summary>
-/// Resamples the spectrum using a windowed sinc.
-/// </summary>
-/// Decimates when the targetCount is less than the number of bins. Interpolates in case of the opposite. The lobe Lanczos a-parameter is typically 2 to 5.
-frequency_bands_t spectrogram_t::ResampleSpectrum(const frequency_bands_t & fb, size_t targetCount, int lobe) noexcept
-{
-    if (fb.empty() || targetCount == 0)
-        return {};
-
-    if ((targetCount == 1) || (fb.size() == 1))
-    {
-        frequency_bands_t Dst(1);
-
-        double Sum = 0.;
-
-        for (const auto & Band : fb)
-            Sum += Band.Value;
-
-        Dst[0] = fb.front();
-        Dst[0].Value = std::clamp(Sum / (double) fb.size(), 0., 1.);
-
-        return Dst;
-    }
-
-    const size_t SrcCount = fb.size();
-    const size_t DstCount = targetCount;
-
-    frequency_bands_t Dst(DstCount);
-
-    const double Factor = (double) (SrcCount - 1) / (double) (DstCount - 1);
-
-    for (size_t i = 0; i < DstCount; ++i)
-    {
-        const double Center = (double) i * Factor;
-
-        double Sum    = 0.;
-        double Weight = 0.;
-
-        // Support of the kernel: [Center - lobe, Center + lobe]
-        const size_t j0 = (size_t) std::max(                 0, (int) std::floor(Center) - lobe);
-        const size_t j1 = (size_t) std::min((int) SrcCount - 1, (int) std::ceil (Center) + lobe);
-
-        for (size_t j = j0; j <= j1; ++j)
-        {
-            const double x = Center - (double) j;
-            const double w = Lanczos(x, lobe);
-
-            Sum += fb[j].Value * w;
-
-            Weight += w;
-        }
-
-        Dst[i].Value = (Weight != 0.) ? std::clamp(Sum / Weight, 0., 1.) : 0.;
-        Dst[i].Low    = fb[j0].Low;
-    }
-
-    return Dst;
 }
 
 /// <summary>
@@ -1422,7 +1418,7 @@ void spectrogram_t::OnConfigurationChanged(ConfigurationChanges configurationCha
     if (!IsSet(configurationChanges, ConfigurationChanges::Layout))
         return;
 
-    _State._SizeHasChanged = true;
+    _State.SizeHasChanged = true;
 }
 
 }

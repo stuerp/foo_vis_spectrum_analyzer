@@ -25,7 +25,7 @@ void uielement_t::CreateToolTipControl() noexcept
 /// </summary>
 void uielement_t::OnMouseMove(UINT, CPoint pt) noexcept
 {
-    if (!_ToolTipControl.IsWindow() || (!_UIState._ShowToolTipsAlways && !_UIState._ShowToolTipsNow))
+    if (!_ToolTipControl.IsWindow() || (!_UIState._ShowToolTipsAlways && !_UIState.ShowToolTipsNow))
         return;
 
     if (_TrackingGraph == nullptr)

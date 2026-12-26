@@ -1,5 +1,5 @@
 
-/** $VER: OscilloscopeBase.cpp (2026.11.05) P. Stuer - Implements a base class for an oscilloscope. **/
+/** $VER: OscilloscopeBase.cpp (2026.12.26) P. Stuer - Implements a base class for an oscilloscope. **/
 
 #include <pch.h>
 
@@ -74,7 +74,7 @@ void oscilloscope_base_t::DeleteDeviceIndependentResources() noexcept
 /// </summary>
 HRESULT oscilloscope_base_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceContext) noexcept
 {
-    if (_State._ColorsHaveChanged || _State._SizeHasChanged)
+    if (_State.ColorsHaveChanged || _State.SizeHasChanged)
         DeleteDeviceSpecificResources();
 
     HRESULT hr = S_OK;
@@ -111,9 +111,7 @@ HRESULT oscilloscope_base_t::CreateDeviceSpecificResources(ID2D1DeviceContext * 
         if (FAILED(hr))
             return hr;
 
-        _BlurEffect->SetInputEffect(0, _OpacityEffect.Get());
-
-        _BlurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION, D2D1_DIRECTIONALBLUR_OPTIMIZATION_BALANCED);
+        _BlurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION, D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED);
         _BlurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_BORDER_MODE, D2D1_BORDER_MODE_HARD);
     }
 
@@ -127,6 +125,15 @@ HRESULT oscilloscope_base_t::CreateDeviceSpecificResources(ID2D1DeviceContext * 
 /// </summary>
 void oscilloscope_base_t::DeleteDeviceSpecificResources() noexcept
 {
+    if (_DeviceContext)
+        _DeviceContext->SetTarget(nullptr);
+
+    if (_OpacityEffect)
+        _OpacityEffect->SetInput(0, nullptr);
+
+    if (_BlurEffect)
+        _BlurEffect->SetInput(0, nullptr);
+
     DeleteSizeDependentResources();
 
     _BlurEffect.Reset();
@@ -193,7 +200,7 @@ HRESULT oscilloscope_base_t::CreateSizeDependentResources(ID2D1DeviceContext * d
         const D2D1_BITMAP_PROPERTIES1 BitmapProperties = D2D1::BitmapProperties1
         (
             D2D1_BITMAP_OPTIONS_TARGET,
-            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED) // Required for alpha transparency. Otherwise use D2D1_ALPHA_MODE_IGNORE.
+            D2D1::PixelFormat(DXGI_FORMAT_R16G16B16A16_FLOAT, D2D1_ALPHA_MODE_PREMULTIPLIED) // Preserve small alpha values during phosphor decay. Required for semi-transparent background support.
         );
 
         UINT32 w = (UINT32) _Size.width;
@@ -316,6 +323,53 @@ size_t oscilloscope_base_t::FindZeroCrossing(const audio_sample * frames, size_t
     }
 
     return CrossIndex;
+}
+
+/// <summary>
+///Renders the signal geometry into a separate command list.
+/// </summary>
+HRESULT oscilloscope_base_t::CreateGlow(ID2D1Geometry * geometry, ID2D1CommandList ** glow) noexcept
+{
+    *glow = nullptr;
+
+    if (!_State._HasPhosphorDecay || (_State._BlurSigma <= 0.f) || (geometry == nullptr))
+        return S_OK;
+
+    ComPtr<ID2D1CommandList> Glow;
+
+    HRESULT hr = _DeviceContext->CreateCommandList(Glow.GetAddressOf());
+
+    if (FAILED(hr))
+        return hr;
+
+    _DeviceContext->SetTarget(Glow.Get());
+
+    _DeviceContext->BeginDraw();
+
+    _DeviceContext->Clear(); // Transparent
+    _DeviceContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+
+    const FLOAT OldOpacity = _SignalLineStyle.Brush->GetOpacity();
+
+    _SignalLineStyle.Brush->SetOpacity(OldOpacity * .25f);
+
+    _DeviceContext->DrawGeometry(geometry, _SignalLineStyle.Brush.Get(), _SignalLineStyle._Thickness * 6.f, _SignalStrokeStyle.Get());
+
+    _SignalLineStyle.Brush->SetOpacity(OldOpacity);
+
+    hr = _DeviceContext->EndDraw();
+
+    _DeviceContext->SetTarget(nullptr);
+
+    if (FAILED(hr))
+        return hr;
+
+    hr = Glow->Close();
+
+    if (SUCCEEDED(hr))
+        *glow = Glow.Detach();
+
+    return hr;
 }
 
 }

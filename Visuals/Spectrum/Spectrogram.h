@@ -1,5 +1,5 @@
 
-/** $VER: Spectrogram.h (2026.11.12) P. Stuer - Represents a spectrum analysis as a 2D heat map. **/
+/** $VER: Spectrogram.h (2026.12.16) P. Stuer - Represents a spectrum analysis as a 2D heat map. **/
 
 #pragma once
 
@@ -17,6 +17,7 @@
 
 #include "Visualization.h"
 #include "SpectrumProcessor.h"
+#include "RingBuffer.h"
 
 #include <deque>
 
@@ -47,7 +48,12 @@ public:
     void Configure(graph_options_t * options, audio_processor_t * analysis, bool isFirst, bool isLast) noexcept override final;
 
 private:
-    bool RenderSpectrum(ID2D1BitmapRenderTarget * renderTarget) noexcept;
+    void PrivateRender(ID2D1DeviceContext * deviceContext, bool updateSpectrum = true) noexcept;
+
+    size_t RenderHistory() noexcept;
+    void AdvancePosition(bool clearTimeLabels = true) noexcept;
+
+    bool RenderSpectrum(ID2D1BitmapRenderTarget * renderTarget, bool replayHistory = false) noexcept;
     void RenderNyquistFrequencyMarker(ID2D1BitmapRenderTarget * renderTarget) const noexcept;
 
     void RenderTimeAxis(ID2D1DeviceContext * deviceContext, bool top) const noexcept;
@@ -66,23 +72,6 @@ private:
 
     void Initialize() noexcept;
     void InitializeFrequencyAxis() noexcept;
-
-    static frequency_bands_t DecimateSpectrum(const frequency_bands_t & fb, size_t targetCount) noexcept;
-    static frequency_bands_t ResampleSpectrum(const frequency_bands_t & fb, size_t targetCount, int lobe = 3) noexcept;
-
-    // Lanczos-windowed sinc kernel
-    inline static double Lanczos(double x, int a) noexcept
-    {
-        if (std::abs(x) < 1.e-12)
-            return 1.;
-
-        if (std::abs(x) >= a)
-            return 0.;
-
-        const double PiX = Pi * x;
-
-        return (a * std::sin(PiX) * std::sin(PiX / a)) / (PiX * PiX);
-    }
 
 private:
     processor_t * _Processor;
@@ -172,9 +161,15 @@ private:
     static constexpr FLOAT GradientSize = 24.f;
     static constexpr FLOAT TickSize     =  4.f;
 
-    static constexpr double Pi    = std::numbers::pi;
-    static constexpr double TwoPi = 2. * Pi;
-    static constexpr double Pi2   = Pi * 0.5;
+private:
+    struct history_item_t
+    {
+        std::vector<frequency_band_t> Bands;
+        double TrackTime;
+    };
+
+    ring_buffer_t<history_item_t> _History;
+    bool _RenderHistory = false;
 };
 
 }

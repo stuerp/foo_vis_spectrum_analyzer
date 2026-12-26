@@ -14,10 +14,6 @@
 
 #include "FFT.h"
 
-#if defined(_DEBUG)
-class fft_analyzer_test_t;
-#endif
-
 /// <summary>
 /// Implements a Fast Fourier Transform analyzer.
 /// </summary>
@@ -49,10 +45,6 @@ public:
         return _FFTSize;
     }
 
-#if defined(_DEBUG)
-    friend class fft_analyzer_test_t;
-#endif
-
 private:
     void Add(const audio_sample * frames, size_t frameCount, uint32_t channels) noexcept;
     void Transform() noexcept;
@@ -64,7 +56,6 @@ private:
     void MapCoefficientsUsingGaussianFilter(frequency_bands_t & freqBands) const noexcept;
 
     double Interpolate(const std::vector<std::complex<double>> & fftCoeffs, double value, int kernelSize) const noexcept;
-    void Reassign() noexcept;
 
     /// <summary>
     /// Gets the band index of the specified frequency.

@@ -958,6 +958,12 @@ Prevents the mirror image of the spectrum (anything above the Nyquist frequency)
 
 Enable this option to continue visualization when playback is paused.
 
+`Stop rendering when covered`
+
+Enable this option to stop rendering the visualization when the window is completely covered by one or more opaque windows to save CPU and GPU resources.
+
+Rendering always stops when the window is minimized.
+
 `Alternate fullscreen mode`
 
 The Default User Interface (DUI) starts a second instance of the component when entering fullscreen mode. This second instance has its own settings which means you have to configure it seperately

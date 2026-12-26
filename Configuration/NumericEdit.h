@@ -1,5 +1,5 @@
 
-/** $VER: numeric_edit_t.h (2026.11.11) P. Stuer - Implements a numeric edit box using WTL. **/
+/** $VER: NumericEdit.h (2026.12.16) P. Stuer - Implements a numeric edit box using WTL. **/
 
 #pragma once
 
@@ -27,6 +27,10 @@ class numeric_edit_t: public CWindowImpl<numeric_edit_t, CEdit>
 public:
     numeric_edit_t() = default;
 
+    numeric_edit_t(const numeric_edit_t &) = delete;
+
+    numeric_edit_t & operator=(const numeric_edit_t &) = delete;
+
     /// <summary>
     /// Initializes the control.
     /// </summary>
@@ -39,7 +43,7 @@ public:
 
         _IsSubclassed = SubclassWindow(hWnd);
 
-        return true;
+        return _IsSubclassed;
     }
 
     /// <summary>
@@ -54,16 +58,7 @@ public:
         _IsSubclassed = false;
     }
 
-    /// <summary>
-    /// Handles EM_SETSEL to prevent the content from being selected.
-    /// </summary>
-    LRESULT OnSetSel(UINT, WPARAM, LPARAM, BOOL & handled) noexcept
-    {
-        return 0;
-    }
-
     BEGIN_MSG_MAP(numeric_edit_t)
-        MESSAGE_HANDLER(EM_SETSEL, OnSetSel)
     END_MSG_MAP()
 
 private:

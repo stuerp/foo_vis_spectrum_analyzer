@@ -24,8 +24,9 @@ public:
     color_button_t() = default;
 
     color_button_t(const color_button_t &) = delete;
-    color_button_t & operator=(const color_button_t &) = delete;
     color_button_t(color_button_t &&) = delete;
+
+    color_button_t & operator=(const color_button_t &) = delete;
     color_button_t & operator=(color_button_t &&) = delete;
 
     virtual ~color_button_t() = default;

@@ -900,4 +900,141 @@ namespace Spectrum
             fb.Value = std::clamp(std::max(fb.Value * strength, ScaledValue), 0., 1.);
         }
     }
+
+    /// <summary>
+    /// Resamples the spectrum using a windowed sinc.
+    /// </summary>
+    /// Decimates when the targetCount is less than the source number of bins; interpolates when it's larger. The lobe Lanczos a-parameter is typically 2 to 5.
+    /// During decimation, the kernel is widened by the resampling factor to provide anti-alias filtering.
+    frequency_bands_t processor_t::ResampleSpectrum(const frequency_bands_t & fb, size_t targetCount, int lobe) noexcept
+    {
+        if (fb.empty() || targetCount == 0 || lobe < 1)
+            return {};
+
+        const size_t SrcCount = fb.size();
+        const size_t DstCount = targetCount;
+
+        if (DstCount == 1)
+        {
+            frequency_bands_t Dst(1);
+
+            double Value = 0.;
+            double Width = 0.;
+
+            for (const auto & Band : fb)
+            {
+                const double BandWidth = std::max(0., Band.High - Band.Low);
+
+                Value += Band.Value * BandWidth;
+                Width += BandWidth;
+            }
+
+            Dst[0] = fb.front();
+
+            Dst[0].Value = (Width > 0.) ? std::clamp(Value / Width, 0., 1.) : std::clamp(fb.front().Value, 0., 1.);
+
+            // The source filter-bank weights no longer describe the resampled band.
+            Dst[0]._Weights.clear();
+
+            return Dst;
+        }
+
+        if (SrcCount == 1)
+        {
+            frequency_bands_t Dst(DstCount, fb.front());
+
+            for (auto & Band : Dst)
+                Band._Weights.clear();
+
+            return Dst;
+        }
+
+        frequency_bands_t Dst(DstCount);
+
+        // Map destination bin centers onto source-bin coordinates while preserving the first and last bin centers. Factor < 1 means upsampling/interpolation; Factor > 1 means downsampling/decimation.
+        const double Factor = (double) (SrcCount - 1) / (double) (DstCount - 1);
+
+        // During downsampling, widen the kernel to lower its effective cutoff and suppress aliasing.
+        const double KernelScale = std::max(1., Factor);
+        const double Radius      = (double) lobe * KernelScale;
+
+        // Lanczos-windowed sinc kernel
+        const auto Lanczos = [](double x, int a) noexcept -> double
+        {
+            const auto absX = std::abs(x);
+
+            if (absX < 1.e-12)
+                return 1.;
+
+            if (absX >= a)
+                return 0.;
+
+            const double PiX = Pi * x;
+
+            return (a * std::sin(PiX) * std::sin(PiX / a)) / (PiX * PiX);
+        };
+
+        for (size_t i = 0; i < DstCount; ++i)
+        {
+            const double Center = (double) i * Factor;
+
+            // Use Lanczos filtering to determine the value.
+            double Value  = 0.;
+            double Weight = 0.;
+
+            {
+                const int64_t j0 = std::max<int64_t>(0, (int64_t) std::ceil(Center - Radius));
+                const int64_t j1 = std::min<int64_t>((int64_t) SrcCount - 1, (int64_t) std::floor(Center + Radius));
+
+                for (int64_t j = j0; j <= j1; ++j)
+                {
+                    const double x = (Center - (double) j) / KernelScale;
+                    const double w = Lanczos(x, lobe) / KernelScale;
+
+                    Value  += fb[(size_t) j].Value * w;
+                    Weight += w;
+                }
+            }
+
+            // Retain the metadata from the nearest source band.
+            const size_t Nearest = std::min((size_t) std::llround(Center), SrcCount - 1);
+
+            Dst[i] = fb[Nearest];
+
+            if (std::abs(Weight) > 1e-12)
+                Dst[i].Value = std::clamp(Value / Weight,    0., 1.); // Use the normalized filtered value.
+            else
+                Dst[i].Value = std::clamp(fb[Nearest].Value, 0., 1.); // Use the nearest source band.
+
+            // Linearly interpolate the represented frequency between adjacent source-band centers.
+            {
+                const size_t k0 = std::min((size_t) std::floor(Center), SrcCount - 1);
+                const size_t k1 = std::min(k0 + 1, SrcCount - 1);
+
+                const double Fraction = Center - (double) k0;
+
+                Dst[i].Center = fb[k0].Center + (fb[k1].Center - fb[k0].Center) * Fraction;
+            }
+
+            // The source filter-bank weights no longer describe the resampled band.
+            Dst[i]._Weights.clear();
+        }
+
+        // Construct destination frequency ranges from adjacent center midpoints.
+        {
+            Dst.front().Low = fb.front().Low;
+
+            for (size_t i = 1; i < DstCount; ++i)
+            {
+                const double Boundary = (Dst[i - 1].Center + Dst[i].Center) * .5;
+
+                Dst[i - 1].High = Boundary;
+                Dst[i].Low      = Boundary;
+            }
+
+            Dst.back().High = fb.back().High;
+        }
+
+        return Dst;
+    }
 }

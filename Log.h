@@ -1,5 +1,5 @@
 
-/** $VER: Log.h (2026.10.11) **/
+/** $VER: Log.h (2026.12.23) **/
 
 #pragma once
 
@@ -23,14 +23,15 @@ enum LogLevel
 class ilog_t
 {
 public:
-    ilog_t() noexcept { };
+    ilog_t() = default;
 
     ilog_t(const ilog_t &) = delete;
-    ilog_t(const ilog_t &&) = delete;
+    ilog_t(ilog_t &&) = delete;
+
     ilog_t & operator=(const ilog_t &) = delete;
     ilog_t & operator=(ilog_t &&) = delete;
 
-    virtual ~ilog_t() noexcept { };
+    virtual ~ilog_t() = default;
 
     virtual ilog_t & SetLevel(LogLevel level) noexcept = 0;
     virtual LogLevel GetLevel() const noexcept = 0;
@@ -41,7 +42,9 @@ public:
     virtual ilog_t & AtInfo() noexcept = 0;
     virtual ilog_t & AtDebug() noexcept = 0;
     virtual ilog_t & AtTrace() noexcept = 0;
+
     virtual ilog_t & Write(const char * format, ... ) noexcept = 0;
+    virtual ilog_t & Write(const char * format, va_list args) noexcept = 0;
 };
 
 extern ilog_t & Log;

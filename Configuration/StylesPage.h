@@ -15,8 +15,9 @@ public:
     styles_page_t(int id) : page_t(id) { }
 
     styles_page_t(const styles_page_t &) = delete;
-    styles_page_t & operator=(const styles_page_t &) = delete;
     styles_page_t(styles_page_t &&) = delete;
+
+    styles_page_t & operator=(const styles_page_t &) = delete;
     styles_page_t & operator=(styles_page_t &&) = delete;
 
     virtual ~styles_page_t() = default;

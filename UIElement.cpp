@@ -1,5 +1,5 @@
 
-/** $VER: UIElement.cpp (2026.11.04) P. Stuer - UIElement methods that run on the UI thread. **/
+/** $VER: UIElement.cpp (2026.12.26) P. Stuer - UIElement methods that run on the UI thread. **/
 
 #include "pch.h"
 
@@ -42,7 +42,7 @@ CWndClassInfo & uielement_t::GetWndClassInfo()
             NULL, // Instance,
             NULL, // Icon
             NULL, // Cursor
-            NULL, // Background brush
+            NULL, // No background class brush. Required for semi-transparent background support.
             NULL, // Menu
             TEXT(STR_WINDOW_CLASS_NAME), // Class name
             NULL // Small Icon
@@ -60,14 +60,31 @@ LRESULT uielement_t::OnCreate(LPCREATESTRUCT cs) noexcept
 {
     _hParent = ::GetAncestor(m_hWnd, GA_ROOT); // This is usually the main foobar2000 window but it can also be a flowin window.
 
-    ::SetWindowLongPtrW(m_hWnd, GWL_EXSTYLE, ::GetWindowLongPtrW(m_hWnd, GWL_EXSTYLE) | WS_EX_TRANSPARENT); // Required for alpha transparency
-
     HRESULT hr = CreateDeviceIndependentResources();
 
     if (FAILED(hr))
         return -1;
 
-//  (void) GetDPI(m_hWnd, _DPI);
+    hr = _FrameCounter.CreateDeviceIndependentResources();
+
+    if (FAILED(hr))
+    {
+        msc::error_t LastError((DWORD) hr);
+
+        Log.AtFatal().Write(STR_COMPONENT_BASENAME " is unable to create frame counter resources: %s (0x%08X)", msc::WideToUTF8(LastError.Message()).c_str(), (int) hr);
+
+        return -1;
+    }
+
+    hr = CreateDeviceResources();
+
+    if (FAILED(hr))
+        return -1;
+
+    // Initialize the render context.
+    _RenderContext.D3DDevice        = _D3DDevice.Get();
+    _RenderContext.D3DDeviceContext = _D3DContext.Get();
+    _RenderContext.D2DDeviceContext = _D2DContext.Get();
 
     // Create the visualisation stream.
     try
@@ -122,6 +139,8 @@ void uielement_t::OnDestroy() noexcept
 {
     StopRenderer();
 
+    TrackBackgroundWindows(nullptr);
+
     {
         msc::lock_t Lock(_CriticalSection);
 
@@ -129,7 +148,13 @@ void uielement_t::OnDestroy() noexcept
 
         _VisualisationStream.release();
 
-        DeleteDeviceSpecificResources();
+        DeleteDeviceDependentResources();
+
+        _RenderContext.Reset();
+
+        DeleteDeviceResources();
+
+        _FrameCounter.DeleteDeviceIndependentResources();
 
         DeleteDeviceIndependentResources();
     }
@@ -140,7 +165,187 @@ void uielement_t::OnDestroy() noexcept
 /// </summary>
 LRESULT uielement_t::OnEraseBackground(CDCHandle hDC) noexcept
 {
-    return 1; // Prevent GDI from erasing the background. Required for alpha transparency.
+    if (_IsPaintingUnderlay || hDC.IsNull())
+        return 1;
+
+    if (!_IsComposited)
+    {
+        TrackBackgroundWindows(nullptr);
+
+        return 1;
+    }
+
+    CRect Rect;
+
+    if (!GetClientRect(&Rect) || Rect.IsRectEmpty())
+        return 1;
+
+    const HWND Parent = ::GetAncestor(m_hWnd, GA_PARENT);
+
+    if (!_NeedsUnderlay || _FullScreen.IsActive || _IsPopup || !(GetStyle() & WS_CHILD) || !Parent || Parent == ::GetDesktopWindow() || ::GetWindowThreadProcessId(Parent, nullptr) != ::GetCurrentThreadId())
+    {
+        TrackBackgroundWindows(nullptr);
+
+        if (!_Underlay.IsNull())
+        {
+            _Underlay.DeleteObject();
+
+            hDC.FillSolidRect(Rect, RGB(0, 0, 0));
+        }
+
+        return 1;
+    }
+
+    if (_IsJSplitter || !_BackgroundWindows.empty())
+        TrackBackgroundWindows(_IsJSplitter ? Parent : nullptr);
+
+    _IsPaintingUnderlay = true;
+
+    if (!PaintParentBackground(hDC, Parent, Rect))
+        hDC.FillSolidRect(Rect, RGB(0, 0, 0));
+
+    _IsPaintingUnderlay = false;
+
+    return 1;
+}
+
+/// <summary>
+/// Tracks the ancestors that paint JSplitter's background. FPrism sends its own erase requests.
+/// </summary>
+void uielement_t::TrackBackgroundWindows(HWND parent) noexcept
+{
+    std::vector<HWND> Windows;
+
+    while (parent && parent != ::GetDesktopWindow() && ::GetWindowThreadProcessId(parent, nullptr) == ::GetCurrentThreadId())
+    {
+        Windows.push_back(parent);
+
+        if (!(::GetWindowLongPtrW(parent, GWL_STYLE) & WS_CHILD))
+            break;
+
+        parent = ::GetAncestor(parent, GA_PARENT);
+    }
+
+    if (Windows == _BackgroundWindows)
+        return;
+
+    const auto Id = (UINT_PTR) m_hWnd;
+
+    for (HWND Window : _BackgroundWindows)
+        ::RemoveWindowSubclass(Window, BackgroundWindowProc, Id);
+
+    _BackgroundWindows.clear();
+
+    for (HWND Window : Windows)
+    {
+        if (::SetWindowSubclass(Window, BackgroundWindowProc, Id, 0))
+            _BackgroundWindows.push_back(Window);
+        else
+            Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to monitor JSplitter background changes.");
+    }
+}
+
+/// <summary>
+/// Invalidates the panel after an ancestor moves or repaints its background.
+/// </summary>
+LRESULT CALLBACK uielement_t::BackgroundWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR)
+{
+    if (message == WM_NCDESTROY)
+        ::RemoveWindowSubclass(window, BackgroundWindowProc, id);
+
+    RECT Update { };
+
+    const bool IsPaint = (message == WM_PAINT && !wp && ::GetUpdateRect(window, &Update, FALSE));
+    const bool IsMove  = (message == WM_WINDOWPOSCHANGED && (((const WINDOWPOS *) lp)->flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE));
+
+    const LRESULT Result = ::DefSubclassProc(window, message, wp, lp);
+
+    if (!IsPaint && !IsMove)
+        return Result;
+
+    // The host may have destroyed or transferred the panel while processing the message.
+    const HWND Panel = (HWND) id;
+
+    DWORD_PTR Data { };
+
+    if (!::GetWindowSubclass(window, BackgroundWindowProc, id, &Data) || !::IsChild(window, Panel) || !::IsWindowVisible(Panel))
+        return Result;
+
+    if (IsPaint)
+    {
+        RECT Client { };
+
+        ::MapWindowPoints(window, Panel, (POINT *) &Update, 2);
+
+        if (!::GetClientRect(Panel, &Client) || !::IntersectRect(&Update, &Update, &Client))
+            return Result;
+    }
+
+    ::InvalidateRect(Panel, IsPaint ? &Update : nullptr, TRUE);
+
+    return Result;
+}
+
+/// <summary>
+/// Paints the host background beneath the DirectComposition visual.
+/// </summary>
+bool uielement_t::PaintParentBackground(CDCHandle dc, HWND parent, const CRect & rect) noexcept
+{
+    CDC Memory;
+
+    if (!Memory.CreateCompatibleDC(dc))
+        return false;
+
+    if (_Underlay.IsNull() || _UnderlaySize != rect.Size())
+    {
+        if (!_Underlay.IsNull())
+            _Underlay.DeleteObject();
+
+        if (!_Underlay.CreateCompatibleBitmap(dc, rect.Width(), rect.Height()))
+            return false;
+
+        _UnderlaySize = rect.Size();
+    }
+
+    // A memory DC lets the host paint even when it clips child windows. Only reuse the bitmap allocation, not its contents: the host may be animating.
+    const HBITMAP Previous = Memory.SelectBitmap(_Underlay);
+
+    if (!Previous)
+        return false;
+
+    Memory.FillSolidRect(rect, RGB(0, 0, 0));
+
+    POINT Origin { };
+
+    ::MapWindowPoints(m_hWnd, parent, &Origin, 1);
+
+    const int IsSaved = Memory.SaveDC();
+    bool IsPainted    = false;
+
+    if (IsSaved)
+    {
+        if (::SetWindowOrgEx(Memory, Origin.x, Origin.y, nullptr))
+            IsPainted = (::SendMessageW(parent, WM_ERASEBKGND, (WPARAM) Memory.m_hDC, 0) != 0);
+
+        if (!Memory.RestoreDC(IsSaved))
+            IsPainted = false;
+    }
+
+    if (IsPainted)
+        IsPainted = (dc.BitBlt(0, 0, rect.Width(), rect.Height(), Memory, 0, 0, SRCCOPY) != FALSE);
+
+    Memory.SelectBitmap(Previous);
+
+    return IsPainted;
+}
+
+/// <summary>
+/// Handles the WM_MOVE message.
+/// </summary>
+void uielement_t::OnMove(CPoint) noexcept
+{
+    if (_IsComposited && _NeedsUnderlay)
+        Invalidate(TRUE);
 }
 
 /// <summary>
@@ -148,7 +353,9 @@ LRESULT uielement_t::OnEraseBackground(CDCHandle hDC) noexcept
 /// </summary>
 void uielement_t::OnPaint(CDCHandle hDC) noexcept
 {
-    ValidateRect(nullptr); // Prevent any further WM_PAINT messages.
+//  ValidateRect(nullptr); // Prevent any further WM_PAINT messages.
+    // `BeginPaint()` delivers pending erases without driving the renderer on the UI thread.
+    CPaintDC Paint(m_hWnd);
 }
 
 /// <summary>
@@ -208,14 +415,14 @@ void uielement_t::OnContextMenu(CWindow wnd, CPoint position) noexcept
         {
             PresetMenu.CreatePopupMenu();
 
-            PresetManager::GetPresetNames(_UIState._PresetsDirectoryPath, PresetNames);
+            PresetManager::GetPresetNames(_UIState.PresetsDirectoryPath, PresetNames);
 
             UINT_PTR i = 0;
 
             for (auto & PresetName : PresetNames)
             {
-                PresetMenu.AppendMenu((UINT) MF_STRING | ((_UIState._ActivePresetName == PresetName) ? MF_CHECKED : 0), IDM_PRESET_NAME + i, PresetName.c_str());
-                i++;
+                PresetMenu.AppendMenu((UINT) MF_STRING | ((_UIState.ActivePresetName == PresetName) ? MF_CHECKED : 0), IDM_PRESET_NAME + i, PresetName.c_str());
+                ++i;
             }
 
             Menu.AppendMenu((UINT) MF_STRING, PresetMenu, L"Presets");
@@ -271,17 +478,17 @@ void uielement_t::OnContextMenu(CWindow wnd, CPoint position) noexcept
 
                 if (msc::InRange(Index, (size_t) 0, PresetNames.size() - (size_t) 1))
                 {
-                    PresetManager::Load(_UIState._PresetsDirectoryPath, PresetNames[Index], &NewState);
+                    PresetManager::Load(_UIState.PresetsDirectoryPath, PresetNames[Index], &NewState);
 
                     NewState._ArtworkDominantColor = _UIState._ArtworkDominantColor;
                     NewState._UserInterfaceColors  = _UIState._UserInterfaceColors;
 
-                    NewState._ActivePresetName = PresetNames[Index];
+                    NewState.ActivePresetName = PresetNames[Index];
 
                     _UIState = NewState;
 
-                    _UIState._SizeHasChanged    = true;
-                    _UIState._ColorsHaveChanged = true;
+                    _UIState.SizeHasChanged    = true;
+                    _UIState.ColorsHaveChanged = true;
 
                     UpdateState(ConfigurationChanges::All);
 
@@ -339,7 +546,7 @@ void uielement_t::OnLButtonDown(UINT flags, CPoint point) noexcept
 
     DeleteTrackingToolTip();
 
-    _UIState._ShowToolTipsNow = true;
+    _UIState.ShowToolTipsNow = true;
 
     OnMouseMove(flags, point);
 }
@@ -356,7 +563,7 @@ void uielement_t::OnLButtonUp(UINT flags, CPoint point) noexcept
 
     DeleteTrackingToolTip();
 
-    _UIState._ShowToolTipsNow = false;
+    _UIState.ShowToolTipsNow = false;
 }
 
 /// <summary>
@@ -384,7 +591,7 @@ LRESULT uielement_t::OnDPIChanged(UINT dpiX, UINT dpiY, PRECT newRect) noexcept
 
     _DPI = dpiX;
 
-    DeleteDeviceSpecificResources();
+    DeleteDeviceDependentResources();
 
     return 0;
 }
@@ -405,37 +612,6 @@ void uielement_t::OnTimer(UINT_PTR timerId) noexcept
 {
     if (timerId == FullScreenTransitionTimerId)
         UpdateFullScreenTransition();
-}
-
-/// <summary>
-/// Resizes all visual elements.
-/// </summary>
-void uielement_t::Resize()
-{
-    if (_D2DDeviceContext == nullptr)
-        return;
-
-    DeleteTrackingToolTip();
-
-    const D2D1_SIZE_F SizeF = _D2DDeviceContext->GetSize(); // Gets the size in DPIs.
-
-    // Reposition the frame counter.
-    _FrameCounter.Resize(SizeF.width, SizeF.height);
-
-    // Resize the grid.
-    {
-        RemoveTools();
-
-        {
-            msc::lock_t Lock(_CriticalSection);
-
-            _Grid.Resize(SizeF.width, SizeF.height);
-
-            _RenderState._SizeHasChanged = true;
-        }
-
-        AddTools();
-    }
 }
 
 /// <summary>
@@ -467,6 +643,37 @@ LRESULT uielement_t::OnConfigurationChanged(UINT uMsg, WPARAM wParam, LPARAM lPa
     UpdateState((ConfigurationChanges) wParam);
 
     return 0;
+}
+
+/// <summary>
+/// Resizes all visual elements.
+/// </summary>
+void uielement_t::Resize()
+{
+    if (_D2DContext == nullptr)
+        return;
+
+    DeleteTrackingToolTip();
+
+    const D2D1_SIZE_F SizeF = _D2DContext->GetSize(); // Gets the size in DPIs.
+
+    // Reposition the frame counter.
+    _FrameCounter.Resize(SizeF.width, SizeF.height);
+
+    // Resize the grid.
+    {
+        RemoveTools();
+
+        {
+            msc::lock_t Lock(_CriticalSection);
+
+            _Grid.Resize(SizeF.width, SizeF.height);
+
+            _RenderState.SizeHasChanged = true;
+        }
+
+        AddTools();
+    }
 }
 
 /// <summary>
@@ -611,6 +818,22 @@ void uielement_t::UpdateState(ConfigurationChanges configurationChanges) noexcep
 {
     assert(fb2k::is_main_thread());
 
+    const bool NeedsUnderlay = std::any_of(_UIState._GraphOptions.begin(), _UIState._GraphOptions.end(), [this](auto & Options)
+    {
+        auto & Styles = Options._UseLocalStyles ? Options._StyleManager : _UIState._StyleManager;
+
+        const auto * Background = Styles.GetStyle(VisualElement::GraphBackground);
+
+        return (!Background->IsEnabled() || (Background->_Opacity < 1.f) || (Background->_ColorSource == ColorSource::Gradient) || ((Background->_ColorSource == ColorSource::Solid) && (Background->_CustomColor.a < 1.f)));
+    });
+
+    if (_NeedsUnderlay != NeedsUnderlay)
+    {
+        _NeedsUnderlay = NeedsUnderlay;
+
+        Invalidate(TRUE);
+    }
+
     if (configurationChanges == ConfigurationChanges::All)
     {
         DeleteTrackingToolTip();
@@ -629,8 +852,8 @@ void uielement_t::UpdateState(ConfigurationChanges configurationChanges) noexcep
             {
                 _RenderState._SampleRate        = 0;
 
-                _RenderState._SizeHasChanged    = true;
-                _RenderState._ColorsHaveChanged = true;
+                _RenderState.SizeHasChanged    = true;
+                _RenderState.ColorsHaveChanged = true;
 
                 // Get the artwork colors.
                 GetArtworkColors();
@@ -670,7 +893,7 @@ void uielement_t::UpdateState(ConfigurationChanges configurationChanges) noexcep
             case ConfigurationChanges::UserInterfaceColors:
             {
                 _RenderState._UserInterfaceColors = _UIState._UserInterfaceColors;
-                _RenderState._ColorsHaveChanged   = true;
+                _RenderState.ColorsHaveChanged   = true;
                 break;
             }
 
@@ -689,9 +912,10 @@ void uielement_t::UpdateState(ConfigurationChanges configurationChanges) noexcep
         Resize();
 
         AddTools();
-
-        _ToolTipControl.Activate(_RenderState._ShowToolTipsAlways);
     }
+
+    if (configurationChanges & ConfigurationChanges::Renderer)
+        _ToolTipControl.Activate(_RenderState._ShowToolTipsAlways);
 }
 
 /// <summary>
@@ -719,6 +943,35 @@ void uielement_t::NotifyDialog(WPARAM wParam) noexcept
     _ConfigurationDialog.PostMessageW(UM_CONFIGURATION_CHANGED, wParam); // Must be sent outside the critical section.
 
     Log.AtDebug().Write(STR_COMPONENT_BASENAME " notified configuration dialog.");
+}
+
+/// <summary>
+/// Applies a screen-space rectangle to a visual hosted by a stationary fullscreen window.
+/// <returns></returns>
+static HRESULT SetFullScreenVisualRect(IDCompositionDevice * device, IDCompositionVisual * visual, const RECT & bounds, const RECT & rect) noexcept
+{
+    if (!device || !visual)
+        return E_FAIL;
+
+    const float Width  = (float) (bounds.right  - bounds.left);
+    const float Height = (float) (bounds.bottom - bounds.top);
+
+    if (Width <= 0.f || Height <= 0.f)
+        return E_INVALIDARG;
+
+    const D2D_MATRIX_3X2_F Transform =
+    {
+        (float) (rect.right - rect.left) / Width, 0.f,
+        0.f, (float) (rect.bottom - rect.top) / Height,
+        (float) (rect.left - bounds.left), (float) (rect.top - bounds.top)
+    };
+
+    HRESULT hr = visual->SetTransform(Transform);
+
+    if (SUCCEEDED(hr))
+        hr = device->Commit();
+
+    return hr;
 }
 
 /// <summary>
@@ -783,9 +1036,17 @@ bool uielement_t::EnterFullScreen() noexcept
     ::SetWindowLongPtrW(m_hWnd, GWL_STYLE,   (LONG_PTR) FullScreenStyle);
     ::SetWindowLongPtrW(m_hWnd, GWL_EXSTYLE, (LONG_PTR) FullScreenExStyle);
 
-    ::SetWindowPos(m_hWnd, HWND_TOP, StartRect.left, StartRect.top, StartRect.right - StartRect.left, StartRect.bottom - StartRect.top, SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    // Resize the HWND only once. DirectComposition animates its content thereafter.
+    const RECT & Bounds = mi.rcMonitor;
 
-    StartFullScreenTransition(StartRect, mi.rcMonitor, true);
+    if (!::SetWindowPos(m_hWnd, HWND_TOP, Bounds.left, Bounds.top, Bounds.right - Bounds.left, Bounds.bottom - Bounds.top, SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOOWNERZORDER))
+    {
+        CompleteFullScreenExit();
+
+        return false;
+    }
+
+    StartFullScreenTransition(StartRect, Bounds, true);
 
     DeleteTrackingToolTip();
 
@@ -949,48 +1210,106 @@ void uielement_t::StartFullScreenTransition(const RECT & startRect, const RECT &
 }
 
 /// <summary>
-/// Advances the fullscreen zoom transition using smoothstep easing.
+/// Advances the fullscreen zoom transition using a DirectComposition visual transform.
 /// </summary>
 void uielement_t::UpdateFullScreenTransition() noexcept
 {
     if (!_FullScreen.TransitionActive)
         return;
 
-    if (_UIState._AltFullscreenAnimation)
+    // The HWND stays at the fullscreen monitor bounds for the entire transition.
+    RECT Bounds { };
+
+    if (!::GetWindowRect(m_hWnd, &Bounds))
+        return;
+
+    // CreateDeviceSpecificResources() runs on the render thread and may still be initializing or recreating the DirectComposition visual after the resize.
     {
-        const auto Elapsed = std::chrono::steady_clock::now() - _FullScreen.TransitionStartTime;
+        msc::lock_t Lock(_CriticalSection);
 
-        float Progress = std::chrono::duration<float>(Elapsed).count() / std::chrono::duration<float>(FullScreenTransitionDuration).count();
-
-        Progress = std::clamp(Progress, 0.f, 1.f);
-
-        const float EasedProgress = Progress * Progress * (3.f - (2.f * Progress));
-
-        const auto Interpolate = [](LONG start, LONG end, float amount) noexcept
+        if (!_CompositionDevice || !_CompositionRoot)
         {
-            return start + (LONG) std::lround((float) (end - start) * amount);
-        };
+            // Keep the HWND visible so the render thread can initialize its visual.
+            _FullScreen.TransitionStartTime = std::chrono::steady_clock::now();
 
-        RECT CurrentRect
-        {
-            Interpolate(_FullScreen.TransitionStartRect.left,   _FullScreen.TransitionEndRect.left,   EasedProgress),
-            Interpolate(_FullScreen.TransitionStartRect.top,    _FullScreen.TransitionEndRect.top,    EasedProgress),
-            Interpolate(_FullScreen.TransitionStartRect.right,  _FullScreen.TransitionEndRect.right,  EasedProgress),
-            Interpolate(_FullScreen.TransitionStartRect.bottom, _FullScreen.TransitionEndRect.bottom, EasedProgress)
-        };
-
-        ::SetWindowPos(m_hWnd, HWND_TOP, CurrentRect.left, CurrentRect.top, std::max(1L, CurrentRect.right - CurrentRect.left), std::max(1L, CurrentRect.bottom - CurrentRect.top), SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
-
-        if (Progress < 1.0f)
             return;
+        }
     }
+
+    const auto Elapsed = std::chrono::steady_clock::now() - _FullScreen.TransitionStartTime;
+
+    float Progress = std::chrono::duration<float>(Elapsed).count() / std::chrono::duration<float>(FullScreenTransitionDuration).count();
+
+    Progress = std::clamp(Progress, 0.f, 1.f);
+
+    if (!_UIState._AltFullscreenAnimation)
+        Progress = 1.f;
+
+    const float EasedProgress = Progress * Progress * (3.f - (2.f * Progress));
+
+    const auto Interpolate = [](LONG start, LONG end, float amount) noexcept
+    {
+        return start + (LONG) std::lround((float) (end - start) * amount);
+    };
+
+    const RECT CurrentRect
+    {
+        Interpolate(_FullScreen.TransitionStartRect.left,   _FullScreen.TransitionEndRect.left,   EasedProgress),
+        Interpolate(_FullScreen.TransitionStartRect.top,    _FullScreen.TransitionEndRect.top,    EasedProgress),
+        Interpolate(_FullScreen.TransitionStartRect.right,  _FullScreen.TransitionEndRect.right,  EasedProgress),
+        Interpolate(_FullScreen.TransitionStartRect.bottom, _FullScreen.TransitionEndRect.bottom, EasedProgress)
+    };
+
+    HRESULT hr = E_FAIL;
+
+    {
+        msc::lock_t Lock(_CriticalSection);
+
+        hr = SetFullScreenVisualRect(_CompositionDevice.Get(), _CompositionRoot.Get(), Bounds, CurrentRect);
+    }
+
+    if (FAILED(hr))
+    {
+        ::KillTimer(m_hWnd, FullScreenTransitionTimerId);
+
+        _FullScreen.TransitionActive = false;
+
+        if (_FullScreen.TransitionEntering)
+        {
+            msc::lock_t Lock(_CriticalSection);
+
+            if (_CompositionRoot && _CompositionDevice)
+            {
+                (void) _CompositionRoot->SetTransform((IDCompositionTransform *) nullptr);
+
+                (void) _CompositionDevice->Commit();
+            }
+        }
+        else
+            CompleteFullScreenExit();
+
+        if (_FullScreen.TransitionEntering)
+            ::ShowWindow(m_hWnd, SW_SHOW);
+
+        return;
+    }
+
+    if (_FullScreen.TransitionEntering && !::IsWindowVisible(m_hWnd))
+        ::ShowWindow(m_hWnd, SW_SHOW);
+
+    if (Progress < 1.f)
+        return;
 
     ::KillTimer(m_hWnd, FullScreenTransitionTimerId);
 
     _FullScreen.TransitionActive = false;
 
     if (_FullScreen.TransitionEntering)
-        ::SetWindowPos(m_hWnd, HWND_TOP, _FullScreen.TransitionEndRect.left, _FullScreen.TransitionEndRect.top, _FullScreen.TransitionEndRect.right - _FullScreen.TransitionEndRect.left, _FullScreen.TransitionEndRect.bottom - _FullScreen.TransitionEndRect.top, SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+    {
+        msc::lock_t Lock(_CriticalSection);
+        (void) _CompositionRoot->SetTransform((IDCompositionTransform *) nullptr);
+        (void) _CompositionDevice->Commit();
+    }
     else
         CompleteFullScreenExit();
 }
@@ -1008,6 +1327,17 @@ void uielement_t::CompleteFullScreenExit() noexcept
     ::SetThreadExecutionState(ES_CONTINUOUS);
 
     ::ShowWindow(m_hWnd, SW_HIDE);
+
+    // Restore the visual coordinate system before returning to child-window mode.
+    {
+        msc::lock_t Lock(_CriticalSection);
+
+        if (_CompositionRoot && _CompositionDevice)
+        {
+            (void) _CompositionRoot->SetTransform((IDCompositionTransform *) nullptr);
+            (void) _CompositionDevice->Commit();
+        }
+    }
 
     ::SetWindowLongPtrW(m_hWnd, GWL_STYLE,   (LONG_PTR) State.Style);
     ::SetWindowLongPtrW(m_hWnd, GWL_EXSTYLE, (LONG_PTR) State.ExStyle);

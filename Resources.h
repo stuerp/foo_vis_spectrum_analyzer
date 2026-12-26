@@ -1,5 +1,5 @@
 
-/** $VER: Resources.h (2026.11.13) P. Stuer **/
+/** $VER: Resources.h (2026.12.16) P. Stuer **/
 
 #pragma once
 
@@ -7,16 +7,16 @@
 #define TOSTRING(x) TOSTRING_IMPL(x)
 
 #define NUM_FILE_MAJOR          0
-#define NUM_FILE_MINOR          14
+#define NUM_FILE_MINOR          15
 #define NUM_FILE_PATCH          0
 #define NUM_FILE_PRERELEASE     0
 
 #define NUM_PRODUCT_MAJOR       0
-#define NUM_PRODUCT_MINOR       14
+#define NUM_PRODUCT_MINOR       15
 #define NUM_PRODUCT_PATCH       0
 #define NUM_PRODUCT_PRERELEASE  0
 
-#define STR_RELEASE_TAG         ""
+#define STR_RELEASE_TAG         "-alpha4"
 
 /** Component specific **/
 
@@ -55,10 +55,10 @@
 
 /** Window **/
 
-#define GUID_UI_ELEMENT         {0x3247c894,0xe585,0x4025,{0xa8,0x66,0xc7,0xd4,0x93,0x3f,0xb2,0xe3}} // {3247c894-e585-4025-a866-c7d4933fb2e3}
-#define STR_WINDOW_CLASS_NAME   "{08e851a2-ec49-467e-a336-775d79ee26de}"
+#define GUID_UI_ELEMENT                 {0x3247c894,0xe585,0x4025,{0xa8,0x66,0xc7,0xd4,0x93,0x3f,0xb2,0xe3}} // {3247c894-e585-4025-a866-c7d4933fb2e3}
+#define STR_WINDOW_CLASS_NAME           "{08e851a2-ec49-467e-a336-775d79ee26de}"
 
-#define UM_CONFIGURATION_CHANGED        WM_USER + 1
+#define UM_CONFIGURATION_CHANGED        (WM_USER + 1)
 
 #define CC_PRESET_LOADED                1       // The user has loaded a preset from the context menu.
 #define CC_COLORS                       2       // The colors have changed, either by the render thread or by the user in the main foobar2000 preference dialog.
@@ -264,11 +264,12 @@
 #define IDC_SMOOTHING_FACTOR_LBL        6060
 #define IDC_SMOOTHING_FACTOR            6062
 
-#define IDC_SHOW_TOOLTIPS               6070
-#define IDC_SUPPRESS_MIRROR_IMAGE       6072
-#define IDC_VISUALIZE_DURING_PAUSE      6074
-#define IDC_ALT_FULLSCREEN              6076
-#define IDC_ALT_FULLSCREEN_ANIMATION    6078
+#define IDC_SHOW_TOOLTIPS               6064
+#define IDC_SUPPRESS_MIRROR_IMAGE       6066
+#define IDC_VISUALIZE_DURING_PAUSE      6068
+#define IDC_STOP_RENDERING_WHEN_COVERED 6070
+#define IDC_ALT_FULLSCREEN              6072
+#define IDC_ALT_FULLSCREEN_ANIMATION    6074
 
 #pragma endregion
 

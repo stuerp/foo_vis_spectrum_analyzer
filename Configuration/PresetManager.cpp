@@ -35,7 +35,7 @@ bool PresetManager::Load(const path_t & rootPath, const std::wstring & presetNam
 
         state_t NewState;
 
-        NewState._PresetsDirectoryPath = PresetPath.c_str();
+        NewState.PresetsDirectoryPath = PresetPath.c_str();
 
         try
         {
@@ -68,7 +68,8 @@ bool PresetManager::Load(const path_t & rootPath, const std::wstring & presetNam
             NewState.Read(Reader, Size, fb2k::noAbort, true);
         }
 
-        NewState._PresetsDirectoryPath = rootPath.c_str();
+        NewState.PresetsDirectoryPath = rootPath.c_str();
+        NewState.ActivePresetName = presetName;
 
         *state = NewState;
 

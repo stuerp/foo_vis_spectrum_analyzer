@@ -80,9 +80,9 @@ HRESULT peak_meter_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceC
 #endif
 
     if (_BarCount != _Processor->_Measurements.size())
-        _State._SizeHasChanged = true;
+        _State.SizeHasChanged = true;
 
-    if (_State._ColorsHaveChanged || _State._SizeHasChanged)
+    if (_State.ColorsHaveChanged || _State.SizeHasChanged)
     {
         DeleteColorDependentResources();
 
@@ -93,7 +93,7 @@ HRESULT peak_meter_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceC
         if (FAILED(hr))
             return hr;
 
-        if (_State._SizeHasChanged)
+        if (_State.SizeHasChanged)
         {
             DeleteSizeDependentResources();
 
@@ -549,7 +549,7 @@ void peak_meter_t::OnConfigurationChanged(ConfigurationChanges configurationChan
     if (!IsSet(configurationChanges, ConfigurationChanges::Layout))
         return;
 
-    _State._SizeHasChanged = true;
+    _State.SizeHasChanged = true;
 }
 
 }

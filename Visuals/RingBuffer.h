@@ -24,7 +24,6 @@ class ring_buffer_t
 public:
     constexpr ring_buffer_t() noexcept(std::is_nothrow_default_constructible_v<T>) = default;
 
-    [[nodiscard]]
     constexpr const T & operator[](const size_t index) const noexcept
     {
         assert(index < _Count);
@@ -32,7 +31,6 @@ public:
         return _Items[Wrap(_First + index)];
     }
 
-    [[nodiscard]]
     constexpr T & operator[](const size_t index) noexcept
     {
         assert(index < _Count);
@@ -50,7 +48,6 @@ public:
         AddInternal(std::move(item));
     }
 
-    [[nodiscard]]
     constexpr const T & First() const noexcept
     {
         assert(_Count != 0);
@@ -58,7 +55,6 @@ public:
         return _Items[_First];
     }
 
-    [[nodiscard]]
     constexpr T & First() noexcept
     {
         assert(_Count != 0);
@@ -66,7 +62,6 @@ public:
         return _Items[_First];
     }
 
-    [[nodiscard]]
     constexpr const T & Last() const noexcept
     {
         assert(_Count != 0);
@@ -74,7 +69,6 @@ public:
         return _Items[Wrap(_First + _Count - 1)];
     }
 
-    [[nodiscard]]
     constexpr T & Last() noexcept
     {
         assert(_Count != 0);
@@ -82,25 +76,21 @@ public:
         return _Items[Wrap(_First + _Count - 1)];
     }
 
-    [[nodiscard]]
     constexpr size_t Count() const noexcept
     {
         return _Count;
     }
 
-    [[nodiscard]]
     static constexpr size_t Capacity() noexcept
     {
         return capacity;
     }
 
-    [[nodiscard]]
     constexpr bool IsEmpty() const noexcept
     {
         return (_Count == 0);
     }
 
-    [[nodiscard]]
     constexpr bool IsFull() const noexcept
     {
         return (_Count == capacity);
@@ -113,7 +103,6 @@ public:
     }
 
 private:
-    [[nodiscard]]
     static constexpr size_t Wrap(const size_t index) noexcept
     {
         return (index < capacity) ? index : (index - capacity);

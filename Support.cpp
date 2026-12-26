@@ -1,5 +1,5 @@
 
-/** $VER: Support.cpp (2026.11.08) P. Stuer **/
+/** $VER: Support.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -41,7 +41,7 @@ HRESULT GetDPI(HWND hWnd, UINT & dpi) noexcept
 
     auto Module = module_t(L"user32.dll");
 
-#ifdef _DEBUG
+#if defined(_DEBUG) && defined(_WIN64)
     ExamineDPIAwarenessContext(Module, hWnd);
 #endif
 
@@ -57,7 +57,7 @@ HRESULT GetDPI(HWND hWnd, UINT & dpi) noexcept
 
             // Define DEBUG_DPI to test rendering at other DPI settings without changing the system.
         #ifdef _DEBUG
-            #define DEBUG_DPI 192
+            #define DEBUG_DPI 96
 
             #ifdef DEBUG_DPI
             dpi = DEBUG_DPI;
@@ -73,7 +73,11 @@ HRESULT GetDPI(HWND hWnd, UINT & dpi) noexcept
     {
         ComPtr<ID2D1Factory2> D2DFactory;
 
-        D2D1_FACTORY_OPTIONS const Options = { D2D1_DEBUG_LEVEL_NONE };
+        D2D1_FACTORY_OPTIONS Options {};
+
+    #ifdef _DEBUG
+        Options.debugLevel = D2D1_DEBUG_LEVEL_INFORMATION;
+    #endif
 
         HRESULT hr = ::D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, Options, D2DFactory.GetAddressOf());
 

@@ -1,5 +1,5 @@
 
-/** $VER: State.cpp (2026.11.11) P. Stuer **/
+/** $VER: State.cpp (2026.12.13) P. Stuer **/
 
 #include "pch.h"
 
@@ -197,11 +197,12 @@ void state_t::Reset() noexcept
 
     _CustomGradientStops_Deprecated = gradient_t::GetBuiltIn(ColorScheme::Custom);
 
-    _ShowToolTipsAlways     = true;
-    _SuppressMirrorImage    = true;
-    _VisualizeDuringPause   = true;
-    _AltFullscreen          = false;
-    _AltFullscreenAnimation = true;
+    _ShowToolTipsAlways       = true;
+    _SuppressMirrorImage      = true;
+    _VisualizeDuringPause     = true;
+    _StopRenderingWhenCovered = true;
+    _AltFullscreen            = false;
+    _AltFullscreenAnimation   = true;
 
     // Artwork
     _NumArtworkColors = 10;
@@ -281,14 +282,16 @@ void state_t::Reset() noexcept
     _HorizontalGradient_Deprecated = false;
 
     _PeakMode                = PeakMode::Classic;
-    _HoldDuration                = .5; // s
+    _HoldDuration            = .5; // s
     _FallSpeed               = 20; // dB/s
     _ResetPeaksOnTrackChange = false;
 
     // Radial Bars
-    _InnerRadius = 0.2f;
-    _OuterRadius = 1.0f;
+    _InnerRadius     = 0.2f; // 20%
+    _OuterRadius     = 1.0f; // 100%
     _AngularVelocity = 60.f; // degrees / sec
+    _BeginAngle      = 90.f; // degrees
+    _EndAngle        = 90.f; // degrees
 
     // Curve
     _LineWidth_Deprecated = 2.f;
@@ -353,13 +356,16 @@ void state_t::Reset() noexcept
 
     Path = foobar2000_io::filesystem::g_get_native_path(Path);
 
-    _PresetsDirectoryPath = pfc::wideFromUTF8(Path);
-
     /** Not serialized **/
+
+    // UI thread only
+    IsDUI           = false;
+    ShowToolTipsNow = false;
 
     _SampleRate = 0;
 
-    _ActivePresetName.clear();
+    PresetsDirectoryPath = pfc::wideFromUTF8(Path);
+    ActivePresetName.clear();
 }
 
 /// <summary>
@@ -374,7 +380,6 @@ state_t & state_t::operator=(const state_t & other) noexcept
     _UseHardwareRendering = other._UseHardwareRendering;
     _UseAntialiasing      = other._UseAntialiasing;
 
-//  _UseZeroTrigger_Deprecated = other._UseZeroTrigger_Deprecated;
     _WindowDuration = other._WindowDuration;
 
     #pragma region Transform
@@ -387,8 +392,6 @@ state_t & state_t::operator=(const state_t & other) noexcept
         _Truncate          = other._Truncate;
 
         _ReactionAlignment = other._ReactionAlignment;
-
-//      _Channels_Deprecated = other._Channels_Deprecated;
 
     #pragma endregion
 
@@ -503,11 +506,12 @@ state_t & state_t::operator=(const state_t & other) noexcept
         _SmoothingMethod = other._SmoothingMethod;
         _SmoothingFactor = other._SmoothingFactor;
 
-        _ShowToolTipsAlways     = other._ShowToolTipsAlways;
-        _SuppressMirrorImage    = other._SuppressMirrorImage;
-        _VisualizeDuringPause   = other._VisualizeDuringPause;
-        _AltFullscreen          = other._AltFullscreen;
-        _AltFullscreenAnimation = other._AltFullscreenAnimation;
+        _ShowToolTipsAlways       = other._ShowToolTipsAlways;
+        _SuppressMirrorImage      = other._SuppressMirrorImage;
+        _VisualizeDuringPause     = other._VisualizeDuringPause;
+        _StopRenderingWhenCovered = other._StopRenderingWhenCovered;
+        _AltFullscreen            = other._AltFullscreen;
+        _AltFullscreenAnimation   = other._AltFullscreenAnimation;
 
         // Artwork
         _NumArtworkColors = other._NumArtworkColors;
@@ -549,20 +553,22 @@ state_t & state_t::operator=(const state_t & other) noexcept
     _VisualizationType = other._VisualizationType;
 
     // Bars
-    _LEDMode = other._LEDMode;
-    _LEDLight = other._LEDLight;
-    _LEDGap = other._LEDGap;
-    _LEDIntegralSize = other._LEDIntegralSize;
+    _LEDMode                 = other._LEDMode;
+    _LEDLight                = other._LEDLight;
+    _LEDGap                  = other._LEDGap;
+    _LEDIntegralSize         = other._LEDIntegralSize;
 
     _PeakMode                = other._PeakMode;
-    _HoldDuration                = other._HoldDuration;
+    _HoldDuration            = other._HoldDuration;
     _FallSpeed               = other._FallSpeed;
     _ResetPeaksOnTrackChange = other._ResetPeaksOnTrackChange;
 
     // Radial Bars
-    _InnerRadius = other._InnerRadius;
-    _OuterRadius = other._OuterRadius;
-    _AngularVelocity = other._AngularVelocity;
+    _InnerRadius             = other._InnerRadius;
+    _OuterRadius             = other._OuterRadius;
+    _AngularVelocity         = other._AngularVelocity;
+    _BeginAngle              = other._BeginAngle;
+    _EndAngle                = other._EndAngle;
 
     // Curve
 
@@ -573,13 +579,13 @@ state_t & state_t::operator=(const state_t & other) noexcept
     _SpectrogramLegend       = other._SpectrogramLegend;
 
     // Peak Meter
-    _IsHorizontalPeakMeter = other._IsHorizontalPeakMeter;
-    _HasRMSPlus3 = other._HasRMSPlus3;
-    _RMSWindow = other._RMSWindow;
-    _BarGap = other._BarGap;
-    _HasCenterScale = other._HasCenterScale;
-    _HasScaleLines = other._HasScaleLines;
-    _MaxBarSize = other._MaxBarSize;
+    _IsHorizontalPeakMeter   = other._IsHorizontalPeakMeter;
+    _HasRMSPlus3             = other._HasRMSPlus3;
+    _RMSWindow               = other._RMSWindow;
+    _BarGap                  = other._BarGap;
+    _HasCenterScale          = other._HasCenterScale;
+    _HasScaleLines           = other._HasScaleLines;
+    _MaxBarSize              = other._MaxBarSize;
 
     // Level Meter
     _IsHorizontalLevelMeter = other._IsHorizontalLevelMeter;
@@ -620,14 +626,19 @@ state_t & state_t::operator=(const state_t & other) noexcept
     // Styles
     _StyleManager         = other._StyleManager;
 
-    // Presets
-    _PresetsDirectoryPath = other._PresetsDirectoryPath;
+    /** Not serialized **/
 
-    // Not serialized
+    // Both threads
     _UserInterfaceColors  = other._UserInterfaceColors; // Keep this: It makes sure the render thread has color information at startup.
 
+    // UI thread only
+    IsDUI                 = other.IsDUI;
+
+    PresetsDirectoryPath  = other.PresetsDirectoryPath;
+    ActivePresetName      = other.ActivePresetName;
+
+    // Render thread only
     _FFTSize              = other._FFTSize;
-    _ActivePresetName     = other._ActivePresetName;
 
     return *this;
 }
@@ -963,7 +974,7 @@ void state_t::Read(stream_reader * stream, size_t size, abort_callback & abortHa
             stream->read_string(Path, abortHandler); 
 
             if (!isPreset)
-                _PresetsDirectoryPath = pfc::wideFromUTF8(Path);
+                PresetsDirectoryPath = pfc::wideFromUTF8(Path);
         }
 
         if (Version >= 21)
@@ -1340,7 +1351,7 @@ void state_t::Write(stream_writer * stream, abort_callback & abortHandler, bool 
             pfc::string Path;
 
             if (!isPreset)
-                Path = pfc::utf8FromWide(_PresetsDirectoryPath.c_str());
+                Path = pfc::utf8FromWide(PresetsDirectoryPath.c_str());
 
             stream->write_string(Path, abortHandler);
         }
@@ -1424,9 +1435,9 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
     _TargetRefreshRate = std::clamp(Object.value("refreshRateLimit", _TargetRefreshRate), MinRefreshRate, MaxRefreshRate);
 
     // Configuration Dialog
-    const auto & Dialog = Object.value("configurationDialog", json::object());
+    const auto & Dialog = GetObject(Object, "configurationDialog");
     {
-        const auto & Bounds = Dialog.value("bounds", json::object());
+        const auto & Bounds = GetObject(Dialog, "bounds");
         {
             _Bounds.left   = Bounds.value("left",   _Bounds.left);
             _Bounds.top    = Bounds.value("top",    _Bounds.top);
@@ -1440,7 +1451,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
     // Visalization
     _VisualizationType = std::clamp(Object.value("visualizationType", _VisualizationType), VisualizationType::Min, VisualizationType::Max);
 
-    const auto & PeakIndicators = Object.value("peakIndicators", json::object());
+    const auto & PeakIndicators = GetObject(Object, "peakIndicators");
     {
         _PeakMode     = std::clamp(PeakIndicators.value("mode",     _PeakMode), PeakMode::Min, PeakMode::Max);
         _HoldDuration = std::clamp(PeakIndicators.value("holdTime", _HoldDuration), MinHoldDuration, MaxHoldDuration);
@@ -1458,7 +1469,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
         _ResetPeaksOnTrackChange = PeakIndicators.value("resetOnTrackChange", _ResetPeaksOnTrackChange);
     }
 
-    const auto & LEDs = Object.value("leds", json::object());
+    const auto & LEDs = GetObject(Object, "leds");
     {
         _LEDMode         = LEDs.value("enabled", _LEDMode);
         _LEDLight        = std::clamp(LEDs.value("lightSize", _LEDLight), MinLEDSize, MaxLEDSize);
@@ -1466,14 +1477,14 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
         _LEDIntegralSize = LEDs.value("integralSize", _LEDIntegralSize);
     }
 
-    const auto & Radial = Object.value("radial", json::object());
+    const auto & Radial = GetObject(Object, "radial");
     {
         _InnerRadius     = std::clamp(Radial.value("innerRadius",     _InnerRadius),     (FLOAT) MinInnerRadius,     (FLOAT) MaxInnerRadius);
         _OuterRadius     = std::clamp(Radial.value("outerRadius",     _OuterRadius),     (FLOAT) MinOuterRadius,     (FLOAT) MaxOuterRadius);
         _AngularVelocity = std::clamp(Radial.value("angularVelocity", _AngularVelocity), (FLOAT) MinAngularVelocity, (FLOAT) MaxAngularVelocity);
     }
 
-    const auto & Spectrogram = Object.value("spectrogram", json::object());
+    const auto & Spectrogram = GetObject(Object, "spectrogram");
     {
         _IsScrollingSpectrogram  = Spectrogram.value("scrolling", _IsScrollingSpectrogram);
         _IsHorizontalSpectrogram = Spectrogram.value("horizontally", _IsHorizontalSpectrogram);
@@ -1481,7 +1492,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
         _SpectrogramLegend       = Spectrogram.value("legend", _SpectrogramLegend);
     }
 
-    const auto & PeakMeter = Object.value("peakMeter", json::object());
+    const auto & PeakMeter = GetObject(Object, "peakMeter");
     {
         _RMSWindow             = std::clamp(PeakMeter.value("rmsWindow",  _RMSWindow), MinRMSWindow, MaxRMSWindow);
         _IsHorizontalPeakMeter = PeakMeter.value("horizontally", _IsHorizontalPeakMeter);
@@ -1489,15 +1500,15 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
         _HasRMSPlus3           = PeakMeter.value("hasRMSPlus3", _HasRMSPlus3);
         _HasScaleLines         = PeakMeter.value("hasScaleLines", _HasScaleLines);
         _BarGap                = std::clamp(PeakMeter.value("barGap",     _BarGap),     MinBarGap,  MaxBarGap);
-        _MaxBarSize            = std::clamp(PeakMeter.value("maxBarSize", _MaxBarSize), MinBarSize, MinBarSize);
+        _MaxBarSize            = std::clamp(PeakMeter.value("maxBarSize", _MaxBarSize), MinBarSize, MaxBarSize);
     }
 
-    const auto & BalanceMeter = Object.value("levelMeter", json::object());
+    const auto & BalanceMeter = GetObject(Object, "levelMeter");
     {
         _IsHorizontalLevelMeter = BalanceMeter.value("horizontally", _IsHorizontalLevelMeter);
     }
 
-    const auto & Oscilloscope = Object.value("oscilloscope", json::object());
+    const auto & Oscilloscope = GetObject(Object, "oscilloscope");
     {
         _XYMode     = Oscilloscope.value("xyMode", _XYMode);
         _XInputGain = std::clamp(Oscilloscope.value("xGain",      _XInputGain), MinXGain,      MaxXGain);
@@ -1505,7 +1516,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
         _Rotation   = std::clamp(Oscilloscope.value("rotation",   _Rotation),   MinRotation,   MaxRotation);
         _FrameCount = std::clamp(Oscilloscope.value("frameCount", _FrameCount), MinFrameCount, MaxFrameCount);
 
-        const auto & PhosporDecay = Oscilloscope.value("phosphorDecay", json::object());
+        const auto & PhosporDecay = GetObject(Oscilloscope, "phosphorDecay");
         {
             _HasPhosphorDecay = PhosporDecay.value("enabled",   _HasPhosphorDecay);
             _BlurSigma        = std::clamp(PhosporDecay.value("blurSigma",   _BlurSigma),   MinBlurSigma,   MaxBlurSigma);
@@ -1524,7 +1535,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
         _ZeroCrossingTrigger = Oscilloscope.value("zeroCrossingTrigger", _ZeroCrossingTrigger);
     }
 
-    const auto & Goniometer = Object.value("goniometer", json::object());
+    const auto & Goniometer = GetObject(Object, "goniometer");
     {
         _GoniometerColorMode = std::clamp(Goniometer.value("colorMode", _GoniometerColorMode), goniometer::ColorMode::Min, goniometer::ColorMode::Max);
 
@@ -1533,14 +1544,14 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
         _HighVisualGain      = std::clamp(Goniometer.value("highVisualGain", _HighVisualGain), MinVisualGain, MaxVisualGain);
     }
 
-    const auto & BitMeter = Object.value("bitMeter", json::object());
+    const auto & BitMeter = GetObject(Object, "bitMeter");
     {
         _BitMeterMode   = std::clamp(BitMeter.value("mode",           _BitMeterMode),   BitMeterMode::Min, BitMeterMode::Max);
         _BitsPerInteger = std::clamp(BitMeter.value("bitsPerInteger", _BitsPerInteger), MinBitsPerInteger, MaxBitsPerInteger);
         _OpacityMode    = BitMeter.value("opacityMode", _OpacityMode);
     }
 
-    const auto & EyeCandy = Object.value("eyeCandy", json::object());
+    const auto & EyeCandy = GetObject(Object, "eyeCandy");
     {
         _EffectCategoryId = std::clamp(EyeCandy.value("category",   _EffectCategoryId), EyeCandy::Category::Min,   EyeCandy::Category::Max);
         _EffectId         = std::clamp(EyeCandy.value("effect",     _EffectId),         EyeCandy::Effect::Min,     EyeCandy::Effect::Max);
@@ -1552,7 +1563,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
     }
 
     // Transform
-    const auto & Transform = Object.value("transform", json::object());
+    const auto & Transform = GetObject(Object, "transform");
     {
         _TransformMethod            = std::clamp(Transform.value("method",            _TransformMethod),        TransformMethod::Min,       TransformMethod::Max);
 
@@ -1575,11 +1586,11 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
 
         _KernelSize                 = std::clamp(Transform.value("kernelSize",        _KernelSize),             MinKernelSize,              MaxKernelSize);
 
-        const auto & PeakDetection = Transform.value("peakDetection", json::object());
+        const auto & PeakDetection = GetObject(Transform, "peakDetection");
         {
             _DetectPeaks            = PeakDetection.value("enabled", _DetectPeaks);
             _MaxPeakCount           = std::clamp(PeakDetection.value("maxPeakCount",        _MaxPeakCount),       MinPeakCount,      MaxPeakCount);
-            _MinPeakLevel           = std::clamp(PeakDetection.value("minPeakLevel    ",    _MinPeakLevel),       MinPeakLevel,      MaxPeakLevel);
+            _MinPeakLevel           = std::clamp(PeakDetection.value("minPeakLevel",        _MinPeakLevel),       MinPeakLevel,      MaxPeakLevel);
             _MinPeakProminence      = std::clamp(PeakDetection.value("minPeakProminence",   _MinPeakProminence),  MinPeakProminence, MaxPeakProminence);
             _BandSpan               = std::clamp(PeakDetection.value("bandSpan",            _BandSpan),           MinBandSpan,       MaxBandSpan);
             _MinPeakDistance        = std::clamp(PeakDetection.value("minPeakDistance",     _MinPeakDistance),    MinPeakDistance,   MaxPeakDistance);
@@ -1588,7 +1599,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
     }
 
     // CQT
-    const auto & CQT = Transform.value("cqt", json::object());
+    const auto & CQT = GetObject(Transform, "cqt");
     {
         _BandwidthOffset        = std::clamp(CQT.value("bandwidthOffset",       _BandwidthOffset),          MinBandwidthOffset,         MaxBandwidthOffset);
         _BandwidthCap           = std::clamp(CQT.value("bandwidthCap",          _BandwidthCap),             MinBandwidthCap,            MaxBandwidthCap);
@@ -1601,7 +1612,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
     }
 
     // IIR (SWIFT / Analog-style)
-    const auto & IIR = Transform.value("iir", json::object());
+    const auto & IIR = GetObject(Transform, "iir");
     {
         _FilterBankOrder        = std::clamp(IIR.value("filterBankOrder",           _FilterBankOrder),          MinFilterBankOrder,         MaxFilterBankOrder);
         _TimeResolution         = std::clamp(IIR.value("timeResolution",            _TimeResolution),           MinTimeResolution,          MaxTimeResolution);
@@ -1613,7 +1624,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
     }
 
     // Frequencies
-    const auto & Frequencies = Object.value("frequencies", json::object());
+    const auto & Frequencies = GetObject(Object, "frequencies");
     {
         _FrequencyDistribution  = std::clamp(Frequencies.value("distribution",      _FrequencyDistribution),    FrequencyDistribution::Min, FrequencyDistribution::Max);
 
@@ -1642,7 +1653,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
     }
 
     // Acoustic Filters
-    const auto & Filters = Object.value("acousticFilters", json::object());
+    const auto & Filters = GetObject(Object, "acousticFilters");
     {
         _WeightingType          = std::clamp(Filters.value("weightingType",         _WeightingType),            WeightingType::Min,         WeightingType::Max);
 
@@ -1658,27 +1669,29 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
     }
 
     // Crossover Filters
-    const auto & CrossoverFilters = Object.value("crossoverFilters", json::object());
+    const auto & CrossoverFilters = GetObject(Object, "crossoverFilters");
     {
-        _LowBand                = std::clamp(CrossoverFilters.value("lowBand",      _LowBand),                  MinLowBand,                 MaxLowBand);
-        _HighBand               = std::clamp(CrossoverFilters.value("highBand",     _HighBand),                 MinHighBand,                MaxHighBand);
+        _CrossoverMode          = std::clamp(CrossoverFilters.value("mode",         _CrossoverMode), crossover::Mode::Min, crossover::Mode::Max);
+        _LowBand                = std::clamp(CrossoverFilters.value("lowBand",      _LowBand),       MinLowBand,           MaxLowBand);
+        _HighBand               = std::clamp(CrossoverFilters.value("highBand",     _HighBand),      MinHighBand,          MaxHighBand);
 
         if (_LowBand > _HighBand)
             std::swap(_LowBand, _HighBand);
     }
 
     // Common
-    _SmoothingMethod        = std::clamp(Object.value("smoothingMethod",            _SmoothingMethod),          SmoothingMethod::Min,       SmoothingMethod::Max);
-    _SmoothingFactor        = std::clamp(Object.value("smoothingFactor",            _SmoothingFactor),          MinSmoothingFactor,         MaxSmoothingFactor);
+    _SmoothingMethod          = std::clamp(Object.value("smoothingMethod",            _SmoothingMethod),          SmoothingMethod::Min,       SmoothingMethod::Max);
+    _SmoothingFactor          = std::clamp(Object.value("smoothingFactor",            _SmoothingFactor),          MinSmoothingFactor,         MaxSmoothingFactor);
 
-    _ShowToolTipsAlways     = Object.value("showToolTipsAlways",                    _ShowToolTipsAlways);
-    _SuppressMirrorImage    = Object.value("suppressMirrorImage",                   _SuppressMirrorImage);
-    _VisualizeDuringPause   = Object.value("visualizeDuringPause",                  _VisualizeDuringPause);
-    _AltFullscreen          = Object.value("alternateFullscreenMode",               _AltFullscreen);
-    _AltFullscreenAnimation = Object.value("alternateFullscreenModeAnimation",      _AltFullscreenAnimation);
+    _ShowToolTipsAlways       = Object.value("showToolTipsAlways",                    _ShowToolTipsAlways);
+    _SuppressMirrorImage      = Object.value("suppressMirrorImage",                   _SuppressMirrorImage);
+    _VisualizeDuringPause     = Object.value("visualizeDuringPause",                  _VisualizeDuringPause);
+    _StopRenderingWhenCovered = Object.value("stopRenderingWhenCovered",              _StopRenderingWhenCovered);
+    _AltFullscreen            = Object.value("alternateFullscreenMode",               _AltFullscreen);
+    _AltFullscreenAnimation   = Object.value("alternateFullscreenModeAnimation",      _AltFullscreenAnimation);
 
     // Artwork
-    const auto & Artwork = Object.value("artwork", json::object());
+    const auto & Artwork = GetObject(Object, "artwork");
     {
         _ArtworkType             = std::clamp(Artwork.value("type",                 _ArtworkType),              ArtworkType::Min,           ArtworkType::Max);
 
@@ -1700,13 +1713,13 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
     }
 
     // Diagnostics
-    const auto & Diagnostics = Object.value("diagnostics", json::object());
+    const auto & Diagnostics = GetObject(Object, "diagnostics");
     {
         _ShowWindowFunction     = Diagnostics.value("showWindowFunction",           _ShowWindowFunction);
         _ShowWeighingFunction   = Diagnostics.value("showWeighingFunction",         _ShowWeighingFunction);
     }
 
-    const auto & Grid = Object.value("grid", json::object());
+    const auto & Grid = GetObject(Object, "grid");
     {
         _GridRowCount           = Grid.value("rows",            _GridRowCount);
         _GridColumnCount        = Grid.value("columns",         _GridColumnCount);
@@ -1717,10 +1730,12 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
         {
             std::vector<graph_options_t> Options;
 
-            const auto & Graphs = Grid.value("graphs", json::array_t());
+            const auto & Graphs = GetArray(Grid, "graphs");
+
+            Options.reserve(Graphs.size());
 
             for (auto & Graph : Graphs)
-                Options.push_back(graph_options_t::FromJSON(Graph));
+                Options.emplace_back(graph_options_t::FromJSON(Graph));
 
             _GraphOptions = std::move(Options);
         }
@@ -1730,13 +1745,16 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
     _ChannelOrder = Object.value("channelOrder", _ChannelOrder);
 
     {
-        const auto & Styles = Object.value("styles", json::array());
+        const auto & Styles = GetArray(Object, "styles");
 
         _StyleManager.FromJSON(Styles);
     }
 
     if (!isPreset)
-        _PresetsDirectoryPath = msc::UTF8ToWide(Object.value("presetsDirectory", msc::WideToUTF8(_PresetsDirectoryPath)));
+    {
+        PresetsDirectoryPath = msc::UTF8ToWide(Object.value("presetsDirectory", msc::WideToUTF8(PresetsDirectoryPath)));
+        ActivePresetName     = msc::UTF8ToWide(Object.value("activePresetName", msc::WideToUTF8(ActivePresetName)));
+    }
 }
 
 /// <summary>
@@ -1744,6 +1762,15 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
 /// </summary>
 json state_t::ToJSON(bool isPreset) const
 {
+    // Serialize the graphs.
+    json Graphs = json::array();
+
+    Graphs.get_ref<json::array_t &>().reserve(_GraphOptions.size());
+
+    for (const auto & GraphDescription : _GraphOptions)
+        Graphs.push_back(GraphDescription.ToJSON());
+
+    // Serialize the other settings.
     json Object =
     {
         { "schemaVersion", _SchemaVersion },
@@ -1752,8 +1779,7 @@ json state_t::ToJSON(bool isPreset) const
         { "refreshRateLimit", _TargetRefreshRate },
 
         // Configuration Dialog
-        json::object_t::value_type
-        (
+        {
             "configurationDialog", json::object
             ({
                 { "bounds", json::object
@@ -1766,13 +1792,14 @@ json state_t::ToJSON(bool isPreset) const
                 },
                 { "page", _PageIndex },
             })
-        ),
+        },
 
         // Visalization
-        { "visualizationType", _VisualizationType },
+        {
+            "visualizationType", _VisualizationType
+        },
 
-        json::object_t::value_type
-        (
+        {
             "peakIndicators", json::object
             ({
                 { "mode", _PeakMode },
@@ -1780,10 +1807,9 @@ json state_t::ToJSON(bool isPreset) const
                 { "fallRate", _FallSpeed },
                 { "resetOnTrackChange", _ResetPeaksOnTrackChange },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "leds", json::object
             ({
                 { "enabled", _LEDMode },
@@ -1791,20 +1817,18 @@ json state_t::ToJSON(bool isPreset) const
                 { "gapSize", _LEDGap },
                 { "integralSize", _LEDIntegralSize },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "radial", json::object
             ({
                 { "innerRadius", _InnerRadius },
                 { "outerRadius", _OuterRadius },
                 { "angularVelocity", _AngularVelocity },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "spectrogram", json::object
             ({
                 { "scrolling", _IsScrollingSpectrogram },
@@ -1812,10 +1836,9 @@ json state_t::ToJSON(bool isPreset) const
                 { "useBarMetrics", _UseSpectrumBarMetrics },
                 { "legend", _SpectrogramLegend },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "peakMeter", json::object
             ({
                 { "rmsWindow", _RMSWindow },
@@ -1826,18 +1849,16 @@ json state_t::ToJSON(bool isPreset) const
                 { "barGap", _BarGap },
                 { "maxBarSize", _MaxBarSize },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "levelMeter", json::object
             ({
                 { "horizontally", _IsHorizontalLevelMeter },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "oscilloscope", json::object
             ({
                 { "xyMode", _XYMode },
@@ -1858,10 +1879,9 @@ json state_t::ToJSON(bool isPreset) const
                 { "downmix", _Downmix },
                 { "zeroCrossingTrigger", _ZeroCrossingTrigger },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "goniometer", json::object
             ({
                 { "colorMode", _GoniometerColorMode },
@@ -1869,20 +1889,18 @@ json state_t::ToJSON(bool isPreset) const
                 { "midVisualGain", _MidVisualGain },
                 { "highVisualGain", _HighVisualGain },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "bitMeter", json::object
             ({
                 { "mode", _BitMeterMode },
                 { "bitsPerInteger", _BitsPerInteger },
                 { "opacityMode", _OpacityMode },
             })
-        ),
+        },
 
-        json::object_t::value_type
-        (
+        {
             "eyeCandy", json::object
             ({
                 { "category", _EffectCategoryId },
@@ -1893,11 +1911,10 @@ json state_t::ToJSON(bool isPreset) const
                 { "brightness", _EffectBrightness },
                 { "density", _EffectDensity },
             })
-        ),
+        },
 
         // FFT
-        json::object_t::value_type
-        (
+        {
             "transform", json::object
             ({
                 { "method", _TransformMethod },
@@ -1941,14 +1958,14 @@ json state_t::ToJSON(bool isPreset) const
                 (
                     "cqt", json::object
                     ({
-                        { "bandwidthOffset", _BandwidthOffset },
-                        { "bandwidthCap", _BandwidthCap },
-                        { "bandwidthAmount", _BandwidthAmount },
+                        { "bandwidthOffset",      _BandwidthOffset },
+                        { "bandwidthCap",         _BandwidthCap },
+                        { "bandwidthAmount",      _BandwidthAmount },
                         { "useGranularBandwidth", _UseGranularBandwidth },
 
-                        { "kernelShape", _KernelShape },
+                        { "kernelShape",          _KernelShape },
                         { "kernelShapeParameter", _KernelShapeParameter },
-                        { "kernelAsymmetry", _KernelAsymmetry },
+                        { "kernelAsymmetry",      _KernelAsymmetry },
                     })
                 ),
 
@@ -1957,20 +1974,19 @@ json state_t::ToJSON(bool isPreset) const
                 (
                     "iir", json::object
                     ({
-                        { "filterBankOrder", _FilterBankOrder },
-                        { "timeResolution", _TimeResolution },
-                        { "bandwidth", _IIRBandwidth },
-                        { "constantQ", _ConstantQ },
+                        { "filterBankOrder",     _FilterBankOrder },
+                        { "timeResolution",      _TimeResolution },
+                        { "bandwidth",           _IIRBandwidth },
+                        { "constantQ",           _ConstantQ },
                         { "compensateBandwidth", _CompensateBandwidth },
-                        { "usePrewarpedQ", _UsePreWarpedQ },
+                        { "usePreWarpedQ",       _UsePreWarpedQ },
                     })
                 ),
             })
-        ),
+        },
 
         // Frequencies
-        json::object_t::value_type
-        (
+        {
             "frequencies", json::object
             ({
                 { "distribution", _FrequencyDistribution },
@@ -1992,11 +2008,10 @@ json state_t::ToJSON(bool isPreset) const
                 { "skewFactor", _SkewFactor },
                 { "bandwidth", _Bandwidth },
             })
-        ),
+        },
 
         // Acoustic Filters
-        json::object_t::value_type
-        (
+        {
             "acousticFilters", json::object
             ({
                 { "weightingType",       _WeightingType },
@@ -2011,18 +2026,17 @@ json state_t::ToJSON(bool isPreset) const
 
                 { "weightingAmount",     _WeightingAmount },
             })
-        ), 
+        }, 
 
         // Crossover Filters
-        json::object_t::value_type
-        (
+        {
             "crossoverFilters", json::object
             ({
                 { "mode",     _CrossoverMode },
                 { "lowBand",  _LowBand },
                 { "highBand", _HighBand },
             })
-        ), 
+        }, 
 
         // Common
         { "smoothingMethod",                    _SmoothingMethod },
@@ -2031,11 +2045,11 @@ json state_t::ToJSON(bool isPreset) const
         { "showToolTipsAlways",                 _ShowToolTipsAlways },
         { "suppressMirrorImage",                _SuppressMirrorImage },
         { "visualizeDuringPause",               _VisualizeDuringPause },
+        { "stopRenderingWhenCovered",           _StopRenderingWhenCovered},
         { "alternateFullscreenMode",            _AltFullscreen },
         { "alternateFullscreenModeAnimation",   _AltFullscreenAnimation },
 
-        json::object_t::value_type
-        (
+        {
             "artwork", json::object
             ({
                 { "type", _ArtworkType },
@@ -2055,46 +2069,39 @@ json state_t::ToJSON(bool isPreset) const
                 { "blurSigma", _ArtworkBlurSigma },
                 { "filePath", msc::WideToUTF8(_ArtworkFilePath) },
             })
-        ), 
+        }, 
 
-        json::object_t::value_type
-        (
+        {
             "diagnostics", json::object
             ({
                 { "showWindowFunction", _ShowWindowFunction },
                 { "showWeighingFunction", _ShowWeighingFunction },
             })
-        ), 
+        }, 
 
         // Graphs
-        json::object_t::value_type
-        (
+        {
             "grid", json::object
             ({
                 { "rows", _GridRowCount },
                 { "columns", _GridColumnCount },
                 { "verticalLayout", _VerticalLayout },
                 { "overlapGraphs", _OverlapGraphs },
-                { "graphs", json::array_t::value_type() },
+                { "graphs", std::move(Graphs) },
             })
-        ), 
+        }, 
 
         { "channelOrder", _ChannelOrder },
 
 //      { "channelPair", _ChannelPair }, // FIXME: Shouldn't this be tied to a graph?
 
-
         // Styles
         { "styles", _StyleManager.ToJSON() },
 
         // Presets
-        { "presetsDirectory", isPreset ? "" : msc::WideToUTF8(_PresetsDirectoryPath) },
+        { "activePresetName", isPreset ? "" : msc::WideToUTF8(ActivePresetName) },
+        { "presetsDirectory", isPreset ? "" : msc::WideToUTF8(PresetsDirectoryPath) },
     };
-
-    auto & Graphs = Object["grid"]["graphs"];
-
-    for (const auto & GraphDescription : _GraphOptions)
-        Graphs.push_back(GraphDescription.ToJSON());
 
     return Object;
 }
@@ -2122,7 +2129,7 @@ void state_t::ConvertColorSettings() noexcept
         if (!_UseCustomBackColor_Deprecated)
         {
             style._ColorSource = ColorSource::UserInterface;
-            style.CurrentColor = _UserInterfaceColors[_IsDUI ? 1U : 3U];
+            style.CurrentColor = _UserInterfaceColors[IsDUI ? 1U : 3U];
         }
         else
         {

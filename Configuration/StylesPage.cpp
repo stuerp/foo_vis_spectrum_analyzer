@@ -77,6 +77,8 @@ BOOL styles_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 /// </summary>
 void styles_page_t::InitializeControls() noexcept
 {
+    _StyleManager = &_State->_StyleManager;
+
     {
         InitializeStyles();
     }
@@ -1002,7 +1004,7 @@ void styles_page_t::UpdateControls() noexcept
 
             w.ResetContent();
 
-            if (_State->_IsDUI)
+            if (_State->IsDUI)
             {
                 for (const auto & x : { L"Text", L"Background", L"Highlight", L"Selection", L"Dark mode" })
                     w.AddString(x);
@@ -1253,7 +1255,7 @@ void styles_page_t::UpdateColorIndexControl(const style_t * style, int colorInde
 
     if (gss.ColorSource == GradientStopSource::UserInterface)
     {
-        if (_State->_IsDUI)
+        if (_State->IsDUI)
         {
             for (const auto & x : { L"Text", L"Background", L"Highlight", L"Selection", L"Dark mode" })
                 w.AddString(x);

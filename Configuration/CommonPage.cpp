@@ -1,5 +1,5 @@
 
-/** $VER: CommonPage.cpp (2026.11.08) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: CommonPage.cpp (2026.12.06) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -21,6 +21,7 @@ BOOL common_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
         { IDC_SHOW_TOOLTIPS, "Enable the check box to see a tooltip with the center frequency and when appropriate, the name of the note, of the frequency band." },
         { IDC_SUPPRESS_MIRROR_IMAGE, "Prevents the mirror image of the spectrum (anything above the Nyquist frequency) from being rendered." },
         { IDC_VISUALIZE_DURING_PAUSE, "Continue visualization when playback is paused." },
+        { IDC_STOP_RENDERING_WHEN_COVERED, "Stops rendering to save CPU and GPU resources when the window is completely covered by one of more windows." },
         { IDC_ALT_FULLSCREEN, "Enable to reuse the current component window instead of opening a second instance when going fullscreen." },
         { IDC_ALT_FULLSCREEN_ANIMATION, "Enable to animate the fullscreen transition." },
 
@@ -78,8 +79,10 @@ void common_page_t::InitializeControls() noexcept
         SendDlgItemMessageW(IDC_SHOW_TOOLTIPS, BM_SETCHECK, _State->_ShowToolTipsAlways);
         SendDlgItemMessageW(IDC_SUPPRESS_MIRROR_IMAGE, BM_SETCHECK, _State->_SuppressMirrorImage);
         SendDlgItemMessageW(IDC_VISUALIZE_DURING_PAUSE, BM_SETCHECK, _State->_VisualizeDuringPause);
+        SendDlgItemMessageW(IDC_STOP_RENDERING_WHEN_COVERED, BM_SETCHECK, _State->_StopRenderingWhenCovered);
         SendDlgItemMessageW(IDC_ALT_FULLSCREEN, BM_SETCHECK, _State->_AltFullscreen);
         SendDlgItemMessageW(IDC_ALT_FULLSCREEN_ANIMATION, BM_SETCHECK, _State->_AltFullscreenAnimation);
+
     }
 
     // Artwork
@@ -467,12 +470,22 @@ void common_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
         case IDC_SUPPRESS_MIRROR_IMAGE:
         {
             _State->_SuppressMirrorImage = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+
+            ChangedSettings = ConfigurationChanges::Renderer;
             break;
         }
 
         case IDC_VISUALIZE_DURING_PAUSE:
         {
             _State->_VisualizeDuringPause = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+
+            ChangedSettings = ConfigurationChanges::Renderer;
+            break;
+        }
+
+        case IDC_STOP_RENDERING_WHEN_COVERED:
+        {
+            _State->_StopRenderingWhenCovered = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
 
             ChangedSettings = ConfigurationChanges::Renderer;
             break;

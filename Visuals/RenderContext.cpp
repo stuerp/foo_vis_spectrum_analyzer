@@ -87,7 +87,7 @@ void render_context_t::ReleaseD3DRenderTarget() noexcept
 }
 
 /// <summary>
-/// Binds and clears the offscreen D3D target.
+/// Binds and clears the offscreen D3D render target.
 /// </summary>
 void render_context_t::Begin3D() noexcept
 {
@@ -95,9 +95,7 @@ void render_context_t::Begin3D() noexcept
 
     constexpr FLOAT ClearColor[4] = { 0.f, 0.f, 0.f, 0.f };
 
-    ID3D11RenderTargetView * RenderTargets[1] = { _D3DRenderTargetView.Get() };
-
-    D3DDeviceContext->OMSetRenderTargets(_countof(RenderTargets), RenderTargets, nullptr);
+    D3DDeviceContext->OMSetRenderTargets(1, _D3DRenderTargetView.GetAddressOf(), nullptr);
 
     D3DDeviceContext->RSSetViewports(1, &_D3DViewport);
 
@@ -105,15 +103,13 @@ void render_context_t::Begin3D() noexcept
 }
 
 /// <summary>
-/// Unbinds the offscreen render target view before Direct2D samples the Direct3D texture.
+/// Unbinds the offscreen D3D render target before Direct2D samples the Direct3D texture.
 /// </summary>
 void render_context_t::End3D() noexcept
 {
     assert(D3DDeviceContext);
 
-    ID3D11RenderTargetView * RenderTargets[1] = { nullptr };
-
-    D3DDeviceContext->OMSetRenderTargets(_countof(RenderTargets), RenderTargets, nullptr);
+    D3DDeviceContext->OMSetRenderTargets(0, nullptr, nullptr);
 }
 
 /// <summary>

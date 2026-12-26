@@ -1,5 +1,5 @@
 
-/** $VER: TransformPage.rc (2026.11.11) P. Stuer **/
+/** $VER: TransformPage.rc (2026.12.13) P. Stuer **/
 
 #include "Resources.h"
 
@@ -68,11 +68,11 @@ style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
 
         rtext           "Min. peak level:"          IDC_STATIC,                     X_D03, Y_D03 + 2, W_D03, H_D03
         edittext                                    IDC_MIN_PEAK_LEVEL,             X_D04, Y_D04,     W_D04, H_D04, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
-        rtext           "%"                         IDC_STATIC,                     X_D04 + W_D04 + IX, Y_D03 + 2, 4, H_D04
+        rtext           "%"                         IDC_STATIC,                     X_D04 + W_D04 + IX, Y_D03 + 2, 6, H_D04
 
         rtext           "Min. peak prominence:"     IDC_STATIC,                     X_D05, Y_D05 + 2, W_D05, H_D05
         edittext                                    IDC_MIN_PEAK_PROMINENCE,        X_D06, Y_D06,     W_D06, H_D06, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
-        rtext           "%"                         IDC_STATIC,                     X_D06 + W_D06 + IX, Y_D05 + 2, 4, H_D06
+        rtext           "%"                         IDC_STATIC,                     X_D06 + W_D06 + IX, Y_D05 + 2, 6, H_D06
 
         rtext           "Band span:"                IDC_STATIC,                     X_D07, Y_D07 + 2, W_D07, H_D07
         edittext                                    IDC_BAND_SPAN,                  X_D08, Y_D08,     W_D08, H_D08, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP

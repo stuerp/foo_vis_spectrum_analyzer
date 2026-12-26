@@ -1,5 +1,5 @@
 
-/** $VER: Constants.h (2026.11.11) P. Stuer **/
+/** $VER: Constants.h (2026.12.13) P. Stuer **/
 
 #pragma once
 
@@ -291,7 +291,7 @@ inline constexpr int MinNote                =   0;
 inline constexpr int MaxNote                = 143;
 
 inline constexpr int MinBandsPerOctave      =  1;
-inline constexpr int MaxBandsPerOctave      = 48;
+inline constexpr int MaxBandsPerOctave      = 12 * 18;
 
 inline constexpr double MinPitch            =    16.35;  // Hz, C0
 inline constexpr double MaxPitch            = 63'217.06; // Hz, B11
@@ -817,6 +817,7 @@ const std::vector<effect_category_t> EffectCategories
             { EyeCandy::Effect::ChuaCircuit,                L"Chua Circuit" },
             { EyeCandy::Effect::DuffingOscillator,          L"Duffing Oscillator" },
             { EyeCandy::Effect::VanDerPolOscillator,        L"Van der Pol Oscillator" },
+            { EyeCandy::Effect::Julia,                      L"Julia Set" },
         }
     },
     {
@@ -887,7 +888,12 @@ enum class ConfigurationChanges : uint32_t
     All = ~0u,
 };
 
-inline bool operator==(ConfigurationChanges a, ConfigurationChanges b)
+inline bool operator ==(ConfigurationChanges a, ConfigurationChanges b)
 {
-    return (size_t) a == (size_t) b;
+    return (uint32_t) a == (uint32_t) b;
+}
+
+inline bool operator &(ConfigurationChanges a, ConfigurationChanges b)
+{
+    return ((uint32_t) a & (uint32_t) b) == (uint32_t) b;
 }
