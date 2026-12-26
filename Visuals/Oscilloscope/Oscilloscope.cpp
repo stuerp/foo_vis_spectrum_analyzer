@@ -1,5 +1,5 @@
 
-/** $VER: Oscilloscope.cpp (2026.12.24) P. Stuer - Implements an oscilloscope. **/
+/** $VER: Oscilloscope.cpp (2026.12.26) P. Stuer - Implements an oscilloscope. **/
 
 #include <pch.h>
 
@@ -112,10 +112,9 @@ void oscilloscope_t::Render(ID2D1DeviceContext * deviceContext) noexcept
 
     ComPtr<ID2D1PathGeometry> Geometry;
 
-    // Create the signal.
+    // Create the signal geometry.
     if (!_State._IsPaused || (_State._IsPaused && _State._VisualizeDuringPause))
     {
-        // Create the signal geometry.
         const D2D1_SIZE_F SignalSize = { _Size.width - (YAxisWidth * YAxisCount), _Size.height };
 
         {
@@ -142,14 +141,15 @@ void oscilloscope_t::Render(ID2D1DeviceContext * deviceContext) noexcept
         _BlurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, _State._BlurSigma);
     }
 
+    // Ping-pong the target bitmap.
+    const size_t BitmapIndex = 1 - _PrevBitmapIndex;
+
     // Render the current signal into a separate command list so the blur never processes pixels accumulated during previous frames.
     ComPtr<ID2D1CommandList> Glow;
 
     hr = CreateGlow(Geometry.Get(), Glow.GetAddressOf());
 
-    const size_t BitmapIndex = 1 - _PrevBitmapIndex;
-
-    // Draw the signal in the composite buffer.
+    // Accumulate the glow with a decaying maximum.
     if (SUCCEEDED(hr))
     {
         _DeviceContext->SetTarget(_Bitmaps[BitmapIndex].Get());
@@ -169,7 +169,9 @@ void oscilloscope_t::Render(ID2D1DeviceContext * deviceContext) noexcept
                 _DeviceContext->DrawImage(_OpacityEffect.Get());
             }
 
-            // Blur only the current signal, never the accumulated previous bitmap.
+            // Refresh the glow without accumulating alpha at overlapping pixels.
+            _DeviceContext->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_MAX);
+
             if (Glow)
             {
                 _BlurEffect->SetInput(0, Glow.Get());
@@ -179,25 +181,24 @@ void oscilloscope_t::Render(ID2D1DeviceContext * deviceContext) noexcept
             else
             if (Geometry)
             {
-                // Draw a faded and wide version of the signal when blur is disabled.
+                // Draw a faded and wide version of the signal when glow is disabled.
                 const FLOAT OldOpacity = _SignalLineStyle.Brush->GetOpacity();
 
                 _SignalLineStyle.Brush->SetOpacity(OldOpacity * .25f);
+
                 _DeviceContext->DrawGeometry(Geometry.Get(), _SignalLineStyle.Brush.Get(), _SignalLineStyle._Thickness * 3.f, _SignalStrokeStyle.Get());
+
                 _SignalLineStyle.Brush->SetOpacity(OldOpacity);
             }
-        }
 
-        // Draw a normal version of the signal.
-        if (Geometry)
-        {
-            _DeviceContext->DrawGeometry(Geometry.Get(), _SignalLineStyle.Brush.Get(), _SignalLineStyle._Thickness, _SignalStrokeStyle.Get());
+            _DeviceContext->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
         }
 
         hr = _DeviceContext->EndDraw();
+
         _DeviceContext->SetTarget(nullptr);
 
-        // Do not retain references to either ping-pong bitmap or the temporary glow.
+        // Do not retain target references.
         _OpacityEffect->SetInput(0, nullptr);
         _BlurEffect->SetInput(0, nullptr);
 
@@ -222,6 +223,10 @@ void oscilloscope_t::Render(ID2D1DeviceContext * deviceContext) noexcept
             deviceContext->SetTransform(Translate);
 
             deviceContext->DrawBitmap(_Bitmaps[BitmapIndex].Get());
+
+            // Draw the current signal without adding it to the phosphor history.
+            if (Geometry)
+                deviceContext->DrawGeometry(Geometry.Get(), _SignalLineStyle.Brush.Get(), _SignalLineStyle._Thickness, _SignalStrokeStyle.Get());
         }
 
         deviceContext->SetTransform(D2D1::Matrix3x2F::Identity());
@@ -274,26 +279,26 @@ HRESULT oscilloscope_t::CreateDeviceSpecificResources(ID2D1DeviceContext * devic
 
     auto & StyleManager = _GraphOptions->_UseLocalStyles ? _GraphOptions->_StyleManager : _State._StyleManager;
 
-    // The font style is created prescaled to counter the Scale transform in the command list.
     if (_XAxisTextStyle.Brush == nullptr)
     {
         _XAxisTextStyle = *StyleManager.GetStyle(VisualElement::XAxisText);
 
         _XAxisTextStyle.SetColor(&_State);
 
+        // The font style is created prescaled to counter the Scale transform in the command list.
         hr = _XAxisTextStyle.CreateDeviceSpecificResources(deviceContext, _Size, L"-999", 1.f);
 
         if (FAILED(hr))
             return hr;
     }
 
-    // The font style is created prescaled to counter the Scale transform in the command list.
     if (_YAxisTextStyle.Brush == nullptr)
     {
         _YAxisTextStyle = *StyleManager.GetStyle(VisualElement::YAxisText);
 
         _YAxisTextStyle.SetColor(&_State);
 
+        // The font style is created prescaled to counter the Scale transform in the command list.
         hr = _YAxisTextStyle.CreateDeviceSpecificResources(deviceContext, _Size, L"-999", 1.f);
 
         if (FAILED(hr))
@@ -309,7 +314,7 @@ HRESULT oscilloscope_t::CreateDeviceSpecificResources(ID2D1DeviceContext * devic
 }
 
 /// <summary>
-/// Releases the device specific resources.
+/// Deletes the device specific resources.
 /// </summary>
 void oscilloscope_t::DeleteDeviceSpecificResources() noexcept
 {
@@ -331,7 +336,6 @@ HRESULT oscilloscope_t::CreateSignalGeometry(const audio_chunk & chunk, const D2
 
     const uint32_t ChannelCount         = chunk.get_channel_count();
     const uint32_t AvailableChannelMask = chunk.get_channel_config();         // Mask containing the channels in the audio chunk.
-
           uint32_t ActiveChannelMask    = _GraphOptions->_ActiveChannelMask;  // Mask containing the channels selected by the user.
 
     const size_t ActiveChannelCount = (size_t) std::popcount(AvailableChannelMask & ActiveChannelMask);

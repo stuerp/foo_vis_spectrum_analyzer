@@ -1,5 +1,5 @@
 
-/** $VER: OscilloscopeBase.cpp (2026.12.25) P. Stuer - Implements a base class for an oscilloscope. **/
+/** $VER: OscilloscopeBase.cpp (2026.12.26) P. Stuer - Implements a base class for an oscilloscope. **/
 
 #include <pch.h>
 
@@ -200,7 +200,7 @@ HRESULT oscilloscope_base_t::CreateSizeDependentResources(ID2D1DeviceContext * d
         const D2D1_BITMAP_PROPERTIES1 BitmapProperties = D2D1::BitmapProperties1
         (
             D2D1_BITMAP_OPTIONS_TARGET,
-            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED) // Required for alpha transparency. Otherwise use D2D1_ALPHA_MODE_IGNORE.
+            D2D1::PixelFormat(DXGI_FORMAT_R16G16B16A16_FLOAT, D2D1_ALPHA_MODE_PREMULTIPLIED) // Preserve small alpha values during phosphor decay. Required for semi-transparent background support.
         );
 
         UINT32 w = (UINT32) _Size.width;

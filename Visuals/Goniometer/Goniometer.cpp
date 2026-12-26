@@ -1,5 +1,5 @@
 
-/** $VER: Goniometer.cpp (2026.12.24) P. Stuer - Implements a goniometer. **/
+/** $VER: Goniometer.cpp (2026.12.26) P. Stuer - Implements a goniometer. **/
 
 #include <pch.h>
 
@@ -69,7 +69,7 @@ void goniometer_t::Render(ID2D1DeviceContext * deviceContext) noexcept
     else
         _SpriteBatch->Clear();
 
-    // Render only the current sprites into a separate command list for the glow. The accumulated phosphor history must never be blurred again.
+    // Render only the sprites into a separate command list for the glow to prevent blurring the accumulated phosphor history again.
     ComPtr<ID2D1CommandList> Glow;
 
     if (_State._HasPhosphorDecay && (_State._BlurSigma > 0.f) && (_SpriteBatch->GetSpriteCount() != 0))
@@ -100,6 +100,7 @@ void goniometer_t::Render(ID2D1DeviceContext * deviceContext) noexcept
             return;
     }
 
+    // Ping-pong the target bitmap.
     const size_t BitmapIndex = 1 - _PrevBitmapIndex;
 
     // Draw the next back buffer frame.
@@ -124,41 +125,26 @@ void goniometer_t::Render(ID2D1DeviceContext * deviceContext) noexcept
             }
 
             _OpacityEffect->SetInput(0, _Bitmaps[_PrevBitmapIndex].Get());
+
             _DeviceContext->DrawImage(_OpacityEffect.Get());
 
-            // Blur only the current sprites, not the accumulated previous bitmap.
+            // Refresh the glow without accumulating alpha at overlapping pixels.
+            _DeviceContext->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_MAX);
+
             if (Glow)
             {
                 _BlurEffect->SetInput(0, Glow.Get());
                 _DeviceContext->DrawImage(_BlurEffect.Get());
             }
+
+            _DeviceContext->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
         }
 
-        // Draw the sprites.
-        {
-            if (_SpriteBatch->GetSpriteCount() != 0)
-                _DeviceContext->DrawSpriteBatch(_SpriteBatch.Get(), _Sprite.Get(), D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1_SPRITE_OPTIONS_NONE);
-        }
-/*
-        // Draw the correlation meter.
-        {
-            ComPtr<ID2D1SolidColorBrush> WhiteBrush;
-
-            hr = _DeviceContext->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::White), WhiteBrush.GetAddressOf());
-
-            const FLOAT x = 4.f + ((_Side - 8.f) / 2.f * (1.f + (FLOAT) _Processor->GetCorrelation()));
-            const FLOAT y = _Side - 4.f;
-
-            const auto Circle = D2D1::Ellipse(D2D1::Point2F(x, y), 4.f, 4.f);
-
-            _DeviceContext->FillEllipse(Circle, WhiteBrush.Get());
-        }
-*/
         hr = _DeviceContext->EndDraw();
 
         _DeviceContext->SetTarget(nullptr);
 
-        // Do not retain references to either ping-pong bitmap or the temporary glow.
+        // Do not retain target references.
         _OpacityEffect->SetInput(0, nullptr);
         _BlurEffect->SetInput(0, nullptr);
 
@@ -174,8 +160,28 @@ void goniometer_t::Render(ID2D1DeviceContext * deviceContext) noexcept
 
         deviceContext->SetTransform(D2D1::Matrix3x2F::Identity());
 
-        // Draw the composited frame to the front buffer.
+        // Draw the accumulated glow to the front buffer.
         deviceContext->DrawBitmap(_Bitmaps[BitmapIndex].Get(), _DestinationRectangle, 1.f, D2D1_INTERPOLATION_MODE_LINEAR);
+
+        // Draw the sprites without adding them to the phosphor history.
+        if (_SpriteBatch->GetSpriteCount() != 0)
+        {
+            ComPtr<ID2D1DeviceContext3> FrontContext;
+
+            hr = deviceContext->QueryInterface(IID_PPV_ARGS(FrontContext.GetAddressOf()));
+
+            if (FAILED(hr))
+                return;
+
+            const auto Translate = D2D1::Matrix3x2F::Translation(_DestinationRectangle.left, _DestinationRectangle.top);
+
+            FrontContext->SetTransform(Translate);
+
+            FrontContext->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+            FrontContext->DrawSpriteBatch(_SpriteBatch.Get(), _Sprite.Get(), D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1_SPRITE_OPTIONS_NONE);
+
+            FrontContext->SetTransform(D2D1::Matrix3x2F::Identity());
+        }
     }
 
     _PrevBitmapIndex = BitmapIndex;
@@ -455,7 +461,7 @@ HRESULT goniometer_t::CreateSizeDependentResources(ID2D1DeviceContext * deviceCo
         const D2D1_BITMAP_PROPERTIES1 BitmapProperties = D2D1::BitmapProperties1
         (
             D2D1_BITMAP_OPTIONS_TARGET,
-            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED) // Required for alpha transparency. Otherwise use D2D1_ALPHA_MODE_IGNORE.
+            D2D1::PixelFormat(DXGI_FORMAT_R16G16B16A16_FLOAT, D2D1_ALPHA_MODE_PREMULTIPLIED) // Preserve small alpha values during phosphor decay.
         );
 
         const FLOAT x = _Rect.left + (_Size.width  - _Side) / 2.f;

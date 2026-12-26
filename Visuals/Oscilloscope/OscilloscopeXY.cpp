@@ -1,5 +1,5 @@
 
-/** $VER: OscilloscopeXY.cpp (2026.12.24) P. Stuer - Implements an oscilloscope in X-Y mode. **/
+/** $VER: OscilloscopeXY.cpp (2026.12.26) P. Stuer - Implements an oscilloscope in X-Y mode. **/
 
 #include <pch.h>
 
@@ -76,16 +76,18 @@ void oscilloscope_xy_t::Render(ID2D1DeviceContext * deviceContext) noexcept
         _OpacityEffect->SetValue(D2D1_OPACITY_PROP_OPACITY, Opacity);
 
         _BlurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, _State._BlurSigma);
+
     }
+
+    // Ping-pong the target bitmap.
+    const size_t BitmapIndex = 1 - _PrevBitmapIndex;
 
     // Render the current signal into a separate command list so the blur never processes pixels accumulated during previous frames.
     ComPtr<ID2D1CommandList> Glow;
 
     hr = CreateGlow(TransformedGeometry.Get(), Glow.GetAddressOf());
 
-    const size_t BitmapIndex = 1 - _PrevBitmapIndex;
-
-    // Draw the signal in the composite buffer. Keep drawing even if no signal data is available to create the blur effect.
+    // Accumulate the glow with a decaying maximum.
     if (SUCCEEDED(hr))
     {
         _DeviceContext->SetTarget(_Bitmaps[BitmapIndex].Get());
@@ -98,14 +100,16 @@ void oscilloscope_xy_t::Render(ID2D1DeviceContext * deviceContext) noexcept
 
         if (_State._HasPhosphorDecay)
         {
-            // Draw a faded and blurred version of the previous bitmap.
+            // Draw a faded version of the previous bitmap without blurring the history.
             {
                 _OpacityEffect->SetInput(0, _Bitmaps[_PrevBitmapIndex].Get());
 
                 _DeviceContext->DrawImage(_OpacityEffect.Get());
             }
 
-            // Blur only the current signal, never the accumulated previous bitmap.
+            // Refresh the glow without accumulating alpha at overlapping pixels.
+            _DeviceContext->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_MAX);
+
             if (Glow)
             {
                 _BlurEffect->SetInput(0, Glow.Get());
@@ -115,8 +119,8 @@ void oscilloscope_xy_t::Render(ID2D1DeviceContext * deviceContext) noexcept
             else
             if (TransformedGeometry)
             {
-                // Draw a faded and wide version of the signal.
-                FLOAT OldOpacity = _SignalLineStyle.Brush->GetOpacity();
+                // Draw a faded and wide version of the signal when glow is disabled.
+                const FLOAT OldOpacity = _SignalLineStyle.Brush->GetOpacity();
 
                 _SignalLineStyle.Brush->SetOpacity(OldOpacity * .25f);
 
@@ -125,15 +129,16 @@ void oscilloscope_xy_t::Render(ID2D1DeviceContext * deviceContext) noexcept
                 _SignalLineStyle.Brush->SetOpacity(OldOpacity);
             }
 
-        }
-
-        // Draw the new content.
-        if (TransformedGeometry)
-        {
-            _DeviceContext->DrawGeometry(TransformedGeometry.Get(), _SignalLineStyle.Brush.Get(), _SignalLineStyle._Thickness, _SignalStrokeStyle.Get());
+            _DeviceContext->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
         }
 
         hr = _DeviceContext->EndDraw();
+
+        _DeviceContext->SetTarget(nullptr);
+
+        // Do not retain target references.
+        _OpacityEffect->SetInput(0, nullptr);
+        _BlurEffect->SetInput(0, nullptr);
 
         if (FAILED(hr))
             return;
@@ -150,13 +155,17 @@ void oscilloscope_xy_t::Render(ID2D1DeviceContext * deviceContext) noexcept
             deviceContext->DrawImage(_StaticContent.Get());
         }
 
-        // Draw the composite buffer to the window.
+        // Draw the accumulated glow and the current signal to the window.
         {
             const auto Translate = D2D1::Matrix3x2F::Translation(_Rect.left + ((_Size.width - _Side) / 2.f), _Rect.top + ((_Size.height - _Side) / 2.f));
 
             deviceContext->SetTransform(Translate);
 
             deviceContext->DrawBitmap(_Bitmaps[BitmapIndex].Get());
+
+            // Draw the current signal without adding it to the phosphor history.
+            if (TransformedGeometry)
+                deviceContext->DrawGeometry(TransformedGeometry.Get(), _SignalLineStyle.Brush.Get(), _SignalLineStyle._Thickness, _SignalStrokeStyle.Get());
         }
 
         deviceContext->SetTransform(D2D1::Matrix3x2F::Identity());
@@ -215,7 +224,7 @@ HRESULT oscilloscope_xy_t::CreateDeviceSpecificResources(ID2D1DeviceContext * de
 
         _XAxisTextStyle.SetColor(&_State);
 
-        // The font style is created prescaled to counter the Scale transform in the command list.
+    // The font style is created prescaled to counter the Scale transform in the command list.
         hr = _XAxisTextStyle.CreateDeviceSpecificResources(deviceContext, _Size, L"+0.0", _HalfSide);
 
         if (FAILED(hr))
@@ -252,6 +261,87 @@ void oscilloscope_xy_t::DeleteDeviceSpecificResources() noexcept
     _XAxisTextStyle.DeleteDeviceSpecificResources();
 
     oscilloscope_base_t::DeleteDeviceSpecificResources();
+}
+
+/// <summary>
+/// Creates the path geometry for the signal.
+/// </summary>
+HRESULT oscilloscope_xy_t::CreateSignalGeometry(const audio_chunk & chunk, ComPtr<ID2D1TransformedGeometry> & transformedGeometry) noexcept
+{
+    size_t FrameCount = chunk.get_sample_count(); // get_sample_count() actually returns the number of frames.
+
+    const uint32_t ChannelCount         = chunk.get_channel_count();
+    const uint32_t AvailableChannelMask = chunk.get_channel_config();                                               // Mask containing the channels in the audio chunk.
+    const uint32_t ActiveChannelMask    = _GraphOptions->_ActiveChannelMask;                                        // Mask containing the channels selected by the user.
+    const uint32_t PairedChannelMask    = audio_processor_t::ChannelPairs[(size_t) _GraphOptions->_ChannelPair];    // Mask containing the channels selected by the user as a channel pair.
+
+    const uint32_t ChannelMask = AvailableChannelMask & ActiveChannelMask & PairedChannelMask;
+
+    if ((ChannelCount < 2) || (ChannelMask == 0))
+        return S_FALSE;
+
+    const audio_sample * Frames = chunk.get_data();
+
+    if (_State._ZeroCrossingTrigger && (FrameCount >= 4))
+    {
+        FrameCount /= 2;
+
+        const size_t CrossIndex = FindZeroCrossing(Frames, FrameCount, ChannelCount);
+        
+        Frames += CrossIndex * ChannelCount;
+    }
+
+    if (FrameCount < 2)
+        return S_FALSE;
+
+    const auto ChannelBitL = (uint32_t)        std::countr_zero(ChannelMask);
+    const auto ChannelBitR = (uint32_t) (31u - std::countl_zero(ChannelMask));
+
+    auto ChannelIndexL = (size_t) std::popcount(AvailableChannelMask & ((1u << ChannelBitL) - 1u)); // Index of the channel 1 sample in the audio chunk.
+    auto ChannelIndexR = (size_t) std::popcount(AvailableChannelMask & ((1u << ChannelBitR) - 1u)); // Index of the channel 2 sample in the audio chunk.
+
+    if (_GraphOptions->_SwapChannels)
+        std::swap(ChannelIndexL, ChannelIndexR);
+
+    // Create the signal geometry.
+    {
+        ComPtr<ID2D1PathGeometry> Geometry;
+
+        HRESULT hr = Direct2DFactory::Get()->CreatePathGeometry(Geometry.GetAddressOf());
+
+        if (SUCCEEDED(hr))
+        {
+            ComPtr<ID2D1GeometrySink> Sink;
+
+            hr = Geometry->Open(Sink.GetAddressOf());
+
+            auto x = (FLOAT) std::clamp(Frames[ChannelIndexL] * _State._XInputGain, -1., 1.);
+            auto y = (FLOAT) std::clamp(Frames[ChannelIndexR] * _State._YInputGain, -1., 1.);
+
+            Sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_HOLLOW);
+
+            for (size_t i = ChannelCount; i < FrameCount; i += ChannelCount)
+            {
+                x = (FLOAT) std::clamp(Frames[ChannelIndexL + i] * _State._XInputGain, -1., 1.);
+                y = (FLOAT) std::clamp(Frames[ChannelIndexR + i] * _State._YInputGain, -1., 1.);
+
+                Sink->AddLine(D2D1::Point2F(x, y));
+            }
+
+            Sink->EndFigure(D2D1_FIGURE_END_OPEN);
+
+            hr = Sink->Close();
+        }
+
+        if (SUCCEEDED(hr))
+        {
+            const auto Rotate = D2D1::Matrix3x2F::Rotation(_State._Rotation, D2D1::Point2F(0.f, 0.f));
+
+            hr = Direct2DFactory::Get()->CreateTransformedGeometry(Geometry.Get(), Rotate * _ScaleTransform * _TranslateTransform, transformedGeometry.GetAddressOf());
+        }
+
+        return hr;
+    }
 }
 
 /// <summary>
@@ -378,87 +468,6 @@ HRESULT oscilloscope_xy_t::CreateStaticContent() noexcept
         hr = _StaticContent->Close();
 
     return hr;
-}
-
-/// <summary>
-/// Creates the path geometry for the signal.
-/// </summary>
-HRESULT oscilloscope_xy_t::CreateSignalGeometry(const audio_chunk & chunk, ComPtr<ID2D1TransformedGeometry> & transformedGeometry) noexcept
-{
-    size_t FrameCount = chunk.get_sample_count(); // get_sample_count() actually returns the number of frames.
-
-    const uint32_t ChannelCount         = chunk.get_channel_count();
-    const uint32_t AvailableChannelMask = chunk.get_channel_config();                                               // Mask containing the channels in the audio chunk.
-    const uint32_t ActiveChannelMask    = _GraphOptions->_ActiveChannelMask;                                        // Mask containing the channels selected by the user.
-    const uint32_t PairedChannelMask    = audio_processor_t::ChannelPairs[(size_t) _GraphOptions->_ChannelPair];    // Mask containing the channels selected by the user as a channel pair.
-
-    const uint32_t ChannelMask = AvailableChannelMask & ActiveChannelMask & PairedChannelMask;
-
-    if ((ChannelCount < 2) || (ChannelMask == 0))
-        return S_FALSE;
-
-    const audio_sample * Frames = chunk.get_data();
-
-    if (_State._ZeroCrossingTrigger && (FrameCount >= 4))
-    {
-        FrameCount /= 2;
-
-        const size_t CrossIndex = FindZeroCrossing(Frames, FrameCount, ChannelCount);
-        
-        Frames += CrossIndex * ChannelCount;
-    }
-
-    if (FrameCount < 2)
-        return S_FALSE;
-
-    const auto ChannelBitL = (uint32_t)        std::countr_zero(ChannelMask);
-    const auto ChannelBitR = (uint32_t) (31u - std::countl_zero(ChannelMask));
-
-    auto ChannelIndexL = (size_t) std::popcount(AvailableChannelMask & ((1u << ChannelBitL) - 1u)); // Index of the channel 1 sample in the audio chunk.
-    auto ChannelIndexR = (size_t) std::popcount(AvailableChannelMask & ((1u << ChannelBitR) - 1u)); // Index of the channel 2 sample in the audio chunk.
-
-    if (_GraphOptions->_SwapChannels)
-        std::swap(ChannelIndexL, ChannelIndexR);
-
-    // Create the signal geometry.
-    {
-        ComPtr<ID2D1PathGeometry> Geometry;
-
-        HRESULT hr = Direct2DFactory::Get()->CreatePathGeometry(Geometry.GetAddressOf());
-
-        if (SUCCEEDED(hr))
-        {
-            ComPtr<ID2D1GeometrySink> Sink;
-
-            hr = Geometry->Open(Sink.GetAddressOf());
-
-            auto x = (FLOAT) std::clamp(Frames[ChannelIndexL] * _State._XInputGain, -1., 1.);
-            auto y = (FLOAT) std::clamp(Frames[ChannelIndexR] * _State._YInputGain, -1., 1.);
-
-            Sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_HOLLOW);
-
-            for (size_t i = ChannelCount; i < FrameCount; i += ChannelCount)
-            {
-                x = (FLOAT) std::clamp(Frames[ChannelIndexL + i] * _State._XInputGain, -1., 1.);
-                y = (FLOAT) std::clamp(Frames[ChannelIndexR + i] * _State._YInputGain, -1., 1.);
-
-                Sink->AddLine(D2D1::Point2F(x, y));
-            }
-
-            Sink->EndFigure(D2D1_FIGURE_END_OPEN);
-
-            hr = Sink->Close();
-        }
-
-        if (SUCCEEDED(hr))
-        {
-            const auto Rotate = D2D1::Matrix3x2F::Rotation(_State._Rotation, D2D1::Point2F(0.f, 0.f));
-
-            hr = Direct2DFactory::Get()->CreateTransformedGeometry(Geometry.Get(), Rotate * _ScaleTransform * _TranslateTransform, transformedGeometry.GetAddressOf());
-        }
-
-        return hr;
-    }
 }
 
 }
