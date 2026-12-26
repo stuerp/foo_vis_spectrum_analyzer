@@ -1,5 +1,5 @@
 
-/** $VER: pch.h (2026.12.25) P. Stuer **/
+/** $VER: pch.h (2026.12.26) P. Stuer **/
 
 #pragma once
 
@@ -43,6 +43,7 @@ using Microsoft::WRL::ComPtr;
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <bit>
 #include <cassert>
 #include <cmath>

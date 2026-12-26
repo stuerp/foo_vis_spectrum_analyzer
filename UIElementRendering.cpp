@@ -1,5 +1,5 @@
 
-/** $VER: UIElementRendering.cpp (2026.12.25) P. Stuer - UIElement methods that run on the render thread. **/
+/** $VER: UIElementRendering.cpp (2026.12.26) P. Stuer - UIElement methods that run on the render thread. **/
 
 #include "pch.h"
 
@@ -427,7 +427,7 @@ void uielement_t::Render() noexcept
 
     _D2DContext->BeginDraw();
 
-    _D2DContext->Clear(); // Required for alpha transparency. Do this once for all graphs. A graph can overlay a background color with a semi-transparent style.
+    _D2DContext->Clear(); // Required for semi-transparent background support. Do this once for all graphs.
 
     for (auto & Item : _Grid)
         Item->Render(_Artwork);
@@ -851,6 +851,8 @@ void uielement_t::DeleteDeviceDependentResources() noexcept
     _DebugBrush.Reset();
 #endif
 
+    _IsComposited = false;
+
     _BackBuffer.Reset();
 
     _RenderContext.ReleaseD3DRenderTarget();
@@ -885,7 +887,7 @@ HRESULT uielement_t::CreateSwapChain(UINT width, UINT height) noexcept
         .BufferCount = 2,
         .Scaling     = DXGI_SCALING_STRETCH,
         .SwapEffect  = DXGIFactory::AllowTearing() ? DXGI_SWAP_EFFECT_FLIP_DISCARD : DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
-        .AlphaMode   = DXGI_ALPHA_MODE_PREMULTIPLIED, // Required for alpha transparency.
+        .AlphaMode   = DXGI_ALPHA_MODE_PREMULTIPLIED, // Required for semi-transparent background support.
         .Flags       = DXGIFactory::AllowTearing() ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0u,
     };
 
@@ -920,6 +922,10 @@ HRESULT uielement_t::CreateSwapChain(UINT width, UINT height) noexcept
 
         if (FAILED(hr))
             return hr;
+
+        _IsComposited = true;
+
+        ::InvalidateRect(m_hWnd, nullptr, TRUE);
     }
 
     return hr;
@@ -997,7 +1003,7 @@ HRESULT uielement_t::CreateBackBuffer() noexcept
     const D2D1_BITMAP_PROPERTIES1 Properties = D2D1::BitmapProperties1
     (
         D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
-        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), // Required for alpha transparency. Otherwise use D2D1_ALPHA_MODE_IGNORE.
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), // Required for semi-transparent background support. Otherwise use D2D1_ALPHA_MODE_IGNORE.
         (FLOAT) _DPI, (FLOAT) _DPI
     );
 

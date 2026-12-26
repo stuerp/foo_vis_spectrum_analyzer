@@ -1,5 +1,5 @@
 
-/** $VER: UIElement.h (2026.12.25) P. Stuer **/
+/** $VER: UIElement.h (2026.12.26) P. Stuer **/
 
 #pragma once
 
@@ -36,7 +36,7 @@ public:
 
     static DWORD GetWndExStyle(DWORD exStyle)
     {
-        return exStyle | WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT; // Required for alpha transparency
+        return exStyle | WS_EX_NOREDIRECTIONBITMAP; // Required for semi-transparent background support when fullscreen.
     }
 
     void OnColorsChanged() noexcept;
@@ -78,6 +78,7 @@ private:
     LRESULT OnCreate(LPCREATESTRUCT cs) noexcept;
     void OnDestroy() noexcept;
     LRESULT OnEraseBackground(CDCHandle dc) noexcept;
+    void OnMove(CPoint) noexcept;
     void OnPaint(CDCHandle dc) noexcept;
     void OnSize(UINT nType, CSize size) noexcept;
 
@@ -98,7 +99,12 @@ private:
 
     LRESULT OnConfigurationChanged(UINT uMsg, WPARAM wParam, LPARAM lParam) noexcept;
 
-private:
+    bool PaintParentBackground(CDCHandle dc, HWND parent, const CRect & rect) noexcept;
+    void TrackBackgroundWindows(HWND parent) noexcept;
+    static LRESULT CALLBACK BackgroundWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data);
+
+    std::vector<HWND> _BackgroundWindows;
+
     #pragma endregion
 
     #pragma region play_callback methods
@@ -148,6 +154,7 @@ private:
         MSG_WM_DESTROY(OnDestroy)
         MSG_WM_ERASEBKGND(OnEraseBackground)
         MSG_WM_PAINT(OnPaint)
+        MSG_WM_MOVE(OnMove)
         MSG_WM_SIZE(OnSize)
 
         MSG_WM_CONTEXTMENU(OnContextMenu)
@@ -238,25 +245,35 @@ protected:
 
     bool _IsVisible      = true; // True if the component is visible.
     bool _IsInitializing = true;
+    bool _IsPopup        = false;
+    bool _IsJSplitter    = false;
+
+    std::atomic_bool _IsComposited = false;
+
+    bool _NeedsUnderlay      = false;
+    bool _IsPaintingUnderlay = false;
+
+    CBitmap _Underlay;
+    CSize   _UnderlaySize { 0, 0 };
 
     event_t _Event;
 
     struct fullscreen_state_t
     {
-        bool IsActive   = false;
+        bool IsActive = false;
 
-        HWND hParent   = NULL;
+        HWND hParent  = NULL;
         DWORD Style   = 0;
         DWORD ExStyle = 0;
-        RECT OldRect { };
+        RECT OldRect  = { };
 
         HMONITOR hMonitor = NULL;
         std::wstring MonitorDeviceName;
 
         bool TransitionActive   = false;
         bool TransitionEntering = false;
-        RECT TransitionStartRect { };
-        RECT TransitionEndRect { };
+        RECT TransitionStartRect = { };
+        RECT TransitionEndRect   = { };
 
         std::chrono::steady_clock::time_point TransitionStartTime { };
     };
@@ -336,7 +353,7 @@ private:
     // Device-independent resources.
     ComPtr<IDWriteTextFormat> _TextFormat;
 
-    // Device-dependent resources.
+    // Device resources.
     ComPtr<ID3D11Device> _D3DDevice;
     ComPtr<ID3D11DeviceContext> _D3DContext;
 
@@ -345,6 +362,7 @@ private:
     ComPtr<ID2D1Device> _D2DDevice;
     ComPtr<ID2D1DeviceContext> _D2DContext;
 
+    // Device-dependent resources.
     ComPtr<IDXGISwapChain1> _SwapChain;
 
     ComPtr<IDCompositionVisual>  _CompositionRoot;
@@ -359,7 +377,7 @@ private:
     render_context_t _RenderContext;
 
     visualisation_stream_v2::ptr _VisualisationStream;
-    bool _IsFrozen { false };   // True if the component should stop rendering.
+    bool _IsFrozen = false; // True if the component should stop rendering.
 
     frame_counter_t _FrameCounter;
     grid_t _Grid;

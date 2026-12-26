@@ -1,5 +1,5 @@
 
-/** $VER: CUIElement.cpp (2026.03.22) P. Stuer **/
+/** $VER: CUIElement.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -36,6 +36,10 @@ cui_element_t::~cui_element_t() noexcept
 /// </summary>
 HWND cui_element_t::create_or_transfer_window(HWND hParent, const window_host_ptr & newHost, const ui_helpers::window_position_t & position)
 {
+    static constexpr GUID JSplitterHost = { 0x4cd6d8a3, 0xf5d8, 0x4981, { 0x90, 0x0a, 0x54, 0x30, 0x13, 0x8c, 0xf4, 0x5b } };
+
+    _IsJSplitter = (newHost->get_host_guid() == JSplitterHost);
+
     if (*this == nullptr)
     {
         _Host = newHost;
@@ -57,6 +61,8 @@ HWND cui_element_t::create_or_transfer_window(HWND hParent, const window_host_pt
         _Host = newHost;
 
         SetWindowPos(NULL, position.x, position.y, (int) position.cx, (int) position.cy, SWP_NOZORDER);
+
+        Invalidate(TRUE);
     }
 
     cui_color_client_t::Register(this);

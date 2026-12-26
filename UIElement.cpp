@@ -1,5 +1,5 @@
 
-/** $VER: UIElement.cpp (2026.12.25) P. Stuer - UIElement methods that run on the UI thread. **/
+/** $VER: UIElement.cpp (2026.12.26) P. Stuer - UIElement methods that run on the UI thread. **/
 
 #include "pch.h"
 
@@ -42,7 +42,7 @@ CWndClassInfo & uielement_t::GetWndClassInfo()
             NULL, // Instance,
             NULL, // Icon
             NULL, // Cursor
-            NULL, // No background class brush. Required for alpha transparency.
+            NULL, // No background class brush. Required for semi-transparent background support.
             NULL, // Menu
             TEXT(STR_WINDOW_CLASS_NAME), // Class name
             NULL // Small Icon
@@ -139,6 +139,8 @@ void uielement_t::OnDestroy() noexcept
 {
     StopRenderer();
 
+    TrackBackgroundWindows(nullptr);
+
     {
         msc::lock_t Lock(_CriticalSection);
 
@@ -163,7 +165,187 @@ void uielement_t::OnDestroy() noexcept
 /// </summary>
 LRESULT uielement_t::OnEraseBackground(CDCHandle hDC) noexcept
 {
-    return 1; // Prevent GDI from erasing the background. Required for alpha transparency.
+    if (_IsPaintingUnderlay || hDC.IsNull())
+        return 1;
+
+    if (!_IsComposited)
+    {
+        TrackBackgroundWindows(nullptr);
+
+        return 1;
+    }
+
+    CRect Rect;
+
+    if (!GetClientRect(&Rect) || Rect.IsRectEmpty())
+        return 1;
+
+    const HWND Parent = ::GetAncestor(m_hWnd, GA_PARENT);
+
+    if (!_NeedsUnderlay || _FullScreen.IsActive || _IsPopup || !(GetStyle() & WS_CHILD) || !Parent || Parent == ::GetDesktopWindow() || ::GetWindowThreadProcessId(Parent, nullptr) != ::GetCurrentThreadId())
+    {
+        TrackBackgroundWindows(nullptr);
+
+        if (!_Underlay.IsNull())
+        {
+            _Underlay.DeleteObject();
+
+            hDC.FillSolidRect(Rect, RGB(0, 0, 0));
+        }
+
+        return 1;
+    }
+
+    if (_IsJSplitter || !_BackgroundWindows.empty())
+        TrackBackgroundWindows(_IsJSplitter ? Parent : nullptr);
+
+    _IsPaintingUnderlay = true;
+
+    if (!PaintParentBackground(hDC, Parent, Rect))
+        hDC.FillSolidRect(Rect, RGB(0, 0, 0));
+
+    _IsPaintingUnderlay = false;
+
+    return 1;
+}
+
+/// <summary>
+/// Tracks the ancestors that paint JSplitter's background. FPrism sends its own erase requests.
+/// </summary>
+void uielement_t::TrackBackgroundWindows(HWND parent) noexcept
+{
+    std::vector<HWND> Windows;
+
+    while (parent && parent != ::GetDesktopWindow() && ::GetWindowThreadProcessId(parent, nullptr) == ::GetCurrentThreadId())
+    {
+        Windows.push_back(parent);
+
+        if (!(::GetWindowLongPtrW(parent, GWL_STYLE) & WS_CHILD))
+            break;
+
+        parent = ::GetAncestor(parent, GA_PARENT);
+    }
+
+    if (Windows == _BackgroundWindows)
+        return;
+
+    const auto Id = (UINT_PTR) m_hWnd;
+
+    for (HWND Window : _BackgroundWindows)
+        ::RemoveWindowSubclass(Window, BackgroundWindowProc, Id);
+
+    _BackgroundWindows.clear();
+
+    for (HWND Window : Windows)
+    {
+        if (::SetWindowSubclass(Window, BackgroundWindowProc, Id, 0))
+            _BackgroundWindows.push_back(Window);
+        else
+            Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to monitor JSplitter background changes.");
+    }
+}
+
+/// <summary>
+/// Invalidates the panel after an ancestor moves or repaints its background.
+/// </summary>
+LRESULT CALLBACK uielement_t::BackgroundWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR)
+{
+    if (message == WM_NCDESTROY)
+        ::RemoveWindowSubclass(window, BackgroundWindowProc, id);
+
+    RECT Update { };
+
+    const bool IsPaint = (message == WM_PAINT && !wp && ::GetUpdateRect(window, &Update, FALSE));
+    const bool IsMove  = (message == WM_WINDOWPOSCHANGED && (((const WINDOWPOS *) lp)->flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE));
+
+    const LRESULT Result = ::DefSubclassProc(window, message, wp, lp);
+
+    if (!IsPaint && !IsMove)
+        return Result;
+
+    // The host may have destroyed or transferred the panel while processing the message.
+    const HWND Panel = (HWND) id;
+
+    DWORD_PTR Data { };
+
+    if (!::GetWindowSubclass(window, BackgroundWindowProc, id, &Data) || !::IsChild(window, Panel) || !::IsWindowVisible(Panel))
+        return Result;
+
+    if (IsPaint)
+    {
+        RECT Client { };
+
+        ::MapWindowPoints(window, Panel, (POINT *) &Update, 2);
+
+        if (!::GetClientRect(Panel, &Client) || !::IntersectRect(&Update, &Update, &Client))
+            return Result;
+    }
+
+    ::InvalidateRect(Panel, IsPaint ? &Update : nullptr, TRUE);
+
+    return Result;
+}
+
+/// <summary>
+/// Paints the host background beneath the DirectComposition visual.
+/// </summary>
+bool uielement_t::PaintParentBackground(CDCHandle dc, HWND parent, const CRect & rect) noexcept
+{
+    CDC Memory;
+
+    if (!Memory.CreateCompatibleDC(dc))
+        return false;
+
+    if (_Underlay.IsNull() || _UnderlaySize != rect.Size())
+    {
+        if (!_Underlay.IsNull())
+            _Underlay.DeleteObject();
+
+        if (!_Underlay.CreateCompatibleBitmap(dc, rect.Width(), rect.Height()))
+            return false;
+
+        _UnderlaySize = rect.Size();
+    }
+
+    // A memory DC lets the host paint even when it clips child windows. Only reuse the bitmap allocation, not its contents: the host may be animating.
+    const HBITMAP Previous = Memory.SelectBitmap(_Underlay);
+
+    if (!Previous)
+        return false;
+
+    Memory.FillSolidRect(rect, RGB(0, 0, 0));
+
+    POINT Origin { };
+
+    ::MapWindowPoints(m_hWnd, parent, &Origin, 1);
+
+    const int IsSaved = Memory.SaveDC();
+    bool IsPainted    = false;
+
+    if (IsSaved)
+    {
+        if (::SetWindowOrgEx(Memory, Origin.x, Origin.y, nullptr))
+            IsPainted = (::SendMessageW(parent, WM_ERASEBKGND, (WPARAM) Memory.m_hDC, 0) != 0);
+
+        if (!Memory.RestoreDC(IsSaved))
+            IsPainted = false;
+    }
+
+    if (IsPainted)
+        IsPainted = (dc.BitBlt(0, 0, rect.Width(), rect.Height(), Memory, 0, 0, SRCCOPY) != FALSE);
+
+    Memory.SelectBitmap(Previous);
+
+    return IsPainted;
+}
+
+/// <summary>
+/// Handles the WM_MOVE message.
+/// </summary>
+void uielement_t::OnMove(CPoint) noexcept
+{
+    if (_IsComposited && _NeedsUnderlay)
+        Invalidate(TRUE);
 }
 
 /// <summary>
@@ -171,7 +353,9 @@ LRESULT uielement_t::OnEraseBackground(CDCHandle hDC) noexcept
 /// </summary>
 void uielement_t::OnPaint(CDCHandle hDC) noexcept
 {
-    ValidateRect(nullptr); // Prevent any further WM_PAINT messages.
+//  ValidateRect(nullptr); // Prevent any further WM_PAINT messages.
+    // `BeginPaint()` delivers pending erases without driving the renderer on the UI thread.
+    CPaintDC Paint(m_hWnd);
 }
 
 /// <summary>
@@ -634,6 +818,22 @@ void uielement_t::UpdateState(ConfigurationChanges configurationChanges) noexcep
 {
     assert(fb2k::is_main_thread());
 
+    const bool NeedsUnderlay = std::any_of(_UIState._GraphOptions.begin(), _UIState._GraphOptions.end(), [this](auto & Options)
+    {
+        auto & Styles = Options._UseLocalStyles ? Options._StyleManager : _UIState._StyleManager;
+
+        const auto * Background = Styles.GetStyle(VisualElement::GraphBackground);
+
+        return (!Background->IsEnabled() || (Background->_Opacity < 1.f) || (Background->_ColorSource == ColorSource::Gradient) || ((Background->_ColorSource == ColorSource::Solid) && (Background->_CustomColor.a < 1.f)));
+    });
+
+    if (_NeedsUnderlay != NeedsUnderlay)
+    {
+        _NeedsUnderlay = NeedsUnderlay;
+
+        Invalidate(TRUE);
+    }
+
     if (configurationChanges == ConfigurationChanges::All)
     {
         DeleteTrackingToolTip();
@@ -713,7 +913,6 @@ void uielement_t::UpdateState(ConfigurationChanges configurationChanges) noexcep
 
         AddTools();
     }
-
 
     if (configurationChanges & ConfigurationChanges::Renderer)
         _ToolTipControl.Activate(_RenderState._ShowToolTipsAlways);

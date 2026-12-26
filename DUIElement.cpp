@@ -1,5 +1,5 @@
 
-/** $VER: DUIElement.cpp (2026.11.04) P. Stuer **/
+/** $VER: DUIElement.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -60,6 +60,13 @@ GUID dui_element_t::g_get_subclass()
 /// </summary>
 void dui_element_t::initialize_window(HWND p_parent)
 {
+    wchar_t ClassName[256] { };
+
+    ::GetClassNameW(p_parent, ClassName, _countof(ClassName));
+
+    _IsJSplitter = (::wcscmp(ClassName, L"jsplitter_panel_container") == 0);
+    _IsPopup     = (::wcscmp(ClassName, L"{483DF8E3-09E3-40d2-BEB8-67284CE3559F}") == 0);
+
     const DWORD Style = 0;
     const DWORD ExStyle = 0;
 

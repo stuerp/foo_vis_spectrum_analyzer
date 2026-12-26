@@ -102,8 +102,9 @@ To create the component first build the x86 configuration and next the x64 confi
 
 v0.15.0.0-alpha4, 2026-xx-xx
 
+- Improved: Semi-transparent background handling thanks to code contributed by [Oops](https://hydrogenaudio.org/index.php?action=profile;u=160042).
 - Improved: The alternate fullscreen animation is now performed with DirectComposition.
-- Improved: With the Oscilloscope and Goniometer afterglow does no longer leave a ghost image.
+- Fixed: The Oscilloscope and Goniometer afterglow no longer builds up a ghost image.
 
 You can read the full history [here](docs/History.md).
 

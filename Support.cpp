@@ -1,5 +1,5 @@
 
-/** $VER: Support.cpp (2026.11.08) P. Stuer **/
+/** $VER: Support.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -41,7 +41,7 @@ HRESULT GetDPI(HWND hWnd, UINT & dpi) noexcept
 
     auto Module = module_t(L"user32.dll");
 
-#ifdef _DEBUG
+#if defined(_DEBUG) && defined(_WIN64)
     ExamineDPIAwarenessContext(Module, hWnd);
 #endif
 
