@@ -1,5 +1,5 @@
 
-/** $VER: EyeCandyPage.cpp (2026.11.05) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: EyeCandyPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 

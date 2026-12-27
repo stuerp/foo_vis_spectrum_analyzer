@@ -7,8 +7,6 @@
 
 #include "Page.h"
 
-#include <unordered_set>
-
 class frequencies_page_t : public page_t
 {
 public:
@@ -34,6 +32,6 @@ public:
 private:
     void InitializeControls() noexcept override final;
     void UpdateControls() noexcept override final;
+
     bool CommitEdit(int id) noexcept override final;
-    void TerminateControls() noexcept override final;
 };

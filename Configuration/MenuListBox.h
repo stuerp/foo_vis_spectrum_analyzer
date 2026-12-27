@@ -1,5 +1,5 @@
 
-/** $VER: MenuListBox.h (2026.02.21) P. Stuer - Implements a list box acts like a menu using WTL. **/
+/** $VER: MenuListBox.h (2026.12.27) P. Stuer - Implements a list box acts like a menu using WTL. **/
 
 #pragma once
 
@@ -24,7 +24,7 @@ public:
     menu_list_box_t & operator=(const menu_list_box_t &) = delete;
     menu_list_box_t & operator=(menu_list_box_t &&) = delete;
 
-    virtual ~menu_list_box_t() = default;
+    ~menu_list_box_t() override = default;
 
     void Initialize(HWND hWnd) noexcept;
     void Terminate() noexcept;

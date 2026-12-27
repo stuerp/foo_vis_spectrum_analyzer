@@ -1,5 +1,5 @@
 
-/** $VER: StylesPage.cpp (2026.11.08) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: StylesPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -11,12 +11,43 @@
 #include "Gradient.h"
 
 #include <Toggle.h>
+#include <cmath>
+#include <cstdint>
 
 namespace
 {
+    // Returns true if the specified color index is valid.
     static inline bool IsValidColorIndex(int colorIndex, size_t colorCount) noexcept
     {
         return (colorIndex >= 0) && ((size_t) colorIndex < colorCount);
+    }
+
+    // Clamps a gradient stop position between its neighboring stops.
+    template <typename T> static bool ClampGradientStopPosition(const std::vector<T> & Stops, int Index, FLOAT Position, FLOAT & ClampedPosition) noexcept
+    {
+        if (!IsValidColorIndex(Index, Stops.size()) || !std::isfinite(Position))
+            return false;
+
+        const FLOAT MinPosition = (Index > 0)                         ? Stops[(size_t) Index - 1].position : 0.f;
+        const FLOAT MaxPosition = ((size_t) Index + 1 < Stops.size()) ? Stops[(size_t) Index + 1].position : 1.f;
+
+        if (!std::isfinite(MinPosition) || !std::isfinite(MaxPosition) || (MinPosition < 0.f) || (MaxPosition > 1.f) || (MinPosition > MaxPosition))
+            return false;
+
+        ClampedPosition = std::clamp(Position, MinPosition, MaxPosition);
+        return true;
+    }
+
+    // Convert to a custom color scheme if necessary.
+    static bool EnsureCustomColorScheme(style_t & style) noexcept
+    {
+        if (style._ColorScheme == ColorScheme::Custom)
+            return false;
+
+        style._ColorScheme    = ColorScheme::Custom;
+        style._CustomGradient = gradient_t::ConvertFormat(style.CurrentGradientStops);
+
+        return true;
     }
 }
 
@@ -79,9 +110,7 @@ void styles_page_t::InitializeControls() noexcept
 {
     _StyleManager = &_State->_StyleManager;
 
-    {
-        InitializeStyles();
-    }
+    InitializeStyles();
 
     {
         CComboBox w(GetDlgItem(IDC_SCOPE));
@@ -144,7 +173,7 @@ void styles_page_t::InitializeControls() noexcept
         _GradientButton.Initialize(GetDlgItem(IDC_GRADIENT));
         _ColorListBox  .Initialize(GetDlgItem(IDC_GRADIENT_COLORS));
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_POSITION)); _NumericEdits.push_back(ne);
+        InitializeNumericEdit(IDC_POSITION, (int64_t) 0);
     }
 
     {
@@ -155,13 +184,8 @@ void styles_page_t::InitializeControls() noexcept
             { 3, 10 },
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_OPACITY)); _NumericEdits.push_back(ne);
-
-        CUpDownCtrl w(GetDlgItem(IDC_OPACITY_SPIN));
-
-        w.SetRange32((int) (MinOpacity * 100.f), (int) (MaxOpacity * 100.f));
-        w.SetPos32(0);
-        w.SetAccel(_countof(Accel), Accel);
+        InitializeNumericEdit(IDC_OPACITY, (int64_t) 0);
+        InitializeSpinControl(IDC_OPACITY_SPIN, 0, (int) std::lround(MinOpacity * 100.f), (int) std::lround(MaxOpacity * 100.f), Accel, std::size(Accel));
     }
 
     {
@@ -171,16 +195,12 @@ void styles_page_t::InitializeControls() noexcept
             { 2, 5 }, //  0.5
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_THICKNESS)); _NumericEdits.push_back(ne);
-
-        CUpDownCtrl w(GetDlgItem(IDC_THICKNESS_SPIN));
-
-        w.SetRange32((int) (MinThickness * 10.), (int) (MaxThickness * 10.));
-        w.SetAccel(_countof(Accel), Accel);
+        InitializeNumericEdit(IDC_THICKNESS, 0., 0, 1);
+        InitializeSpinControl(IDC_THICKNESS_SPIN, 0, (int) std::lround(MinThickness * 10.), (int) std::lround(MaxThickness * 10.), Accel, std::size(Accel));
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FONT_SIZE)); _NumericEdits.push_back(ne);
+        InitializeNumericEdit(IDC_FONT_SIZE, 0., 0, 1);
     }
 
     {
@@ -193,6 +213,11 @@ void styles_page_t::InitializeControls() noexcept
     }
 
     UpdateControls();
+
+    _DirtyEdits.clear();
+
+    _PendingPositionStyle = nullptr;
+    _PendingPositionIndex = -1;
 }
 
 /// <summary>
@@ -200,9 +225,18 @@ void styles_page_t::InitializeControls() noexcept
 /// </summary>
 void styles_page_t::TerminateControls() noexcept
 {
+    _DirtyEdits.clear();
+
+    _PendingPositionStyle = nullptr;
+    _PendingPositionIndex = -1;
+
+    for (auto & Iter : _NumericEdits)
+        Iter->Terminate();
+
+    _NumericEdits.clear();
+
     _GradientButton.Terminate();
     _ColorListBox.Terminate();
-
     _ColorButton.Terminate();
 }
 
@@ -213,6 +247,8 @@ void styles_page_t::OnSelectionChanged(UINT notificationCode, int id, CWindow wi
 {
     if (_State == nullptr)
         return;
+
+    CommitPendingEdits();
 
     auto ChangedSettings = ConfigurationChanges::All;
 
@@ -238,6 +274,9 @@ void styles_page_t::OnSelectionChanged(UINT notificationCode, int id, CWindow wi
 
         case IDC_SCOPE:
         {
+            if ((SelectedIndex < 0) || ((SelectedIndex > 0) && ((size_t) SelectedIndex > _State->_GraphOptions.size())))
+                return;
+
             _StyleManager = (SelectedIndex == 0) ? &_State->_StyleManager : &_State->_GraphOptions[(size_t) SelectedIndex - 1]._StyleManager;
 
             UpdateControls();
@@ -292,7 +331,7 @@ void styles_page_t::OnSelectionChanged(UINT notificationCode, int id, CWindow wi
             {
                 const auto & cgs = Style->CurrentGradientStops[(size_t) SelectedColor];
 
-                const auto Position = (int64_t) (cgs.position * 100.f);
+                const auto Position = (int64_t) std::lround(cgs.position * 100.f);
 
                 SetNumericEdit(IDC_POSITION, Position);
             }
@@ -300,7 +339,7 @@ void styles_page_t::OnSelectionChanged(UINT notificationCode, int id, CWindow wi
             // Enable the gradient controls as necessary.
             {
                 const bool HasSelection        = (SelectedColor != LB_ERR);                     // Add and Remove are only enabled when a color is selected.
-                const bool HasMoreThanOneColor = (Style->_CustomGradient.size() > 1);           // Remove and Reverse are only enabled when there is more than 1 color.
+                const bool HasMoreThanOneColor = (Style->CurrentGradientStops.size() > 1);           // Remove and Reverse are only enabled when there is more than 1 color.
                 const bool IsArtworkScheme     = (Style->_ColorScheme == ColorScheme::Artwork);
 
                 GetDlgItem(IDC_ADD)     .EnableWindow(HasSelection &&                        !IsArtworkScheme);
@@ -318,7 +357,7 @@ void styles_page_t::OnSelectionChanged(UINT notificationCode, int id, CWindow wi
 
                 GetDlgItem(IDC_GRADIENT_COLOR_SOURCE).EnableWindow(IsCustomScheme);
 
-                if (IsCustomScheme)
+                if (IsCustomScheme && IsValidColorIndex(SelectedColor, Style->_CustomGradient.size()))
                 {
                     const auto & cgs = Style->_CustomGradient[(size_t) SelectedColor];
 
@@ -382,141 +421,57 @@ void styles_page_t::OnSelectionChanged(UINT notificationCode, int id, CWindow wi
 /// </summary>
 void styles_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
 {
-    if ((_State == nullptr) || _IgnoreNotifications || (code != EN_CHANGE))
+    if ((_State == nullptr) || _IgnoreNotifications || (code != EN_CHANGE) || _ActiveStyles.empty())
         return;
 
-    auto ChangedSettings = ConfigurationChanges::All;
+    if (id == IDC_FONT_NAME)
+    {
+        WCHAR Text[MAX_PATH] = { };
 
-    WCHAR Text[MAX_PATH] = { };
+        GetDlgItemTextW(id, Text, _countof(Text));
 
-    GetDlgItemTextW(id, Text, _countof(Text));
+        auto * Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
 
-    style_t * const Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
+        if (SetProperty(Style->_FontName, std::wstring(Text)))
+            NotifyParent(ConfigurationChanges::All);
+
+        return;
+    }
 
     switch (id)
     {
-        default:
-            return;
-
-        // Gradient color position
         case IDC_POSITION:
         {
-            auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+            // Capture the original stop before listbox selection changes.
+            if (_DirtyEdits.find(id) == _DirtyEdits.end())
             {
-                // Convert to a custom color scheme if necessary.
-                if (Style->_ColorScheme != ColorScheme::Custom)
-                {
-                    Style->_ColorScheme    = ColorScheme::Custom;
-                    Style->_CustomGradient = gradient_t::ConvertFormat(Style->CurrentGradientStops);
-
-                    ((CComboBox) GetDlgItem(IDC_COLOR_SCHEME)).SetCurSel((int) Style->_ColorScheme);
-                }
-
-                {
-                    const auto SelectedColor = _ColorListBox.GetCurSel();
-
-                    if (!IsValidColorIndex(SelectedColor, Style->_CustomGradient.size()))
-                        return;
-
-                    auto & cgs = Style->_CustomGradient[(size_t) SelectedColor];
-
-                    // Update the position of the selected gradient stop.
-                    {
-                        const int NewPosition = std::clamp(::_wtoi(Text), 0, 100);
-
-                        if ((int) (cgs.position * 100.f) == NewPosition)
-                            return;
-
-                        cgs.position = (FLOAT) NewPosition / 100.f;
-                    }
-
-                    Style->CurrentGradientStops = gradient_t::ConvertFormat(Style->_CustomGradient);
-                }
-
-                // Update the gradient control.
-                _GradientButton.SetGradientStops(Style->CurrentGradientStops);
-
-                ChangedSettings = ConfigurationChanges::Layout;
+                _PendingPositionStyle = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
+                _PendingPositionIndex = _ColorListBox.GetCurSel();
             }
+
+            _DirtyEdits.insert(id);
             break;
         }
 
         case IDC_OPACITY:
-        {
-            if (!SetProperty(Style->_Opacity, (FLOAT) std::clamp(::_wtof(Text) / 100.f, MinOpacity, MaxOpacity)))
-                return;
-
-            break;
-        }
-
         case IDC_THICKNESS:
-        {
-            if (!SetProperty(Style->_Thickness, (FLOAT) std::clamp(::_wtof(Text), MinThickness, MaxThickness)))
-                return;
-
-            break;
-        }
-
-        case IDC_FONT_NAME:
-        {
-            if (!SetProperty(Style->_FontName, Text))
-                return;
-
-            break;
-        }
-
         case IDC_FONT_SIZE:
         {
-            if (!SetProperty(Style->_FontSize, (FLOAT) std::clamp(::_wtof(Text), MinFontSize, MaxFontSize)))
-                return;
-
+            _DirtyEdits.insert(id);
             break;
         }
     }
-
-    NotifyParent(ChangedSettings);
 }
 
 /// <summary>
-/// Handles the notification when a control loses focus.
+/// Commits a numeric edit when focus is lost.
 /// </summary>
 void styles_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 {
     if ((_State == nullptr) || _IgnoreNotifications)
         return;
 
-    auto ChangedSettings = ConfigurationChanges::All;
-
-    switch (id)
-    {
-        default:
-            return;
-
-        case IDC_OPACITY:
-        {
-            SetNumericEdit(id, (int64_t) (_StyleManager->GetStyle(_ActiveStyles[_SelectedStyle])->_Opacity * 100.f));
-            break;
-        }
-
-        case IDC_THICKNESS:
-        {
-            SetNumericEdit(id, _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle])->_Thickness, 0, 1);
-            break;
-        }
-
-        case IDC_FONT_NAME:
-        {
-            break;
-        }
-
-        case IDC_FONT_SIZE:
-        {
-            SetNumericEdit(id, _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle])->_FontSize, 0, 1);
-            break;
-        }
-    }
-
-    NotifyParent(ChangedSettings);
+    CommitEdit(id);
 }
 
 /// <summary>
@@ -526,6 +481,8 @@ void styles_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 {
     if (_State == nullptr)
         return;
+
+    CommitPendingEdits();
 
     auto ChangedSettings = ConfigurationChanges::All;
 
@@ -537,35 +494,36 @@ void styles_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
         case IDC_ADD:
         {
             style_t * const Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
+            const int SelectedColor = _ColorListBox.GetCurSel();
 
-            // Convert to a custom color scheme if necessary.
-            if (Style->_ColorScheme != ColorScheme::Custom)
+            if (!IsValidColorIndex(SelectedColor, Style->CurrentGradientStops.size()))
+                return;
+
+            auto Color = Style->CurrentGradientStops[(size_t) SelectedColor].color;
+
             {
-                Style->_ColorScheme    = ColorScheme::Custom;
-                Style->_CustomGradient = gradient_t::ConvertFormat(Style->CurrentGradientStops);
-            }
+                color_dialog_t cd;
 
-            {
-                const auto SelectedColor = _ColorListBox.GetCurSel();
-
-                if (!IsValidColorIndex(SelectedColor, Style->_CustomGradient.size()))
+                if (!cd.SelectColor(m_hWnd, Color))
                     return;
-
-                auto Color = Style->_CustomGradient[(size_t) SelectedColor].color;
-
-                {
-                    color_dialog_t cd;
-
-                    if (!cd.SelectColor(m_hWnd, Color))
-                        return;
-                }
-
-                Style->_CustomGradient.insert(Style->_CustomGradient.begin() + SelectedColor + 1, { { 0.f, Color }, GradientStopSource::Solid, 0 });
-            
-                UpdateGradientStopPositons(Style->_CustomGradient, (size_t) (SelectedColor + 1));
             }
+
+            EnsureCustomColorScheme(*Style);
+
+            if (!IsValidColorIndex(SelectedColor, Style->_CustomGradient.size()))
+                return;
+
+            Style->_CustomGradient.insert(Style->_CustomGradient.begin() + SelectedColor + 1, { { 0.f, Color }, GradientStopSource::Solid, 0 });
+
+            UpdateGradientStopPositons(Style->_CustomGradient, (size_t) (SelectedColor + 1));
+
+            Style->CurrentGradientStops = gradient_t::ConvertFormat(Style->_CustomGradient);
 
             UpdateColorControls();
+
+            _ColorListBox.SetCurSel(SelectedColor + 1);
+
+            OnSelectionChanged(0, IDC_GRADIENT_COLORS, GetDlgItem(IDC_GRADIENT_COLORS));
 
             ChangedSettings = ConfigurationChanges::Layout;
             break;
@@ -573,31 +531,28 @@ void styles_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
         case IDC_REMOVE:
         {
-            // Don't remove the last color.
-            if (_ColorListBox.GetCount() == 1)
+            style_t * const Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
+            const int SelectedColor = _ColorListBox.GetCurSel();
+
+            if ((Style->CurrentGradientStops.size() <= 1) || !IsValidColorIndex(SelectedColor, Style->CurrentGradientStops.size()))
                 return;
 
-            style_t * const Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
+            EnsureCustomColorScheme(*Style);
 
-            // Convert to a custom color scheme if necessary.
-            if (Style->_ColorScheme != ColorScheme::Custom)
-            {
-                Style->_ColorScheme    = ColorScheme::Custom;
-                Style->_CustomGradient = gradient_t::ConvertFormat(Style->CurrentGradientStops);
-            }
+            if (!IsValidColorIndex(SelectedColor, Style->_CustomGradient.size()))
+                return;
 
-            {
-                const auto SelectedColor = _ColorListBox.GetCurSel();
+            Style->_CustomGradient.erase(Style->_CustomGradient.begin() + SelectedColor);
 
-                if (!IsValidColorIndex(SelectedColor, Style->_CustomGradient.size()))
-                    return;
+            UpdateGradientStopPositons(Style->_CustomGradient, (size_t) (SelectedColor + 1));
 
-                Style->_CustomGradient.erase(Style->_CustomGradient.begin() + SelectedColor);
-
-                UpdateGradientStopPositons(Style->_CustomGradient, (size_t) (SelectedColor + 1));
-            }
+            Style->CurrentGradientStops = gradient_t::ConvertFormat(Style->_CustomGradient);
 
             UpdateColorControls();
+
+            _ColorListBox.SetCurSel(std::min(SelectedColor, (int) Style->_CustomGradient.size() - 1));
+
+            OnSelectionChanged(0, IDC_GRADIENT_COLORS, GetDlgItem(IDC_GRADIENT_COLORS));
 
             ChangedSettings = ConfigurationChanges::Layout;
             break;
@@ -607,12 +562,9 @@ void styles_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
         {
             style_t * const Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
 
-            // Convert to a custom color scheme if necessary.
-            if (Style->_ColorScheme != ColorScheme::Custom)
-            {
-                Style->_ColorScheme    = ColorScheme::Custom;
-                Style->_CustomGradient = gradient_t::ConvertFormat(Style->CurrentGradientStops);
-            }
+            const int SelectedColor = _ColorListBox.GetCurSel();
+
+            EnsureCustomColorScheme(*Style);
 
             {
                 std::reverse(Style->_CustomGradient.begin(), Style->_CustomGradient.end());
@@ -621,7 +573,15 @@ void styles_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
                     gs.position = 1.f - gs.position;
             }
 
+            Style->CurrentGradientStops = gradient_t::ConvertFormat(Style->_CustomGradient);
+
             UpdateColorControls();
+
+            if (IsValidColorIndex(SelectedColor, Style->_CustomGradient.size()))
+            {
+                _ColorListBox.SetCurSel((int) Style->_CustomGradient.size() - SelectedColor - 1);
+                OnSelectionChanged(0, IDC_GRADIENT_COLORS, GetDlgItem(IDC_GRADIENT_COLORS));
+            }
 
             ChangedSettings = ConfigurationChanges::Layout;
             break;
@@ -631,17 +591,9 @@ void styles_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
         {
             style_t * const Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
 
-            // Convert to a custom color scheme if necessary.
-            if (Style->_ColorScheme != ColorScheme::Custom)
-            {
-                Style->_ColorScheme    = ColorScheme::Custom;
-                Style->_CustomGradient = gradient_t::ConvertFormat(Style->CurrentGradientStops);
-            }
+            EnsureCustomColorScheme(*Style);
 
-            {
-                UpdateGradientStopPositons(Style->_CustomGradient, ~(size_t) 0);
-            }
-
+            UpdateGradientStopPositons(Style->_CustomGradient, ~(size_t) 0);
             UpdateColorControls();
 
             ChangedSettings = ConfigurationChanges::Layout;
@@ -736,44 +688,59 @@ void styles_page_t::OnDoubleClick(UINT code, int id, CWindow) noexcept
 /// </summary>
 LRESULT styles_page_t::OnDeltaPos(LPNMHDR nmh) noexcept
 {
-    if (_State == nullptr)
-        return -1;
+    if ((_State == nullptr) || _ActiveStyles.empty())
+        return 1;
+
+    {
+        int EditId = 0;
+
+        switch (nmh->idFrom)
+        {
+            case IDC_OPACITY_SPIN:   EditId = IDC_OPACITY; break;
+            case IDC_THICKNESS_SPIN: EditId = IDC_THICKNESS; break;
+            default:                 return 1;
+        }
+
+        CommitEdit(EditId);
+    }
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+
+    auto * Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
 
     auto ChangedSettings = ConfigurationChanges::All;
-
     auto nmud = (LPNMUPDOWN) nmh;
+    int Position = nmud->iPos;
+    bool HasChanged = false;
 
     switch (nmh->idFrom)
     {
-        default:
-            return -1;
-
         case IDC_OPACITY_SPIN:
         {
-            style_t * const Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
+            Position = CalculateSpinPosition((int64_t) std::lround(Style->_Opacity * 100.f), (int64_t) std::lround(MinOpacity * 100.f), (int64_t) std::lround(MaxOpacity * 100.f), nmud->iDelta);
+            HasChanged = SetProperty(Style->_Opacity, (FLOAT) Position / 100.f);
 
-            if (!SetProperty(Style->_Opacity, (FLOAT) ClampNewSpinPosition(nmud, MinOpacity, MaxOpacity, 100.)))
-                return -1;
-
-            SetNumericEdit(IDC_OPACITY, (int64_t) (Style->_Opacity * 100.f));
+            SetNumericEdit(IDC_OPACITY, (int64_t) Position);
             break;
         }
 
         case IDC_THICKNESS_SPIN:
         {
-            style_t * const Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
-
-            if (!SetProperty(Style->_Thickness, (FLOAT) ClampNewSpinPosition(nmud, MinThickness, MaxThickness, 10.)))
-                return -1;
+            Position = CalculateSpinPosition((int64_t) std::lround(Style->_Thickness * 10.f), (int64_t) std::lround(MinThickness * 10.), (int64_t) std::lround(MaxThickness * 10.), nmud->iDelta);
+            HasChanged = SetProperty(Style->_Thickness, (FLOAT) Position / 10.f);
 
             SetNumericEdit(IDC_THICKNESS, Style->_Thickness, 0, 1);
             break;
         }
     }
 
-    NotifyParent(ChangedSettings);
+    // Keep the spinner and buddy edit synchronized without a second default increment.
+    CUpDownCtrl(nmud->hdr.hwndFrom).SetPos32(Position);
 
-    return 0;
+    if (HasChanged)
+        NotifyParent(ChangedSettings);
+
+    return 1;
 }
 
 /// <summary>
@@ -781,8 +748,10 @@ LRESULT styles_page_t::OnDeltaPos(LPNMHDR nmh) noexcept
 /// </summary>
 LRESULT styles_page_t::OnChanged(LPNMHDR nmhd) noexcept
 {
-    if (_State == nullptr)
+    if ((_State == nullptr) || _IgnoreNotifications)
         return -1;
+
+    CommitPendingEdits();
 
     auto ChangedSettings = ConfigurationChanges::All;
 
@@ -805,16 +774,23 @@ LRESULT styles_page_t::OnChanged(LPNMHDR nmhd) noexcept
                     return 0;
             }
 
-            Style->_ColorScheme = ColorScheme::Custom;
-
             if (Style->_ColorSource != ColorSource::Gradient)
             {
                 // Initialize the custom gradient with the current colors.
                 Style->CurrentGradientStops = gradient_t::CreateGradientStops(Colors);
-                Style->_CustomGradient       = gradient_t::ConvertFormat(Style->CurrentGradientStops);
+                Style->_ColorScheme         = ColorScheme::Custom;
+                Style->_CustomGradient      = gradient_t::ConvertFormat(Style->CurrentGradientStops);
             }
             else
             {
+                // A color change must not alter the number or positions of gradient stops.
+                if (Colors.size() != Style->CurrentGradientStops.size())
+                {
+                    UpdateColorControls();
+                    return 0;
+                }
+
+                Style->_ColorScheme    = ColorScheme::Custom;
                 Style->_CustomGradient = gradient_t::ConvertFormat(Style->CurrentGradientStops);
 
                 // Update the custom gradient with the current colors.
@@ -856,45 +832,44 @@ LRESULT styles_page_t::OnChanged(LPNMHDR nmhd) noexcept
 /// </summary>
 LRESULT styles_page_t::OnPositionChanging(LPNMHDR nmh) noexcept
 {
+    CommitPendingEdits();
+
     style_t * const Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
-    // Convert to a custom color scheme if necessary.
-    if (Style->_ColorScheme != ColorScheme::Custom)
-    {
-        Style->_ColorScheme    = ColorScheme::Custom;
-        Style->_CustomGradient = gradient_t::ConvertFormat(Style->CurrentGradientStops);
-
-        ((CComboBox) GetDlgItem(IDC_COLOR_SCHEME)).SetCurSel((int) Style->_ColorScheme);
-    }
-
     {
         const auto SelectedColor = _ColorListBox.GetCurSel();
 
-        if (!IsValidColorIndex(SelectedColor, Style->_CustomGradient.size()))
+        if (!IsValidColorIndex(SelectedColor, Style->CurrentGradientStops.size()))
             return -1;
 
         // Update the gradient stop position.
         {
             auto nmcb = (NMCOLORBUTTON *) nmh;
 
+            FLOAT NewPosition = 0.f;
+
+            if (!ClampGradientStopPosition(Style->CurrentGradientStops, SelectedColor, nmcb->Position, NewPosition))
+                return -1;
+
+            if (std::fabs(Style->CurrentGradientStops[(size_t) SelectedColor].position - NewPosition) < 1e-3f)
+                return -1;
+
+            // Convert only after validation and change detection.
+            EnsureCustomColorScheme(*Style);
+
+            if (!IsValidColorIndex(SelectedColor, Style->_CustomGradient.size()))
+                return -1;
+
             auto & cgs = Style->_CustomGradient[(size_t) SelectedColor];
 
-            {
-                const FLOAT MinPosition = ((SelectedColor - 1) > 0)                                   ? Style->_CustomGradient[(size_t) SelectedColor - 1].position : 0.f;
-                const FLOAT MaxPosition = ((SelectedColor + 1) < (int) Style->_CustomGradient.size()) ? Style->_CustomGradient[(size_t) SelectedColor + 1].position : 1.f;
+            cgs.position = NewPosition;
 
-                const auto NewPosition = std::clamp(nmcb->Position, MinPosition, MaxPosition);
-
-                if (std::fabs(cgs.position - NewPosition) < 1e-3f)
-                    return -1;
-
-                cgs.position = NewPosition;
-            }
+            ((CComboBox) GetDlgItem(IDC_COLOR_SCHEME)).SetCurSel((int) Style->_ColorScheme);
 
             {
-                const auto Position = (int64_t) (cgs.position * 100.f);
+                const auto Position = (int64_t) std::lround(cgs.position * 100.f);
 
                 SetNumericEdit(IDC_POSITION, Position);
             }
@@ -1028,11 +1003,11 @@ void styles_page_t::UpdateControls() noexcept
     SendDlgItemMessageW(IDC_HORIZONTAL_GRADIENT, BM_SETCHECK, (WPARAM) Style->Has(style_t::Features::HorizontalGradient));
     SendDlgItemMessageW(IDC_AMPLITUDE_BASED,     BM_SETCHECK, (WPARAM) Style->Has(style_t::Features::AmplitudeBasedColor));
 
-    SetNumericEdit(IDC_OPACITY, (int64_t) (Style->_Opacity * 100.f));
-    ((CUpDownCtrl) GetDlgItem(IDC_OPACITY_SPIN)).SetPos32((int) (Style->_Opacity * 100.f));
+    SetNumericEdit(IDC_OPACITY, (int64_t) std::lround(Style->_Opacity * 100.f));
+    SetSpinPosition(IDC_OPACITY_SPIN, (int) std::lround(Style->_Opacity * 100.f));
 
     SetNumericEdit(IDC_THICKNESS, Style->_Thickness, 0, 1);
-    ((CUpDownCtrl) GetDlgItem(IDC_THICKNESS_SPIN)).SetPos32((int) (Style->_Thickness * 10.f));
+    SetSpinPosition(IDC_THICKNESS_SPIN, (int) std::lround(Style->_Thickness * 10.f));
 
     SetDlgItemTextW(IDC_FONT_NAME, Style->_FontName.c_str());
     SetNumericEdit(IDC_FONT_SIZE, Style->_FontSize, 0, 1);
@@ -1050,7 +1025,9 @@ void styles_page_t::UpdateControls() noexcept
         GetDlgItem(IDC_AMPLITUDE_BASED)    .EnableWindow(IsGradient && Style->Has(style_t::Features::AmplitudeAware | style_t::Features::HorizontalGradient));
 
         GetDlgItem(IDC_OPACITY)            .EnableWindow(Style->IsEnabled() && Style->Has(style_t::Features::SupportsOpacity));
+        GetDlgItem(IDC_OPACITY_SPIN)       .EnableWindow(Style->IsEnabled() && Style->Has(style_t::Features::SupportsOpacity));
         GetDlgItem(IDC_THICKNESS)          .EnableWindow(Style->IsEnabled() && Style->Has(style_t::Features::SupportsThickness));
+        GetDlgItem(IDC_THICKNESS_SPIN)     .EnableWindow(Style->IsEnabled() && Style->Has(style_t::Features::SupportsThickness));
 
         GetDlgItem(IDC_FONT_NAME)          .EnableWindow(Style->IsEnabled() && Style->Has(style_t::Features::SupportsFont));
         GetDlgItem(IDC_FONT_SIZE)          .EnableWindow(Style->IsEnabled() && Style->Has(style_t::Features::SupportsFont));
@@ -1064,6 +1041,8 @@ void styles_page_t::UpdateControls() noexcept
 /// </summary>
 void styles_page_t::UpdateColorControls() noexcept
 {
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+
     const style_t * const Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
 
     const bool IsArtworkScheme = (Style->_ColorScheme == ColorScheme::Artwork); // Gradient controls are disabled when the artwork provides the colors.
@@ -1095,7 +1074,7 @@ void styles_page_t::UpdateColorControls() noexcept
 
     // Update the gradient control.
     _GradientButton.SetGradientStops(gs);
-;
+
     // Update the color list.
     std::vector<D2D1_COLOR_F> Colors;
 
@@ -1117,7 +1096,7 @@ void styles_page_t::UpdateColorControls() noexcept
         }
 
         // Update the gradient controls.
-        if (IsValidColorIndex(SelectedColor, Style->_CustomGradient.size()))
+        if (IsValidColorIndex(SelectedColor, gs.size()))
         {
             SelectedColor = std::clamp(SelectedColor, 0, (int) gs.size() - 1);
 
@@ -1126,15 +1105,13 @@ void styles_page_t::UpdateColorControls() noexcept
 
             // Update the position control.
             {
-                auto Scope = msc::toggle_t(_IgnoreNotifications, true);
-
-                const int64_t Position = (int64_t) (gs[(size_t) SelectedColor].position * 100.f);
+                const int64_t Position = (int64_t) std::lround(gs[(size_t) SelectedColor].position * 100.f);
 
                 SetNumericEdit(IDC_POSITION, Position);
             }
 
             // Update the gradient stop controls.
-            if (IsCustomScheme)
+            if (IsCustomScheme && IsValidColorIndex(SelectedColor, Style->_CustomGradient.size()))
             {
                 const auto & cgs = Style->_CustomGradient[(size_t) SelectedColor];
 
@@ -1142,7 +1119,6 @@ void styles_page_t::UpdateColorControls() noexcept
 
                 ((CComboBox) GetDlgItem(IDC_GRADIENT_COLOR_SOURCE)).SetCurSel((int) cgs.ColorSource);
                 ((CComboBox) GetDlgItem(IDC_GRADIENT_COLOR_INDEX)) .SetCurSel(IsIndexedGradientColor ? (int) cgs.ColorIndex : -1);
-
             }
             else
             {
@@ -1167,7 +1143,7 @@ void styles_page_t::UpdateColorControls() noexcept
 
     // Enable the gradient controls as necessary.
     {
-        const bool HasSelection        = (_ColorListBox.GetCurSel() != LB_ERR);         // Add and Remove are only enabled when a color is selected.
+        const bool HasSelection        = (Style->_ColorSource == ColorSource::Gradient) && IsValidColorIndex(_ColorListBox.GetCurSel(), gs.size());         // Add and Remove are only enabled when a color is selected.
         const bool HasMoreThanOneColor = (gs.size() > 1);                               // Remove and Reverse are only enabled when there is more than 1 color.
 
         GetDlgItem(IDC_ADD)     .EnableWindow(HasSelection &&                        !IsArtworkScheme);
@@ -1273,10 +1249,148 @@ void styles_page_t::UpdateColorIndexControl(const style_t * style, int colorInde
 }
 
 /// <summary>
+/// Commits pending values before the selected style, scope or gradient stop changes.
+/// </summary>
+void styles_page_t::CommitPendingEdits() noexcept
+{
+    if ((_State == nullptr) || _IgnoreNotifications || _ActiveStyles.empty())
+        return;
+
+    for (const int ID : { IDC_POSITION, IDC_OPACITY, IDC_THICKNESS, IDC_FONT_SIZE })
+        CommitEdit(ID);
+}
+
+/// <summary>
+/// Validates and commits a numeric edit without converting a gradient unnecessarily.
+/// </summary>
+bool styles_page_t::CommitEdit(int id) noexcept
+{
+    if ((_State == nullptr) || _ActiveStyles.empty() || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+        return false;
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+
+    _DirtyEdits.erase(id);
+
+    auto ChangedSettings = ConfigurationChanges::All;
+
+    WCHAR Text[MAX_PATH] = { };
+
+    GetDlgItemTextW(id, Text, _countof(Text));
+
+    const auto [Integer, Real, IsValid] = ParseNumericValue(Text, (id == IDC_POSITION) ? NumericType::Integer : NumericType::Real);
+
+    bool HasChanged = false;
+
+    style_t * const Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
+
+    switch (id)
+    {
+        case IDC_POSITION:
+        {
+            style_t * const PositionStyle = _PendingPositionStyle;
+            const int SelectedColor = _PendingPositionIndex;
+
+            _PendingPositionStyle = nullptr;
+            _PendingPositionIndex = -1;
+
+            if (PositionStyle == nullptr)
+                return false;
+
+            // The selected stop must be valid in the original gradient, before conversion.
+            if (!IsValidColorIndex(SelectedColor, PositionStyle->CurrentGradientStops.size()))
+                return false;
+
+            FLOAT NewPosition = 0.f;
+
+            const bool HasValidPosition = IsValid && ClampGradientStopPosition(PositionStyle->CurrentGradientStops, SelectedColor, (FLOAT) std::clamp(Integer, (int64_t) 0, (int64_t) 100) / 100.f, NewPosition);
+            const auto CurrentPosition = PositionStyle->CurrentGradientStops[(size_t) SelectedColor].position;
+
+            if (HasValidPosition && (std::fabs(CurrentPosition - NewPosition) >= 1e-6f))
+            {
+                // Convert only after validation and only for an actual position change.
+                if (PositionStyle->_ColorScheme != ColorScheme::Custom)
+                {
+                    auto Converted = gradient_t::ConvertFormat(PositionStyle->CurrentGradientStops);
+
+                    if (!IsValidColorIndex(SelectedColor, Converted.size()))
+                        return false;
+
+                    PositionStyle->_CustomGradient = std::move(Converted);
+                    PositionStyle->_ColorScheme = ColorScheme::Custom;
+                }
+
+                if (!IsValidColorIndex(SelectedColor, PositionStyle->_CustomGradient.size()))
+                    return false;
+
+                PositionStyle->_CustomGradient[(size_t) SelectedColor].position = NewPosition;
+                PositionStyle->CurrentGradientStops = gradient_t::ConvertFormat(PositionStyle->_CustomGradient);
+
+                HasChanged = true;
+
+                ChangedSettings = ConfigurationChanges::Layout;
+
+                if (PositionStyle == Style)
+                {
+                    ((CComboBox) GetDlgItem(IDC_COLOR_SCHEME)).SetCurSel((int) PositionStyle->_ColorScheme);
+                    _GradientButton.SetGradientStops(PositionStyle->CurrentGradientStops);
+                }
+            }
+
+            // Do not overwrite the newly selected stop's edit when selection has changed.
+            if ((PositionStyle == Style) && (_ColorListBox.GetCurSel() == SelectedColor))
+                SetNumericEdit(IDC_POSITION, (int64_t) std::lround(PositionStyle->CurrentGradientStops[(size_t) SelectedColor].position * 100.f));
+            break;
+        }
+
+        case IDC_OPACITY:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(Style->_Opacity, (FLOAT) std::clamp((float) Real / 100.f, MinOpacity, MaxOpacity));
+
+            const int Position = (int) std::lround(Style->_Opacity * 100.f);
+
+            SetNumericEdit(id, (int64_t) Position);
+            SetSpinPosition(IDC_OPACITY_SPIN, Position);
+            break;
+        }
+
+        case IDC_THICKNESS:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(Style->_Thickness, (FLOAT) std::clamp(Real, (double) MinThickness, (double) MaxThickness));
+
+            SetNumericEdit(id, Style->_Thickness, 0, 1);
+            SetSpinPosition(IDC_THICKNESS_SPIN, (int) std::lround(Style->_Thickness * 10.f));
+            break;
+        }
+
+        case IDC_FONT_SIZE:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(Style->_FontSize, (FLOAT) std::clamp(Real, (double) MinFontSize, (double) MaxFontSize));
+
+            SetNumericEdit(id, Style->_FontSize, 0, 1);
+            break;
+        }
+
+        default:
+            return false;
+    }
+
+    if (HasChanged)
+        NotifyParent(ChangedSettings);
+
+    return HasChanged;
+}
+
+/// <summary>
 /// Handles the UM_CONFIGURATION_CHANGED message.
 /// </summary>
 LRESULT styles_page_t::OnConfigurationChanged(UINT msg, WPARAM wParam, LPARAM lParam) noexcept
 {
+    CommitPendingEdits();
+
     __super::OnConfigurationChanged(msg, wParam, lParam);
 
     switch (wParam)

@@ -7,9 +7,7 @@
 #include "Support.h"
 #include "Log.h"
 
-#include <cerrno>
 #include <cmath>
-#include <cwchar>
 
 /// <summary>
 /// Initializes the page.
@@ -241,20 +239,6 @@ void frequencies_page_t::UpdateControls() noexcept
         })
             GetDlgItem(Iter).EnableWindow(false);
     }
-}
-
-/// <summary>
-/// Terminates the controls of the dialog.
-/// </summary>
-/// <remarks>This is necessary to release the DirectX resources in case the control gets recreated later on.</remarks>
-void frequencies_page_t::TerminateControls() noexcept
-{
-    _DirtyEdits.clear();
-
-    for (auto & Iter : _NumericEdits)
-        Iter->Terminate();
-
-    _NumericEdits.clear();
 }
 
 /// <summary>
@@ -501,6 +485,8 @@ bool frequencies_page_t::CommitEdit(int id) noexcept
 
     _DirtyEdits.erase(id);
 
+    auto ChangedSettings = ConfigurationChanges::All;
+
     WCHAR Text[MAX_PATH] = { };
 
     GetDlgItemTextW(id, Text, _countof(Text));
@@ -508,7 +494,7 @@ bool frequencies_page_t::CommitEdit(int id) noexcept
     const auto Type = ((id == IDC_NUM_BANDS) || (id == IDC_NUM_MEL_BANDS) || (id == IDC_BANDS_PER_OCTAVE) || (id == IDC_TRANSPOSE)) ? NumericType::Integer : NumericType::Real;
     const auto [Integer, Real, IsValid] = ParseNumericValue(Text, Type);
 
-    bool Changed = false;
+    bool HasChanged = false;
 
     switch (id)
     {
@@ -518,25 +504,29 @@ bool frequencies_page_t::CommitEdit(int id) noexcept
         }
 
         case IDC_NUM_BANDS:
+        {
             if (IsValid)
-                Changed = SetProperty(_State->_BandCount, (size_t) std::clamp(Integer, (int64_t) MinBands, (int64_t) MaxBands));
+                HasChanged = SetProperty(_State->_BandCount, (size_t) std::clamp(Integer, (int64_t) MinBands, (int64_t) MaxBands));
 
             SetNumericEdit(id, (int64_t) _State->_BandCount);
             SetSpinPosition(IDC_NUM_BANDS_SPIN, (int) _State->_BandCount);
             break;
+        }
 
         case IDC_NUM_MEL_BANDS:
+        {
             if (IsValid)
-                Changed = SetProperty(_State->_MelBandCount, (size_t) std::clamp(Integer, (int64_t) MinMelBands, (int64_t) MaxMelBands));
+                HasChanged = SetProperty(_State->_MelBandCount, (size_t) std::clamp(Integer, (int64_t) MinMelBands, (int64_t) MaxMelBands));
 
             SetNumericEdit(id, (int64_t) _State->_MelBandCount);
             SetSpinPosition(IDC_NUM_MEL_BANDS_SPIN, (int) _State->_MelBandCount);
             break;
+        }
 
         case IDC_LO_FREQUENCY:
         {
             if (IsValid)
-                Changed = SetProperty(_State->_LoFrequency, std::min(std::clamp(Real, MinFrequency, MaxFrequency), _State->_HiFrequency));
+                HasChanged = SetProperty(_State->_LoFrequency, std::min(std::clamp(Real, MinFrequency, MaxFrequency), _State->_HiFrequency));
 
             SetNumericEdit(id, _State->_LoFrequency);
             SetSpinPosition(IDC_LO_FREQUENCY_SPIN, (int) std::lround(_State->_LoFrequency * 100.));
@@ -544,27 +534,33 @@ bool frequencies_page_t::CommitEdit(int id) noexcept
         }
 
         case IDC_HI_FREQUENCY:
+        {
             if (IsValid)
-                Changed = SetProperty(_State->_HiFrequency, std::max(std::clamp(Real, MinFrequency, MaxFrequency), _State->_LoFrequency));
+                HasChanged = SetProperty(_State->_HiFrequency, std::max(std::clamp(Real, MinFrequency, MaxFrequency), _State->_LoFrequency));
 
             SetNumericEdit(id, _State->_HiFrequency);
             SetSpinPosition(IDC_HI_FREQUENCY_SPIN, (int) std::lround(_State->_HiFrequency * 100.));
             break;
+        }
 
         case IDC_MIN_NOTE:
+        {
             // Notes are displayed as names; retain the spin control as their editor.
             SetNote(id, _State->_LoNote);
             break;
+        }
 
         case IDC_MAX_NOTE:
+        {
             // Notes are displayed as names; retain the spin control as their editor.
             SetNote(id, _State->_HiNote);
             break;
+        }
 
         case IDC_BANDS_PER_OCTAVE:
         {
             if (IsValid)
-                Changed = SetProperty(_State->_BandsPerOctave, (uint32_t) std::clamp(Integer, (int64_t) MinBandsPerOctave, (int64_t) MaxBandsPerOctave));
+                HasChanged = SetProperty(_State->_BandsPerOctave, (uint32_t) std::clamp(Integer, (int64_t) MinBandsPerOctave, (int64_t) MaxBandsPerOctave));
 
             SetNumericEdit(id, (int64_t) _State->_BandsPerOctave);
             SetSpinPosition(IDC_BANDS_PER_OCTAVE_SPIN, (int) _State->_BandsPerOctave);
@@ -574,7 +570,7 @@ bool frequencies_page_t::CommitEdit(int id) noexcept
         case IDC_PITCH:
         {
             if (IsValid)
-                Changed = SetProperty(_State->_TuningPitch, std::clamp(Real, MinPitch, MaxPitch));
+                HasChanged = SetProperty(_State->_TuningPitch, std::clamp(Real, MinPitch, MaxPitch));
 
             SetNumericEdit(id, _State->_TuningPitch);
             SetSpinPosition(IDC_PITCH_SPIN, (int) std::lround(_State->_TuningPitch * 100.));
@@ -582,32 +578,38 @@ bool frequencies_page_t::CommitEdit(int id) noexcept
         }
 
         case IDC_TRANSPOSE:
+        {
             if (IsValid)
-                Changed = SetProperty(_State->_Transpose, (int) std::clamp(Integer, (int64_t) MinTranspose, (int64_t) MaxTranspose));
+                HasChanged = SetProperty(_State->_Transpose, (int) std::clamp(Integer, (int64_t) MinTranspose, (int64_t) MaxTranspose));
 
             SetNumericEdit(id, (int64_t) _State->_Transpose);
             SetSpinPosition(IDC_TRANSPOSE_SPIN, _State->_Transpose);
             break;
+        }
 
         case IDC_SKEW_FACTOR:
+        {
             if (IsValid)
-                Changed = SetProperty(_State->_SkewFactor, std::clamp(Real, MinSkewFactor, MaxSkewFactor));
+                HasChanged = SetProperty(_State->_SkewFactor, std::clamp(Real, MinSkewFactor, MaxSkewFactor));
 
             SetNumericEdit(id, _State->_SkewFactor);
             SetSpinPosition(IDC_SKEW_FACTOR_SPIN, (int) std::lround(_State->_SkewFactor * 100.));
             break;
+        }
 
         case IDC_BANDWIDTH:
+        {
             if (IsValid)
-                Changed = SetProperty(_State->_Bandwidth, std::clamp(Real, MinBandwidth, MaxBandwidth));
+                HasChanged = SetProperty(_State->_Bandwidth, std::clamp(Real, MinBandwidth, MaxBandwidth));
 
             SetNumericEdit(id, _State->_Bandwidth, 0, 1);
             SetSpinPosition(IDC_BANDWIDTH_SPIN, (int) std::lround(_State->_Bandwidth * 10.));
             break;
+        }
     }
 
-    if (Changed)
-        NotifyParent(ConfigurationChanges::All);
+    if (HasChanged)
+        NotifyParent(ChangedSettings);
 
-    return Changed;
+    return HasChanged;
 }

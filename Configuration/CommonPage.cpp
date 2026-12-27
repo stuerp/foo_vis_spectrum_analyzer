@@ -6,6 +6,8 @@
 #include "CommonPage.h"
 #include "Log.h"
 
+#include <Toggle.h>
+
 #include <cstdint>
 
 /// <summary>
@@ -250,20 +252,6 @@ void common_page_t::UpdateControls() noexcept
     // Diagnostics
     GetDlgItem(IDC_SHOW_WINDOW_FUNCTION)  .EnableWindow(IsSpectrum);
     GetDlgItem(IDC_SHOW_WEIGHING_FUNCTION).EnableWindow(IsSpectrum && (_State->_WeightingType != WeightingType::None));
-}
-
-/// <summary>
-/// Terminates the controls of the dialog.
-/// </summary>
-/// <remarks>This is necessary to release the DirectX resources in case the control gets recreated later on.</remarks>
-void common_page_t::TerminateControls() noexcept
-{
-    _DirtyEdits.clear();
-
-    for (auto & Iter : _NumericEdits)
-        Iter->Terminate();
-
-    _NumericEdits.clear();
 }
 
 /// <summary>

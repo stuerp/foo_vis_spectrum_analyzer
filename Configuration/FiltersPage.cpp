@@ -1,11 +1,13 @@
 
-/** $VER: FiltersPage.cpp (2026.09.20) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: FiltersPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
 #include "FiltersPage.h"
 #include "Support.h"
 #include "Log.h"
+#include <cmath>
+#include <cstdint>
 
 /// <summary>
 /// Initializes the page.
@@ -63,14 +65,8 @@ void filters_page_t::InitializeControls() noexcept
             { 1,     100 }, //     1.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FREQ_SHIFT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_FREQ_SHIFT, _State->_FrequencyShift);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_FREQ_SHIFT_SPIN));
-
-        w.SetAccel(_countof(Accel), Accel);
-
-        w.SetRange32((int) (MinFrequencyShift * 100.), (int) (MaxFrequencyShift * 100.));
-        w.SetPos32((int)(_State->_FrequencyShift * 100.));
+        InitializeNumericEdit(IDC_FREQ_SHIFT, _State->_FrequencyShift);
+        InitializeSpinControl(IDC_FREQ_SHIFT_SPIN, (int) std::lround(_State->_FrequencyShift * 100.), (int) std::lround(MinFrequencyShift * 100.), (int) std::lround(MaxFrequencyShift * 100.), Accel, std::size(Accel));
     }
 
     {
@@ -79,14 +75,8 @@ void filters_page_t::InitializeControls() noexcept
             { 1,     100 }, //     1.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FREQ_TILT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_FREQ_TILT, _State->_FrequencyTilt);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_FREQ_TILT_SPIN));
-
-        w.SetAccel(_countof(Accel), Accel);
-
-        w.SetRange32((int) (MinFrequencyTilt * 100.), (int) (MaxFrequencyTilt * 100.));
-        w.SetPos32((int)(_State->_FrequencyTilt* 100.));
+        InitializeNumericEdit(IDC_FREQ_TILT, _State->_FrequencyTilt);
+        InitializeSpinControl(IDC_FREQ_TILT_SPIN, (int) std::lround(_State->_FrequencyTilt * 100.), (int) std::lround(MinFrequencyTilt * 100.), (int) std::lround(MaxFrequencyTilt * 100.), Accel, std::size(Accel));
     }
 
     {
@@ -101,14 +91,8 @@ void filters_page_t::InitializeControls() noexcept
             { 7, 1000000 }, // 10000.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FREQ_TILT_PIVOT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_FREQ_TILT_PIVOT, _State->_FrequencyTiltPivot);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_FREQ_TILT_PIVOT_SPIN));
-
-        w.SetAccel(_countof(Accel), Accel);
-
-        w.SetRange32((int) (MinFrequencyTiltPivot * 100.), (int) (MaxFrequencyTiltPivot * 100.));
-        w.SetPos32((int)(_State->_FrequencyTiltPivot * 100.));
+        InitializeNumericEdit(IDC_FREQ_TILT_PIVOT, _State->_FrequencyTiltPivot);
+        InitializeSpinControl(IDC_FREQ_TILT_PIVOT_SPIN, (int) std::lround(_State->_FrequencyTiltPivot * 100.), (int) std::lround(MinFrequencyTiltPivot * 100.), (int) std::lround(MaxFrequencyTiltPivot * 100.), Accel, std::size(Accel));
     }
 
     {
@@ -117,14 +101,8 @@ void filters_page_t::InitializeControls() noexcept
             { 1,     100 }, //     1.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_EQ_AMT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_EQ_AMT, _State->_EqualizationAmount);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_EQ_AMT_SPIN));
-
-        w.SetAccel(_countof(Accel), Accel);
-
-        w.SetRange32((int) (MinEqualizationAmount * 100.), (int) (MaxEqualizationAmount * 100.));
-        w.SetPos32((int)(_State->_EqualizationAmount * 100.));
+        InitializeNumericEdit(IDC_EQ_AMT, _State->_EqualizationAmount);
+        InitializeSpinControl(IDC_EQ_AMT_SPIN, (int) std::lround(_State->_EqualizationAmount * 100.), (int) std::lround(MinEqualizationAmount * 100.), (int) std::lround(MaxEqualizationAmount * 100.), Accel, std::size(Accel));
     }
 
     {
@@ -139,14 +117,8 @@ void filters_page_t::InitializeControls() noexcept
             { 7, 1000000 }, // 10000.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_EQ_OFFS)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_EQ_OFFS, _State->_EqualizationFreqScale);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_EQ_OFFS_SPIN));
-
-        w.SetAccel(_countof(Accel), Accel);
-
-        w.SetRange32((int) (MinEqualizationFreqScale * 100.), (int) (MaxEqualizationFreqScale * 100.));
-        w.SetPos32((int)(_State->_EqualizationFreqScale * 100.));
+        InitializeNumericEdit(IDC_EQ_OFFS, _State->_EqualizationFreqScale);
+        InitializeSpinControl(IDC_EQ_OFFS_SPIN, (int) std::lround(_State->_EqualizationFreqScale * 100.), (int) std::lround(MinEqualizationFreqScale * 100.), (int) std::lround(MaxEqualizationFreqScale * 100.), Accel, std::size(Accel));
     }
 
     {
@@ -161,14 +133,8 @@ void filters_page_t::InitializeControls() noexcept
             { 7, 1000000 }, // 10000.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_EQ_DEPTH)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_EQ_DEPTH, _State->_EqualizationDepth);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_EQ_DEPTH_SPIN));
-
-        w.SetAccel(_countof(Accel), Accel);
-
-        w.SetRange32((int) (MinEqualizationDepth * 100.), (int) (MaxEqualizationDepth * 100.));
-        w.SetPos32((int)(_State->_EqualizationDepth * 100.));
+        InitializeNumericEdit(IDC_EQ_DEPTH, _State->_EqualizationDepth);
+        InitializeSpinControl(IDC_EQ_DEPTH_SPIN, (int) std::lround(_State->_EqualizationDepth * 100.), (int) std::lround(MinEqualizationDepth * 100.), (int) std::lround(MaxEqualizationDepth * 100.), Accel, std::size(Accel));
     }
 
     {
@@ -179,14 +145,8 @@ void filters_page_t::InitializeControls() noexcept
             { 3, 10 }, // 0.10
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_WT_AMT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_WT_AMT, _State->_WeightingAmount);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_WT_AMT_SPIN));
-
-        w.SetAccel(_countof(Accel), Accel);
-
-        w.SetRange32((int) (MinWeightingAmount * 100.), (int) (MaxWeightingAmount * 100.));
-        w.SetPos32((int)(_State->_WeightingAmount * 100.));
+        InitializeNumericEdit(IDC_WT_AMT, _State->_WeightingAmount);
+        InitializeSpinControl(IDC_WT_AMT_SPIN, (int) std::lround(_State->_WeightingAmount * 100.), (int) std::lround(MinWeightingAmount * 100.), (int) std::lround(MaxWeightingAmount * 100.), Accel, std::size(Accel));
     }
 
     {
@@ -201,14 +161,16 @@ void filters_page_t::InitializeControls() noexcept
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_LOW_BAND)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_LOW_BAND, _State->_LowBand);
+        InitializeNumericEdit(IDC_LOW_BAND, _State->_LowBand);
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_HIGH_BAND)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_HIGH_BAND, _State->_HighBand);
+        InitializeNumericEdit(IDC_HIGH_BAND, _State->_HighBand);
     }
 
     UpdateControls();
+
+    _DirtyEdits.clear();
 }
 
 /// <summary>
@@ -230,7 +192,7 @@ void filters_page_t::UpdateControls() noexcept
 
         const bool HasFilter = (_State->_WeightingType != WeightingType::None) && SupportsWeighingFilter;
 
-        for (const auto & Iter : { IDC_FREQ_SHIFT, IDC_FREQ_SHIFT, IDC_FREQ_TILT, IDC_FREQ_TILT_PIVOT, IDC_EQ_AMT, IDC_EQ_OFFS, IDC_EQ_DEPTH, IDC_WT_AMT })
+        for (const auto & Iter : { IDC_FREQ_SHIFT, IDC_FREQ_SHIFT_SPIN, IDC_FREQ_TILT, IDC_FREQ_TILT_SPIN, IDC_FREQ_TILT_PIVOT, IDC_FREQ_TILT_PIVOT_SPIN, IDC_EQ_AMT, IDC_EQ_AMT_SPIN, IDC_EQ_OFFS, IDC_EQ_OFFS_SPIN, IDC_EQ_DEPTH, IDC_EQ_DEPTH_SPIN, IDC_WT_AMT, IDC_WT_AMT_SPIN })
             GetDlgItem(Iter).EnableWindow(HasFilter);
     }
 
@@ -242,18 +204,6 @@ void filters_page_t::UpdateControls() noexcept
         GetDlgItem(IDC_LOW_BAND) .EnableWindow(IsGoniometer && HasCrossover);
         GetDlgItem(IDC_HIGH_BAND).EnableWindow(IsGoniometer && HasCrossover);
     }
-}
-
-/// <summary>
-/// Terminates the controls of the dialog.
-/// </summary>
-/// <remarks>This is necessary to release the DirectX resources in case the control gets recreated later on.</remarks>
-void filters_page_t::TerminateControls() noexcept
-{
-    for (auto & Iter : _NumericEdits)
-        Iter->Terminate();
-
-    _NumericEdits.clear();
 }
 
 /// <summary>
@@ -303,37 +253,7 @@ void filters_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
     if ((_State == nullptr) || _IgnoreNotifications || (code != EN_CHANGE))
         return;
 
-    auto ChangedSettings = ConfigurationChanges::All;
-
-    WCHAR Text[MAX_PATH] = { };
-
-    GetDlgItemTextW(id, Text, _countof(Text));
-
-    switch (id)
-    {
-        default:
-            return;
-
-        #define ON_EDIT_CHANGE_DOUBLE(x,y) _State->_##x = std::clamp(::_wtof(Text), Min##x, Max##x); CUpDownCtrl(GetDlgItem(y)).SetPos32((int)(_State->_##x * 100.));
-
-        case IDC_FREQ_SHIFT:        { ON_EDIT_CHANGE_DOUBLE(FrequencyShift,         IDC_FREQ_SHIFT); break; }
-
-        case IDC_FREQ_TILT:         { ON_EDIT_CHANGE_DOUBLE(FrequencyTilt,          IDC_FREQ_TILT); break; }
-        case IDC_FREQ_TILT_PIVOT:   { ON_EDIT_CHANGE_DOUBLE(FrequencyTiltPivot,     IDC_FREQ_TILT_PIVOT); break; }
-
-        case IDC_EQ_AMT:            { ON_EDIT_CHANGE_DOUBLE(EqualizationAmount,     IDC_EQ_AMT); break; }
-        case IDC_EQ_OFFS:           { ON_EDIT_CHANGE_DOUBLE(EqualizationFreqScale,  IDC_EQ_OFFS); break; }
-        case IDC_EQ_DEPTH:          { ON_EDIT_CHANGE_DOUBLE(EqualizationDepth,      IDC_EQ_DEPTH); break; }
-
-        case IDC_WT_AMT:            { ON_EDIT_CHANGE_DOUBLE(WeightingAmount,        IDC_WT_AMT); break; }
-
-        case IDC_LOW_BAND:          { ON_EDIT_CHANGE_DOUBLE(LowBand,                IDC_LOW_BAND); break; }
-        case IDC_HIGH_BAND:         { ON_EDIT_CHANGE_DOUBLE(HighBand,               IDC_HIGH_BAND); break; }
-
-        #undef ON_EDIT_CHANGE_DOUBLE
-    }
-
-    NotifyParent(ChangedSettings);
+    _DirtyEdits.insert(id);
 }
 
 /// <summary>
@@ -344,26 +264,7 @@ void filters_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
     if ((_State == nullptr) || _IgnoreNotifications)
         return;
 
-    auto ChangedSettings = ConfigurationChanges::All;
-
-    switch (id)
-    {
-        default:
-            return;
-
-        case IDC_FREQ_SHIFT:        { SetNumericEdit(id, _State->_FrequencyShift); break; }
-        case IDC_FREQ_TILT:         { SetNumericEdit(id, _State->_FrequencyTilt); break; }
-        case IDC_FREQ_TILT_PIVOT:   { SetNumericEdit(id, _State->_FrequencyTiltPivot); break; }
-        case IDC_EQ_AMT:            { SetNumericEdit(id, _State->_EqualizationAmount); break; }
-        case IDC_EQ_OFFS:           { SetNumericEdit(id, _State->_EqualizationFreqScale); break; }
-        case IDC_EQ_DEPTH:          { SetNumericEdit(id, _State->_EqualizationDepth); break; }
-        case IDC_WT_AMT:            { SetNumericEdit(id, _State->_WeightingAmount); break; }
-
-        case IDC_LOW_BAND:          { SetNumericEdit(id, _State->_LowBand); break; }
-        case IDC_HIGH_BAND:         { SetNumericEdit(id, _State->_HighBand); break; }
-    }
-
-    NotifyParent(ChangedSettings);
+    CommitEdit(id);
 }
 
 /// <summary>
@@ -372,82 +273,211 @@ void filters_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 LRESULT filters_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
 {
     if (_State == nullptr)
-        return -1;
+        return 1;
 
-    auto ChangedSettings = ConfigurationChanges::All;
-
-    auto nmud = (LPNMUPDOWN) nmhd;
+    int EditID = 0;
 
     switch (nmhd->idFrom)
     {
-        default:
-            return -1;
+        case IDC_FREQ_SHIFT_SPIN:       EditID = IDC_FREQ_SHIFT; break;
+        case IDC_FREQ_TILT_SPIN:        EditID = IDC_FREQ_TILT; break;
+        case IDC_FREQ_TILT_PIVOT_SPIN:  EditID = IDC_FREQ_TILT_PIVOT; break;
+        case IDC_EQ_AMT_SPIN:           EditID = IDC_EQ_AMT; break;
+        case IDC_EQ_OFFS_SPIN:          EditID = IDC_EQ_OFFS; break;
+        case IDC_EQ_DEPTH_SPIN:         EditID = IDC_EQ_DEPTH; break;
+        case IDC_WT_AMT_SPIN:           EditID = IDC_WT_AMT; break;
+        default:                        return 1;
+    }
 
+    CommitEdit(EditID);
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+    auto nmud = (LPNMUPDOWN) nmhd;
+    int Position = nmud->iPos;
+    bool HasChanged = false;
+
+    switch (nmhd->idFrom)
+    {
         case IDC_FREQ_SHIFT_SPIN:
         {
-            if (!SetProperty(_State->_FrequencyShift, ClampNewSpinPosition(nmud, MinFrequencyShift, MaxFrequencyShift, 100.)))
-                return -1;
-
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_FrequencyShift * 100.), (int64_t) std::lround(MinFrequencyShift * 100.), (int64_t) std::lround(MaxFrequencyShift * 100.), nmud->iDelta);
+            HasChanged = SetProperty(_State->_FrequencyShift, (double) Position / 100.);
             SetNumericEdit(IDC_FREQ_SHIFT, _State->_FrequencyShift);
             break;
         }
-
         case IDC_FREQ_TILT_SPIN:
         {
-            if (!SetProperty(_State->_FrequencyTilt, ClampNewSpinPosition(nmud, MinFrequencyTilt, MaxFrequencyTilt, 100.)))
-                return -1;
-
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_FrequencyTilt * 100.), (int64_t) std::lround(MinFrequencyTilt * 100.), (int64_t) std::lround(MaxFrequencyTilt * 100.), nmud->iDelta);
+            HasChanged = SetProperty(_State->_FrequencyTilt, (double) Position / 100.);
             SetNumericEdit(IDC_FREQ_TILT, _State->_FrequencyTilt);
             break;
         }
-
         case IDC_FREQ_TILT_PIVOT_SPIN:
         {
-            if (!SetProperty(_State->_FrequencyTiltPivot, ClampNewSpinPosition(nmud, MinFrequencyTiltPivot, MaxFrequencyTiltPivot, 100.)))
-                return -1;
-
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_FrequencyTiltPivot * 100.), (int64_t) std::lround(MinFrequencyTiltPivot * 100.), (int64_t) std::lround(MaxFrequencyTiltPivot * 100.), nmud->iDelta);
+            HasChanged = SetProperty(_State->_FrequencyTiltPivot, (double) Position / 100.);
             SetNumericEdit(IDC_FREQ_TILT_PIVOT, _State->_FrequencyTiltPivot);
             break;
         }
-
         case IDC_EQ_AMT_SPIN:
         {
-            if (!SetProperty(_State->_EqualizationAmount, ClampNewSpinPosition(nmud, MinEqualizationAmount, MaxEqualizationAmount, 100.)))
-                return -1;
-
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_EqualizationAmount * 100.), (int64_t) std::lround(MinEqualizationAmount * 100.), (int64_t) std::lround(MaxEqualizationAmount * 100.), nmud->iDelta);
+            HasChanged = SetProperty(_State->_EqualizationAmount, (double) Position / 100.);
             SetNumericEdit(IDC_EQ_AMT, _State->_EqualizationAmount);
             break;
         }
-
         case IDC_EQ_OFFS_SPIN:
         {
-            if (!SetProperty(_State->_EqualizationFreqScale, ClampNewSpinPosition(nmud, MinEqualizationFreqScale, MaxEqualizationFreqScale, 100.)))
-                return -1;
-
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_EqualizationFreqScale * 100.), (int64_t) std::lround(MinEqualizationFreqScale * 100.), (int64_t) std::lround(MaxEqualizationFreqScale * 100.), nmud->iDelta);
+            HasChanged = SetProperty(_State->_EqualizationFreqScale, (double) Position / 100.);
             SetNumericEdit(IDC_EQ_OFFS, _State->_EqualizationFreqScale);
             break;
         }
-
         case IDC_EQ_DEPTH_SPIN:
         {
-            if (!SetProperty(_State->_EqualizationDepth, ClampNewSpinPosition(nmud, MinEqualizationDepth, MaxEqualizationDepth, 100.)))
-                return -1;
-
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_EqualizationDepth * 100.), (int64_t) std::lround(MinEqualizationDepth * 100.), (int64_t) std::lround(MaxEqualizationDepth * 100.), nmud->iDelta);
+            HasChanged = SetProperty(_State->_EqualizationDepth, (double) Position / 100.);
             SetNumericEdit(IDC_EQ_DEPTH, _State->_EqualizationDepth);
             break;
         }
-
         case IDC_WT_AMT_SPIN:
         {
-            if (!SetProperty(_State->_WeightingAmount, ClampNewSpinPosition(nmud, MinWeightingAmount, MaxWeightingAmount, 100.)))
-                return -1;
-
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_WeightingAmount * 100.), (int64_t) std::lround(MinWeightingAmount * 100.), (int64_t) std::lround(MaxWeightingAmount * 100.), nmud->iDelta);
+            HasChanged = SetProperty(_State->_WeightingAmount, (double) Position / 100.);
             SetNumericEdit(IDC_WT_AMT, _State->_WeightingAmount);
             break;
         }
+        default:
+            return 1;
     }
 
-    NotifyParent(ChangedSettings);
+    // Keep the spinner and buddy edit synchronized without a second default increment.
+    CUpDownCtrl(nmud->hdr.hwndFrom).SetPos32(Position);
 
-    return 0;
+    if (HasChanged)
+        NotifyParent(ConfigurationChanges::All);
+
+    return 1;
+}
+
+/// <summary>
+/// Validates and commits a numeric edit control.
+/// </summary>
+bool filters_page_t::CommitEdit(int id) noexcept
+{
+    if ((_State == nullptr) || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+        return false;
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+
+    _DirtyEdits.erase(id);
+
+    auto ChangedSettings = ConfigurationChanges::All;
+
+    WCHAR Text[MAX_PATH] = { };
+
+    GetDlgItemTextW(id, Text, _countof(Text));
+
+    const auto [Integer, Real, IsValid] = ParseNumericValue(Text, NumericType::Real);
+
+    bool HasChanged = false;
+
+    switch (id)
+    {
+        case IDC_FREQ_SHIFT:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_FrequencyShift, std::clamp(Real, MinFrequencyShift, MaxFrequencyShift));
+
+            SetNumericEdit(id, _State->_FrequencyShift);
+            SetSpinPosition(IDC_FREQ_SHIFT_SPIN, (int) std::lround(_State->_FrequencyShift * 100.));
+            break;
+        }
+
+        case IDC_FREQ_TILT:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_FrequencyTilt, std::clamp(Real, MinFrequencyTilt, MaxFrequencyTilt));
+
+            SetNumericEdit(id, _State->_FrequencyTilt);
+            SetSpinPosition(IDC_FREQ_TILT_SPIN, (int) std::lround(_State->_FrequencyTilt * 100.));
+            break;
+        }
+
+        case IDC_FREQ_TILT_PIVOT:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_FrequencyTiltPivot, std::clamp(Real, MinFrequencyTiltPivot, MaxFrequencyTiltPivot));
+
+            SetNumericEdit(id, _State->_FrequencyTiltPivot);
+            SetSpinPosition(IDC_FREQ_TILT_PIVOT_SPIN, (int) std::lround(_State->_FrequencyTiltPivot * 100.));
+            break;
+        }
+
+        case IDC_EQ_AMT:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_EqualizationAmount, std::clamp(Real, MinEqualizationAmount, MaxEqualizationAmount));
+
+            SetNumericEdit(id, _State->_EqualizationAmount);
+            SetSpinPosition(IDC_EQ_AMT_SPIN, (int) std::lround(_State->_EqualizationAmount * 100.));
+            break;
+        }
+
+        case IDC_EQ_OFFS:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_EqualizationFreqScale, std::clamp(Real, MinEqualizationFreqScale, MaxEqualizationFreqScale));
+
+            SetNumericEdit(id, _State->_EqualizationFreqScale);
+            SetSpinPosition(IDC_EQ_OFFS_SPIN, (int) std::lround(_State->_EqualizationFreqScale * 100.));
+            break;
+        }
+
+        case IDC_EQ_DEPTH:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_EqualizationDepth, std::clamp(Real, MinEqualizationDepth, MaxEqualizationDepth));
+
+            SetNumericEdit(id, _State->_EqualizationDepth);
+            SetSpinPosition(IDC_EQ_DEPTH_SPIN, (int) std::lround(_State->_EqualizationDepth * 100.));
+            break;
+        }
+
+        case IDC_WT_AMT:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_WeightingAmount, std::clamp(Real, MinWeightingAmount, MaxWeightingAmount));
+
+            SetNumericEdit(id, _State->_WeightingAmount);
+            SetSpinPosition(IDC_WT_AMT_SPIN, (int) std::lround(_State->_WeightingAmount * 100.));
+            break;
+        }
+
+        case IDC_LOW_BAND:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_LowBand, std::clamp(Real, MinLowBand, MaxLowBand));
+
+            SetNumericEdit(id, _State->_LowBand);
+            break;
+        }
+
+        case IDC_HIGH_BAND:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_HighBand, std::clamp(Real, MinHighBand, MaxHighBand));
+
+            SetNumericEdit(id, _State->_HighBand);
+            break;
+        }
+
+        default:
+            return false;
+    }
+
+    if (HasChanged)
+        NotifyParent(ChangedSettings);
+
+    return HasChanged;
 }

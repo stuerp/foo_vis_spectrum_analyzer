@@ -1,13 +1,11 @@
 
-/** $VER: StylesPage.h (2026.11.11) P. Stuer - Declares a configuration dialog page. **/
+/** $VER: StylesPage.h (2026.12.27) P. Stuer - Declares a configuration dialog page. **/
 
 #pragma once
 
 #include "pch.h"
 
 #include "Page.h"
-#include "Resources.h"
-#include "Constants.h"
 
 class styles_page_t : public CDialogResize<styles_page_t>, public page_t
 {
@@ -72,6 +70,9 @@ private:
     void UpdateControls() noexcept override final;
     void TerminateControls() noexcept final;
 
+    bool CommitEdit(int id) noexcept override final;
+    void CommitPendingEdits() noexcept;
+
     void InitializeStyles() noexcept;
     void UpdateColorControls() noexcept;
     void UpdateGradientStopPositons(std::vector<gradient_stop_t> & gs, size_t index) const noexcept;
@@ -80,6 +81,9 @@ private:
 private:
     std::vector<VisualElement> _ActiveStyles;   // The styles that are relevant for the current visualization.
     size_t _SelectedStyle { };                  // Index of the selected style in the listbox.
+
+    style_t * _PendingPositionStyle = nullptr;
+    int _PendingPositionIndex = -1;
 
     color_button_t _ColorButton;
     color_button_t _GradientButton;

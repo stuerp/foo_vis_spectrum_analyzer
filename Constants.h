@@ -396,8 +396,8 @@ inline constexpr double MinHighBand =      0.; // Hz
 inline constexpr double MaxHighBand = 96'000.; // Hz
 
 // Styles
-inline constexpr double MinOpacity = 0.;
-inline constexpr double MaxOpacity = 1.;
+inline constexpr float MinOpacity = 0.;
+inline constexpr float MaxOpacity = 1.;
 
 inline constexpr double MinThickness =  0.;
 inline constexpr double MaxThickness = 32.;

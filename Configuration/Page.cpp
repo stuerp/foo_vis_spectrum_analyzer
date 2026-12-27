@@ -292,6 +292,19 @@ page_t::NumericValue page_t::ParseNumericValue(WCHAR * text, NumericType type) n
 }
 
 /// <summary>
+/// Terminates the controls of the dialog.
+/// </summary>
+void page_t::TerminateControls() noexcept
+{
+    _DirtyEdits.clear();
+
+    for (auto & Iter : _NumericEdits)
+        Iter->Terminate();
+
+    _NumericEdits.clear();
+}
+
+/// <summary>
 /// Notifies the UI thread of the changed settings.
 /// </summary>
 void page_t::NotifyParent(ConfigurationChanges settings) const noexcept

@@ -5,12 +5,7 @@
 
 #include "pch.h"
 
-#include <sdk/coreDarkMode.h>
-#include <sdk/cfg_var.h>
-
 #include "Page.h"
-#include "Resources.h"
-#include "State.h"
 
 class presets_page_t : public CDialogResize<presets_page_t>, public page_t
 {
@@ -52,7 +47,6 @@ public:
 private:
     void InitializeControls() noexcept override;
     void UpdateControls() noexcept override;
-    void TerminateControls() noexcept override { };
 
     void FillPresetListBox() noexcept;
     void GetPreset(const std::wstring & presetName) noexcept;

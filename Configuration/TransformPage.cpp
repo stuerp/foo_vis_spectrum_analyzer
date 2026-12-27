@@ -1,11 +1,14 @@
 
-/** $VER: TransformPage.cpp (2026.11.11) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: TransformPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
 #include "TransformPage.h"
 #include "Support.h"
 #include "Log.h"
+
+#include <cmath>
+#include <cstdint>
 
 // Display names for the window function / kernel drop list.
 static const WCHAR * WindowFunctionNames[] =
@@ -131,13 +134,15 @@ void transform_page_t::InitializeControls() noexcept
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>();
+        // The field represents either a custom FFT size or a duration, depending on FFTMode.
+        if (_State->_FFTMode == FFTMode::FFTDuration)
+            InitializeNumericEdit(IDC_NUM_BINS_PARAMETER, _State->_FFTDuration);
+        else
+            InitializeNumericEdit(IDC_NUM_BINS_PARAMETER, (int64_t) _State->_FFTCustom);
+    }
 
-        ne->Initialize(GetDlgItem(IDC_HOP_SIZE_FRACTION));
-
-        _NumericEdits.push_back(ne);
-
-        SetNumericEdit(IDC_HOP_SIZE_FRACTION, (int64_t) (_State->_HopSizeFraction * 100.));
+    {
+        InitializeNumericEdit(IDC_HOP_SIZE_FRACTION, (int64_t) std::lround(_State->_HopSizeFraction * 100.));
     }
 
     {
@@ -164,79 +169,40 @@ void transform_page_t::InitializeControls() noexcept
 
     {
         SendDlgItemMessageW(IDC_SMOOTH_LOWER_FREQUENCIES, BM_SETCHECK, _State->_SmoothLowerFrequencies);
-        SendDlgItemMessageW(IDC_SMOOTH_GAIN_TRANSITION, BM_SETCHECK, _State->_SmoothGainTransition);
-        SendDlgItemMessageW(IDC_REASSIGNMENT_SHARPENING, BM_SETCHECK, _State->_UseReassignmentSharpening);
+        SendDlgItemMessageW(IDC_SMOOTH_GAIN_TRANSITION,   BM_SETCHECK, _State->_SmoothGainTransition);
+        SendDlgItemMessageW(IDC_REASSIGNMENT_SHARPENING,  BM_SETCHECK, _State->_UseReassignmentSharpening);
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>();
+        InitializeNumericEdit(IDC_KERNEL_SIZE, (int64_t) _State->_KernelSize);
 
-        ne->Initialize(GetDlgItem(IDC_KERNEL_SIZE));
-
-        _NumericEdits.push_back(ne);
-
-        SetNumericEdit(IDC_KERNEL_SIZE, (int64_t) _State->_KernelSize);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_KERNEL_SIZE_SPIN));
-
-        w.SetRange32(MinKernelSize, MaxKernelSize);
-        w.SetPos32(_State->_KernelSize);
+        InitializeSpinControl(IDC_KERNEL_SIZE_SPIN, (int) _State->_KernelSize, MinKernelSize, MaxKernelSize, nullptr, 0);
     }
 
     // Peak Detection
 
     {
         {
-            auto ne = std::make_shared<numeric_edit_t>();
-
-            ne->Initialize(GetDlgItem(IDC_NUM_PEAKS));
-
-            _NumericEdits.push_back(ne);
-
-            SetNumericEdit(IDC_NUM_PEAKS, (int64_t) _State->_MaxPeakCount);
+            InitializeNumericEdit(IDC_NUM_PEAKS, (int64_t) _State->_MaxPeakCount);
         }
 
         {
-            auto ne = std::make_shared<numeric_edit_t>();
-
-            ne->Initialize(GetDlgItem(IDC_MIN_PEAK_LEVEL));
-
-            _NumericEdits.push_back(ne);
-
-            SetNumericEdit(IDC_MIN_PEAK_LEVEL, (int64_t) (_State->_MinPeakLevel * 100.));
+            InitializeNumericEdit(IDC_MIN_PEAK_LEVEL, (int64_t) std::lround(_State->_MinPeakLevel * 100.));
         }
 
         {
-            auto ne = std::make_shared<numeric_edit_t>();
-
-            ne->Initialize(GetDlgItem(IDC_MIN_PEAK_PROMINENCE));
-
-            _NumericEdits.push_back(ne);
-
-            SetNumericEdit(IDC_MIN_PEAK_PROMINENCE, (int64_t) (_State->_MinPeakProminence * 100.));
+            InitializeNumericEdit(IDC_MIN_PEAK_PROMINENCE, (int64_t) std::lround(_State->_MinPeakProminence * 100.));
         }
 
         {
-            auto ne = std::make_shared<numeric_edit_t>();
-
-            ne->Initialize(GetDlgItem(IDC_BAND_SPAN));
-
-            _NumericEdits.push_back(ne);
-
-            SetNumericEdit(IDC_BAND_SPAN, (int64_t) _State->_BandSpan);
+            InitializeNumericEdit(IDC_BAND_SPAN, (int64_t) _State->_BandSpan);
         }
 
         {
-            auto ne = std::make_shared<numeric_edit_t>();
-
-            ne->Initialize(GetDlgItem(IDC_MIN_PEAK_DISTANCE));
-
-            _NumericEdits.push_back(ne);
-
-            SetNumericEdit(IDC_MIN_PEAK_DISTANCE, _State->_MinPeakDistance);
+            InitializeNumericEdit(IDC_MIN_PEAK_DISTANCE, _State->_MinPeakDistance);
         }
 
-        SendDlgItemMessageW(IDC_PEAK_DETECTION, BM_SETCHECK, _State->_DetectPeaks);
+        SendDlgItemMessageW(IDC_PEAK_DETECTION,        BM_SETCHECK, _State->_DetectPeaks);
         SendDlgItemMessageW(IDC_INTERPOLATE_FREQUENCY, BM_SETCHECK, _State->_InterpolateFrequency);
     }
 
@@ -254,25 +220,25 @@ void transform_page_t::InitializeControls() noexcept
         w.SetCurSel((int) _State->_WindowFunction);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_WINDOW_PARAMETER)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_WINDOW_PARAMETER, _State->_WindowParameter);
+        InitializeNumericEdit(IDC_WINDOW_PARAMETER, _State->_WindowParameter);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_WINDOW_SKEW)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_WINDOW_SKEW, _State->_WindowSkew);
+        InitializeNumericEdit(IDC_WINDOW_SKEW, _State->_WindowSkew);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_REACTION_ALIGNMENT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_REACTION_ALIGNMENT, _State->_ReactionAlignment);
+        InitializeNumericEdit(IDC_REACTION_ALIGNMENT, _State->_ReactionAlignment);
     }
 
 
     // Brown-Puckette Kernel
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BW_OFFSET)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_BW_OFFSET, _State->_BandwidthOffset);
+        InitializeNumericEdit(IDC_BW_OFFSET, _State->_BandwidthOffset);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BW_CAP)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_BW_CAP, _State->_BandwidthCap);
+        InitializeNumericEdit(IDC_BW_CAP, _State->_BandwidthCap);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BW_AMOUNT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_BW_AMOUNT, _State->_BandwidthAmount);
+        InitializeNumericEdit(IDC_BW_AMOUNT, _State->_BandwidthAmount);
     }
 
     SendDlgItemMessageW(IDC_GRANULAR_BW, BM_SETCHECK, _State->_UseGranularBandwidth);
@@ -290,24 +256,24 @@ void transform_page_t::InitializeControls() noexcept
         w.SetCurSel((int) _State->_KernelShape);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_KERNEL_SHAPE_PARAMETER)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_KERNEL_SHAPE_PARAMETER, _State->_KernelShapeParameter);
+        InitializeNumericEdit(IDC_KERNEL_SHAPE_PARAMETER, _State->_KernelShapeParameter);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_KERNEL_ASYMMETRY)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_KERNEL_ASYMMETRY, _State->_KernelAsymmetry);
+        InitializeNumericEdit(IDC_KERNEL_ASYMMETRY, _State->_KernelAsymmetry);
     }
 
 
     // IIR (SWIFT / Analog-style)
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FBO)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_FBO, (int64_t) _State->_FilterBankOrder);
+        InitializeNumericEdit(IDC_FBO, (int64_t) _State->_FilterBankOrder);
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_TR)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_TR, _State->_TimeResolution);
+        InitializeNumericEdit(IDC_TR, _State->_TimeResolution);
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_IIR_BW)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_IIR_BW, _State->_IIRBandwidth);
+        InitializeNumericEdit(IDC_IIR_BW, _State->_IIRBandwidth);
     }
 
     SendDlgItemMessageW(IDC_CONSTANT_Q,    BM_SETCHECK, _State->_ConstantQ);
@@ -315,6 +281,7 @@ void transform_page_t::InitializeControls() noexcept
     SendDlgItemMessageW(IDC_PREWARPED_Q,   BM_SETCHECK, _State->_UsePreWarpedQ);
 
     UpdateControls();
+    _DirtyEdits.clear();
 }
 
 /// <summary>
@@ -322,6 +289,8 @@ void transform_page_t::InitializeControls() noexcept
 /// </summary>
 void transform_page_t::UpdateControls() noexcept
 {
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+
     const bool IsBars         = (_State->_VisualizationType == VisualizationType::Bars);
     const bool IsCurve        = (_State->_VisualizationType == VisualizationType::Curve);
     const bool IsPeakMeter    = (_State->_VisualizationType == VisualizationType::PeakMeter);
@@ -422,23 +391,11 @@ void transform_page_t::UpdateControls() noexcept
             break;
 
         case FFTMode::FFTDuration:
-            SetNumericEdit(IDC_NUM_BINS_PARAMETER, (int64_t) _State->_FFTDuration);
+            SetNumericEdit(IDC_NUM_BINS_PARAMETER, _State->_FFTDuration);
             SetDlgItemTextW(IDC_NUM_BINS_PARAMETER_UNIT, L"ms");
             break;
     }
     #pragma warning (default: 4061)
-}
-
-/// <summary>
-/// Terminates the controls of the dialog.
-/// </summary>
-/// <remarks>This is necessary to release the DirectX resources in case the control gets recreated later on.</remarks>
-void transform_page_t::TerminateControls() noexcept
-{
-    for (auto & Iter : _NumericEdits)
-        Iter->Terminate();
-
-    _NumericEdits.clear();
 }
 
 /// <summary>
@@ -478,6 +435,7 @@ void transform_page_t::OnSelectionChanged(UINT notificationCode, int id, CWindow
 
         case IDC_NUM_BINS:
         {
+            CommitEdit(IDC_NUM_BINS_PARAMETER);
             _State->_FFTMode = (FFTMode) SelectedIndex;
 
             UpdateControls();
@@ -516,165 +474,7 @@ void transform_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
     if ((_State == nullptr) || _IgnoreNotifications || (code != EN_CHANGE))
         return;
 
-    auto ChangedSettings = ConfigurationChanges::Renderer;
-
-    WCHAR Text[MAX_PATH] = { };
-
-    GetDlgItemTextW(id, Text, _countof(Text));
-
-    switch (id)
-    {
-        default:
-            return;
-
-        // FFT
-        case IDC_NUM_BINS_PARAMETER:
-        {
-            #pragma warning (disable: 4061)
-            switch (_State->_FFTMode)
-            {
-                default:
-                    break;
-
-                case FFTMode::FFTCustom:
-                {
-                    _State->_FFTCustom = (size_t) std::clamp(::_wtoi(Text), MinFFTSize, MaxFFTSize);
-                    break;
-                }
-
-                case FFTMode::FFTDuration:
-                {
-                    _State->_FFTDuration= std::clamp(::_wtof(Text), MinFFTDuration, MaxFFTDuration);
-                    break;
-                }
-            }
-            #pragma warning (default: 4061)
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_HOP_SIZE_FRACTION:
-        {
-            _State->_HopSizeFraction = std::clamp(::_wtoi(Text) / 100., MinHopSizeFraction, MaxHopSizeFraction);
-            return;
-        }
-
-        case IDC_KERNEL_SIZE:
-        {
-            _State->_KernelSize = std::clamp(::_wtoi(Text), MinKernelSize, MaxKernelSize);
-            break;
-        }
-
-        // Peak Detection
-        case IDC_NUM_PEAKS:
-        {
-            _State->_MaxPeakCount = std::clamp((size_t) ::_wtoi(Text), MinPeakCount, MaxPeakCount);
-            break;
-        }
-
-        case IDC_MIN_PEAK_LEVEL:
-        {
-            _State->_MinPeakLevel = std::clamp((double) ::_wtoi(Text) / 100., MinPeakLevel, MaxPeakLevel);
-            break;
-        }
-
-        case IDC_MIN_PEAK_PROMINENCE:
-        {
-            _State->_MinPeakProminence = std::clamp((double) ::_wtof(Text) / 100., MinPeakProminence, MaxPeakProminence);
-            break;
-        }
-
-        case IDC_BAND_SPAN:
-        {
-            _State->_BandSpan = std::clamp((size_t) ::_wtoi(Text), MinBandSpan, MaxBandSpan);
-            break;
-        }
-
-        case IDC_MIN_PEAK_DISTANCE:
-        {
-            _State->_MinPeakDistance = std::clamp(::_wtof(Text), MinPeakDistance, MaxPeakDistance);
-            break;
-        }
-
-        // Window
-        case IDC_WINDOW_PARAMETER:
-        {
-            _State->_WindowParameter = std::clamp(::_wtof(Text), MinWindowParameter, MaxWindowParameter);
-            break;
-        }
-
-        case IDC_WINDOW_SKEW:
-        {
-            _State->_WindowSkew = std::clamp(::_wtof(Text), MinWindowSkew, MaxWindowSkew);
-            break;
-        }
-
-        case IDC_REACTION_ALIGNMENT:
-        {
-            _State->_ReactionAlignment = std::clamp(::_wtof(Text), MinReactionAlignment, MaxReactionAlignment);
-            break;
-        }
-
-        // Brown-Puckette CQT
-        case IDC_BW_OFFSET:
-        {
-            _State->_BandwidthOffset = std::clamp(::_wtof(Text), MinBandwidthOffset, MaxBandwidthOffset);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_BW_CAP:
-        {
-            _State->_BandwidthCap = std::clamp(::_wtof(Text), MinBandwidthCap, MaxBandwidthCap);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_BW_AMOUNT:
-        {
-            _State->_BandwidthAmount = std::clamp(::_wtof(Text), MinBandwidthAmount, MaxBandwidthAmount);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_KERNEL_SHAPE_PARAMETER:
-        {
-            _State->_KernelShapeParameter = std::clamp(::_wtof(Text), MinWindowParameter, MaxWindowParameter);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_KERNEL_ASYMMETRY:
-        {
-            _State->_KernelAsymmetry = std::clamp(::_wtof(Text), MinWindowSkew, MaxWindowSkew);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        // SWIFT / Analog-style
-        case IDC_FBO:
-        {
-            _State->_FilterBankOrder = std::clamp((size_t) ::_wtoi(Text), MinFilterBankOrder, MaxFilterBankOrder);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_TR:
-        {
-            _State->_TimeResolution = std::clamp(::_wtof(Text), MinTimeResolution, MaxTimeResolution);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_IIR_BW:
-        {
-            _State->_IIRBandwidth = std::clamp(::_wtof(Text), MinIIRBandwidth, MaxIIRBandwidth);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-    }
-
-    NotifyParent(ChangedSettings);
+    _DirtyEdits.insert(id);
 }
 
 /// <summary>
@@ -685,159 +485,7 @@ void transform_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
     if ((_State == nullptr) || _IgnoreNotifications)
         return;
 
-    auto ChangedSettings = ConfigurationChanges::Renderer;
-
-    switch (id)
-    {
-        default:
-            return;
-
-        // FFT
-        case IDC_NUM_BINS_PARAMETER:
-        {
-            #pragma warning (disable: 4061)
-            switch (_State->_FFTMode)
-            {
-                default:
-                    break;
-
-                case FFTMode::FFTCustom:
-                {
-                    SetNumericEdit(IDC_NUM_BINS_PARAMETER, (int64_t) _State->_FFTCustom); break;
-                }
-
-                case FFTMode::FFTDuration:
-                {
-                    SetNumericEdit(IDC_NUM_BINS_PARAMETER, (int64_t) _State->_FFTDuration); break;
-                }
-            }
-            #pragma warning (default: 4061)
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_HOP_SIZE_FRACTION:
-        {
-            SetNumericEdit(id, (int64_t) (_State->_HopSizeFraction * 100.));
-            break;
-        }
-
-        case IDC_KERNEL_SIZE:
-        {
-            SetNumericEdit(id, (int64_t) _State->_KernelSize);;
-            break;
-        }
-
-        // Peak Detection
-        case IDC_NUM_PEAKS:
-        {
-            SetNumericEdit(id, (int64_t) _State->_MaxPeakCount);;
-            break;
-        }
-
-        case IDC_MIN_PEAK_LEVEL:
-        {
-            SetNumericEdit(id, (int64_t) (_State->_MinPeakLevel * 100.));
-            break;
-        }
-
-        case IDC_MIN_PEAK_PROMINENCE:
-        {
-            SetNumericEdit(id, (int64_t) (_State->_MinPeakProminence * 100.));
-            break;
-        }
-
-        case IDC_BAND_SPAN:
-        {
-            SetNumericEdit(id, (int64_t) _State->_BandSpan);
-            break;
-        }
-
-        case IDC_MIN_PEAK_DISTANCE:
-        {
-            SetNumericEdit(id, _State->_MinPeakDistance);
-            break;
-        }
-
-        // Window
-        case IDC_WINDOW_PARAMETER:
-        {
-            SetNumericEdit(id, _State->_WindowParameter);
-            break;
-        }
-
-        case IDC_WINDOW_SKEW:
-        {
-            SetNumericEdit(id, _State->_WindowSkew);
-            break;
-        }
-
-        case IDC_REACTION_ALIGNMENT:
-        {
-            SetNumericEdit(id, _State->_ReactionAlignment);
-            break;
-        }
-
-        // Brown-Puckette CQT
-        case IDC_BW_OFFSET:
-        {
-            SetNumericEdit(id, _State->_BandwidthOffset);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_BW_CAP:
-        {
-            SetNumericEdit(id, _State->_BandwidthCap);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_BW_AMOUNT:
-        {
-            SetNumericEdit(id, _State->_BandwidthAmount);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_KERNEL_SHAPE_PARAMETER:
-        {
-            SetNumericEdit(id, _State->_KernelShapeParameter);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_KERNEL_ASYMMETRY:
-        {
-            SetNumericEdit(id, _State->_KernelAsymmetry);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        // SWIFT / Analog-style
-        case IDC_FBO:
-        {
-            SetNumericEdit(id, (int64_t) _State->_FilterBankOrder);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_TR:
-        {
-            SetNumericEdit(id, _State->_TimeResolution);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-
-        case IDC_IIR_BW:
-        {
-            SetNumericEdit(id, _State->_IIRBandwidth);
-            ChangedSettings = ConfigurationChanges::All;
-            break;
-        }
-    }
-
-    NotifyParent(ChangedSettings);
+    CommitEdit(id);
 }
 
 /// <summary>
@@ -931,27 +579,287 @@ void transform_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 /// </summary>
 LRESULT transform_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
 {
-    if (_State == nullptr)
-        return -1;
+    if ((_State == nullptr) || (nmhd->idFrom != IDC_KERNEL_SIZE_SPIN))
+        return 1;
+
+    CommitEdit(IDC_KERNEL_SIZE);
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
     auto ChangedSettings = ConfigurationChanges::All;
     auto nmud = (LPNMUPDOWN) nmhd;
+    int Position = nmud->iPos;
+    bool HasChanged = false;
 
     switch (nmhd->idFrom)
     {
         default:
-            return -1;
+            return 1;
 
         case IDC_KERNEL_SIZE_SPIN:
         {
-            if (!SetProperty(_State->_KernelSize, ClampNewSpinPosition(nmud, MinKernelSize, MaxKernelSize)))
-                return -1;
+            Position = CalculateSpinPosition((int64_t) _State->_KernelSize, MinKernelSize, MaxKernelSize, nmud->iDelta);
+            HasChanged = SetProperty(_State->_KernelSize, Position);
 
+            SetNumericEdit(IDC_KERNEL_SIZE, (int64_t) _State->_KernelSize);
             break;
         }
     }
 
-    NotifyParent(ChangedSettings);
+    // Keep the spinner and buddy edit synchronized without a second default increment.
+    CUpDownCtrl(nmud->hdr.hwndFrom).SetPos32(Position);
 
-    return 0;
+    if (HasChanged)
+        NotifyParent(ChangedSettings);
+
+    return 1;
+}
+
+/// <summary>
+/// Validates and commits a numeric edit control.
+/// </summary>
+bool transform_page_t::CommitEdit(int id) noexcept
+{
+    if ((_State == nullptr) || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+        return false;
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+
+    _DirtyEdits.erase(id);
+
+    auto ChangedSettings = ConfigurationChanges::Renderer;
+
+    WCHAR Text[MAX_PATH] = { };
+
+    GetDlgItemTextW(id, Text, _countof(Text));
+
+    const bool IsInteger = (id == IDC_KERNEL_SIZE) || (id == IDC_NUM_PEAKS) || (id == IDC_BAND_SPAN) || (id == IDC_FBO) || ((id == IDC_NUM_BINS_PARAMETER) && (_State->_FFTMode == FFTMode::FFTCustom));
+
+    const auto [Integer, Real, IsValid] = ParseNumericValue(Text, IsInteger ? NumericType::Integer : NumericType::Real);
+
+    bool HasChanged = false;
+
+    #pragma warning (disable: 4061) // enumerator 'x' in switch of enum 'y' is not explicitely handle by a case label
+    switch (id)
+    {
+        case IDC_NUM_BINS_PARAMETER:
+        {
+            switch (_State->_FFTMode)
+            {
+                case FFTMode::FFTCustom:
+                {
+                    if (IsValid)
+                        HasChanged = SetProperty(_State->_FFTCustom, (size_t) std::clamp(Integer, (int64_t) MinFFTSize, (int64_t) MaxFFTSize));
+
+                    SetNumericEdit(id, (int64_t) _State->_FFTCustom);
+                    break;
+                }
+
+                case FFTMode::FFTDuration:
+                {
+                    if (IsValid)
+                        HasChanged = SetProperty(_State->_FFTDuration, std::clamp(Real, MinFFTDuration, MaxFFTDuration));
+
+                    SetNumericEdit(id, _State->_FFTDuration);
+                    break;
+                }
+
+                default:
+                    return false;
+            }
+
+            ChangedSettings = ConfigurationChanges::All;
+            break;
+        }
+
+        case IDC_HOP_SIZE_FRACTION:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_HopSizeFraction, std::clamp(Real / 100., MinHopSizeFraction, MaxHopSizeFraction));
+
+            SetNumericEdit(id, (int64_t) std::lround(_State->_HopSizeFraction * 100.));
+
+            ChangedSettings = ConfigurationChanges::All;
+            break;
+        }
+
+        case IDC_KERNEL_SIZE:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_KernelSize, (int) std::clamp(Integer, (int64_t) MinKernelSize, (int64_t) MaxKernelSize));
+
+            SetNumericEdit(id, (int64_t) _State->_KernelSize);
+            SetSpinPosition(IDC_KERNEL_SIZE_SPIN, (int) _State->_KernelSize);
+            break;
+        }
+
+        case IDC_NUM_PEAKS:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_MaxPeakCount, (size_t) std::clamp(Integer, (int64_t) MinPeakCount, (int64_t) MaxPeakCount));
+
+            SetNumericEdit(id, (int64_t) _State->_MaxPeakCount);
+            break;
+        }
+
+        case IDC_MIN_PEAK_LEVEL:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_MinPeakLevel, std::clamp(Real / 100., MinPeakLevel, MaxPeakLevel));
+
+            SetNumericEdit(id, (int64_t) std::lround(_State->_MinPeakLevel * 100.));
+            break;
+        }
+
+        case IDC_MIN_PEAK_PROMINENCE:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_MinPeakProminence, std::clamp(Real / 100., MinPeakProminence, MaxPeakProminence));
+
+            SetNumericEdit(id, (int64_t) std::lround(_State->_MinPeakProminence * 100.));
+            break;
+        }
+
+        case IDC_BAND_SPAN:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_BandSpan, (size_t) std::clamp(Integer, (int64_t) MinBandSpan, (int64_t) MaxBandSpan));
+
+            SetNumericEdit(id, (int64_t) _State->_BandSpan);
+            break;
+        }
+
+        case IDC_MIN_PEAK_DISTANCE:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_MinPeakDistance, std::clamp(Real, MinPeakDistance, MaxPeakDistance));
+
+            SetNumericEdit(id, _State->_MinPeakDistance);
+            break;
+        }
+
+        case IDC_WINDOW_PARAMETER:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_WindowParameter, std::clamp(Real, MinWindowParameter, MaxWindowParameter));
+
+            SetNumericEdit(id, _State->_WindowParameter);
+            break;
+        }
+
+        case IDC_WINDOW_SKEW:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_WindowSkew, std::clamp(Real, MinWindowSkew, MaxWindowSkew));
+
+            SetNumericEdit(id, _State->_WindowSkew);
+            break;
+        }
+
+        case IDC_REACTION_ALIGNMENT:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_ReactionAlignment, std::clamp(Real, MinReactionAlignment, MaxReactionAlignment));
+
+            SetNumericEdit(id, _State->_ReactionAlignment);
+            break;
+        }
+
+        case IDC_BW_OFFSET:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_BandwidthOffset, std::clamp(Real, MinBandwidthOffset, MaxBandwidthOffset));
+
+            SetNumericEdit(id, _State->_BandwidthOffset);
+
+            ChangedSettings = ConfigurationChanges::All;
+            break;
+        }
+
+        case IDC_BW_CAP:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_BandwidthCap, std::clamp(Real, MinBandwidthCap, MaxBandwidthCap));
+
+            SetNumericEdit(id, _State->_BandwidthCap);
+
+            ChangedSettings = ConfigurationChanges::All;
+            break;
+        }
+
+        case IDC_BW_AMOUNT:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_BandwidthAmount, std::clamp(Real, MinBandwidthAmount, MaxBandwidthAmount));
+
+            SetNumericEdit(id, _State->_BandwidthAmount);
+
+            ChangedSettings = ConfigurationChanges::All;
+            break;
+        }
+
+        case IDC_KERNEL_SHAPE_PARAMETER:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_KernelShapeParameter, std::clamp(Real, MinWindowParameter, MaxWindowParameter));
+
+            SetNumericEdit(id, _State->_KernelShapeParameter);
+
+            ChangedSettings = ConfigurationChanges::All;
+            break;
+        }
+
+        case IDC_KERNEL_ASYMMETRY:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_KernelAsymmetry, std::clamp(Real, MinWindowSkew, MaxWindowSkew));
+
+            SetNumericEdit(id, _State->_KernelAsymmetry);
+
+            ChangedSettings = ConfigurationChanges::All;
+            break;
+        }
+
+        case IDC_FBO:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_FilterBankOrder, (size_t) std::clamp(Integer, (int64_t) MinFilterBankOrder, (int64_t) MaxFilterBankOrder));
+
+            SetNumericEdit(id, (int64_t) _State->_FilterBankOrder);
+
+            ChangedSettings = ConfigurationChanges::All;
+            break;
+        }
+
+        case IDC_TR:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_TimeResolution, std::clamp(Real, MinTimeResolution, MaxTimeResolution));
+
+            SetNumericEdit(id, _State->_TimeResolution);
+
+            ChangedSettings = ConfigurationChanges::All;
+            break;
+        }
+
+        case IDC_IIR_BW:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_IIRBandwidth, std::clamp(Real, MinIIRBandwidth, MaxIIRBandwidth));
+
+            SetNumericEdit(id, _State->_IIRBandwidth);
+
+            ChangedSettings = ConfigurationChanges::All;
+            break;
+        }
+
+        default:
+            return false;
+    }
+    #pragma warning (default: 4061)
+
+    if (HasChanged)
+        NotifyParent(ChangedSettings);
+
+    return HasChanged;
 }

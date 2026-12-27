@@ -1,5 +1,5 @@
 
-/** $VER: CommonPage.h (2026.06.08) P. Stuer - Declares a configuration dialog page. **/
+/** $VER: CommonPage.h (2026.12.27) P. Stuer - Declares a configuration dialog page. **/
 
 #pragma once
 
@@ -33,6 +33,6 @@ public:
 private:
     void InitializeControls() noexcept override final;
     void UpdateControls() noexcept override final;
+
     bool CommitEdit(int id) noexcept override final;
-    void TerminateControls() noexcept override final;
 };

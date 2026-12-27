@@ -49,7 +49,7 @@ protected:
     virtual void InitializeControls() noexcept = 0;
     virtual void UpdateControls() noexcept = 0;
     virtual bool CommitEdit(int id) noexcept { return false; };
-    virtual void TerminateControls() noexcept = 0;
+    virtual void TerminateControls() noexcept;
 
     void InitializeNumericEdit(int id, int64_t value) noexcept;
     void InitializeNumericEdit(int id, double value, unsigned width = 0, unsigned precision = 2) noexcept;

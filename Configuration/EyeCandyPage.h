@@ -6,7 +6,6 @@
 #include "pch.h"
 
 #include "Page.h"
-#include "Resources.h"
 
 class eye_candy_page_t : public CDialogResize<eye_candy_page_t>, public page_t
 {
@@ -34,22 +33,11 @@ public:
     END_MSG_MAP()
 
     BEGIN_DLGRESIZE_MAP(eye_candy_page_t)
-/*
-        DLGRESIZE_CONTROL(IDC_PROPERTIES, DLSZ_SIZE_Y)
-
-        DLGRESIZE_CONTROL(IDC_PRESET_NAME_LBL, DLSZ_MOVE_Y)
-        DLGRESIZE_CONTROL(IDC_PRESET_NAME, DLSZ_MOVE_Y)
-
-        DLGRESIZE_CONTROL(IDC_PRESET_LOAD, DLSZ_MOVE_Y)
-        DLGRESIZE_CONTROL(IDC_PRESET_SAVE, DLSZ_MOVE_Y)
-        DLGRESIZE_CONTROL(IDC_PRESET_DELETE, DLSZ_MOVE_Y)
-*/
     END_DLGRESIZE_MAP()
 
 private:
     void InitializeControls() noexcept override;
     void UpdateControls() noexcept override;
-    void TerminateControls() noexcept override { };
 
     void UpdateEffect() noexcept;
 };

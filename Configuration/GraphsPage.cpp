@@ -1,5 +1,5 @@
 
-/** $VER: GraphsPage.cpp (2026.12.12) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: GraphsPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -9,6 +9,8 @@
 #include <Toggle.h>
 
 #include <bit>
+#include <cmath>
+#include <cstdint>
 
 // Display names for the audio_chunk channel bits.
 static constexpr const WCHAR * const ChannelNames[] =
@@ -142,39 +144,18 @@ void graphs_page_t::InitializeControls() noexcept
         };
 
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_AMPLITUDE_LO)); _NumericEdits.push_back(ne);
-
-            CUpDownCtrl w(GetDlgItem(IDC_AMPLITUDE_LO_SPIN));
-
-            w.SetAccel(_countof(Accel), Accel);
-            w.SetRange32((int) (MinAmplitude * 10.), (int) (MaxAmplitude * 10.));
-
-            SetNumericEdit(IDC_AMPLITUDE_LO, Options._AmplitudeLo);
-            w.SetPos32((int) (Options._AmplitudeLo * 10.));
+            InitializeNumericEdit(IDC_AMPLITUDE_LO, Options._AmplitudeLo, 0, 1);
+            InitializeSpinControl(IDC_AMPLITUDE_LO_SPIN, (int) std::lround(Options._AmplitudeLo * 10.), (int) std::lround(MinAmplitude * 10.), (int) std::lround(MaxAmplitude * 10.), Accel, std::size(Accel));
         }
 
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_AMPLITUDE_HI)); _NumericEdits.push_back(ne);
-
-            CUpDownCtrl w(GetDlgItem(IDC_AMPLITUDE_HI_SPIN));
-
-            w.SetAccel(_countof(Accel), Accel);
-            w.SetRange32((int) (MinAmplitude * 10), (int) (MaxAmplitude * 10.));
-
-            SetNumericEdit(IDC_AMPLITUDE_HI, Options._AmplitudeHi);
-            w.SetPos32((int) (Options._AmplitudeHi * 10.));
+            InitializeNumericEdit(IDC_AMPLITUDE_HI, Options._AmplitudeHi, 0, 1);
+            InitializeSpinControl(IDC_AMPLITUDE_HI_SPIN, (int) std::lround(Options._AmplitudeHi * 10.), (int) std::lround(MinAmplitude * 10.), (int) std::lround(MaxAmplitude * 10.), Accel, std::size(Accel));
         }
 
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_AMPLITUDE_STEP)); _NumericEdits.push_back(ne);
-
-            CUpDownCtrl w(GetDlgItem(IDC_AMPLITUDE_STEP_SPIN));
-
-            w.SetAccel(_countof(Accel), Accel);
-            w.SetRange32((int) (MinAmplitudeStep * 10), (int) (MaxAmplitudeStep * 10.));
-
-            SetNumericEdit(IDC_AMPLITUDE_STEP, Options._AmplitudeStep, 0, 1);
-            w.SetPos32((int) (Options._AmplitudeStep * 10.));
+            InitializeNumericEdit(IDC_AMPLITUDE_STEP, Options._AmplitudeStep, 0, 1);
+            InitializeSpinControl(IDC_AMPLITUDE_STEP_SPIN, (int) std::lround(Options._AmplitudeStep * 10.), (int) std::lround(MinAmplitudeStep * 10.), (int) std::lround(MaxAmplitudeStep * 10.), Accel, std::size(Accel));
         }
     }
 
@@ -182,8 +163,7 @@ void graphs_page_t::InitializeControls() noexcept
     {
         SendDlgItemMessageW(IDC_USE_ABSOLUTE, BM_SETCHECK, Options._UseAbsolute);
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_GAMMA)); _NumericEdits.push_back(ne);
-        SetNumericEdit(IDC_GAMMA, Options._Gamma, 0, 1);
+        InitializeNumericEdit(IDC_GAMMA, Options._Gamma, 0, 1);
     }
 
     // Channels
@@ -236,6 +216,7 @@ void graphs_page_t::InitializeControls() noexcept
     }
 
     UpdateControls();
+    _DirtyEdits.clear();
 }
 
 /// <summary>
@@ -243,6 +224,8 @@ void graphs_page_t::InitializeControls() noexcept
 /// </summary>
 void graphs_page_t::UpdateControls() noexcept
 {
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+
     const bool IsBars         = (_State->_VisualizationType == VisualizationType::Bars);
     const bool IsCurve        = (_State->_VisualizationType == VisualizationType::Curve);
     const bool IsSpectrogram  = (_State->_VisualizationType == VisualizationType::Spectrogram);
@@ -375,13 +358,13 @@ void graphs_page_t::UpdateControls() noexcept
             ((CComboBox) GetDlgItem(IDC_Y_AXIS_MODE)).SetCurSel((int) Options._YAxisMode);
 
             SetNumericEdit(IDC_AMPLITUDE_LO, Options._AmplitudeLo, 0, 1);
-            CUpDownCtrl(GetDlgItem(IDC_AMPLITUDE_LO_SPIN)).SetPos32((int) (Options._AmplitudeLo * 10.));
+            SetSpinPosition(IDC_AMPLITUDE_LO_SPIN, (int) std::lround(Options._AmplitudeLo * 10.));
 
             SetNumericEdit(IDC_AMPLITUDE_HI, Options._AmplitudeHi, 0, 1);
-            CUpDownCtrl(GetDlgItem(IDC_AMPLITUDE_HI_SPIN)).SetPos32((int) (Options._AmplitudeHi * 10.));
+            SetSpinPosition(IDC_AMPLITUDE_HI_SPIN, (int) std::lround(Options._AmplitudeHi * 10.));
 
             SetNumericEdit(IDC_AMPLITUDE_STEP, Options._AmplitudeStep, 0, 1);
-            CUpDownCtrl(GetDlgItem(IDC_AMPLITUDE_STEP_SPIN)).SetPos32((int) (Options._AmplitudeStep * 10.));
+            SetSpinPosition(IDC_AMPLITUDE_STEP_SPIN, (int) std::lround(Options._AmplitudeStep * 10.));
 
             SendDlgItemMessageW(IDC_USE_ABSOLUTE, BM_SETCHECK, Options._UseAbsolute);
             SetNumericEdit(IDC_GAMMA, Options._Gamma, 0, 1);
@@ -391,7 +374,7 @@ void graphs_page_t::UpdateControls() noexcept
 
             GetDlgItem(IDC_Y_AXIS_MODE) .EnableWindow(SupportsAmplitudeAxis);
 
-            for (const auto & Iter : { IDC_AMPLITUDE_LO, IDC_AMPLITUDE_HI, IDC_AMPLITUDE_STEP })
+            for (const auto & Iter : { IDC_AMPLITUDE_LO, IDC_AMPLITUDE_LO_SPIN, IDC_AMPLITUDE_HI, IDC_AMPLITUDE_HI_SPIN, IDC_AMPLITUDE_STEP, IDC_AMPLITUDE_STEP_SPIN })
                 GetDlgItem(Iter).EnableWindow(Options.HasYAxis() && SupportsAmplitudeAxis);
 
             const bool IsLinear = (Options._YAxisMode == YAxisMode::Linear);
@@ -403,8 +386,6 @@ void graphs_page_t::UpdateControls() noexcept
 
     // Channels
     {
-        auto Scope = msc::toggle_t(_IgnoreNotifications, true);
-
         CListViewCtrl w(GetDlgItem(IDC_CHANNELS));
 
         int i = 0;
@@ -436,18 +417,6 @@ void graphs_page_t::UpdateControls() noexcept
 }
 
 /// <summary>
-/// Terminates the controls of the dialog.
-/// </summary>
-/// <remarks>This is necessary to release the DirectX resources in case the control gets recreated later on.</remarks>
-void graphs_page_t::TerminateControls() noexcept
-{
-    for (auto & Iter : _NumericEdits)
-        Iter->Terminate();
-
-    _NumericEdits.clear();
-}
-
-/// <summary>
 /// Handles an update of the selected item of a combo box.
 /// </summary>
 void graphs_page_t::OnSelectionChanged(UINT, int id, CWindow w) noexcept
@@ -468,7 +437,11 @@ void graphs_page_t::OnSelectionChanged(UINT, int id, CWindow w) noexcept
 
         case IDC_GRAPH_SETTINGS:
         {
-            _SelectedGraph = (size_t) ((CListBox) w).GetCurSel();
+            CommitPendingEdits();
+            const int Selected = ((CListBox) w).GetCurSel();
+            if ((Selected < 0) || ((size_t) Selected >= _State->_GraphOptions.size()))
+                return;
+            _SelectedGraph = (size_t) Selected;
 
             UpdateControls();
 
@@ -538,117 +511,57 @@ void graphs_page_t::OnSelectionChanged(UINT, int id, CWindow w) noexcept
 /// </summary>
 void graphs_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
 {
-    if (_IgnoreNotifications || (code != EN_CHANGE) || (_State == nullptr))
+    if ((_State == nullptr) || _IgnoreNotifications || (code != EN_CHANGE))
         return;
 
-    auto ChangedSettings = ConfigurationChanges::All;
-    auto & gd = _State->_GraphOptions[_SelectedGraph];
+    if (id == IDC_GRAPH_DESCRIPTION)
+    {
+        WCHAR Text[MAX_PATH] = { };
 
-    WCHAR Text[MAX_PATH] = { };
+        GetDlgItemTextW(id, Text, _countof(Text));
 
-    GetDlgItemTextW(id, Text, _countof(Text));
+        auto & Options = _State->_GraphOptions[_SelectedGraph];
+
+        if (Options._Description != Text)
+        {
+            Options._Description = Text;
+
+            NotifyParent(ConfigurationChanges::All);
+        }
+
+        return;
+    }
 
     switch (id)
     {
-        default:
-            return;
-
-        case IDC_GRAPH_DESCRIPTION:
-        {
-            gd._Description = Text;
-            break;
-        }
-
-        // X axis
         case IDC_X_AXIS_DECIMALS:
-        {
-            gd._XAxisDecimals = (uint32_t) std::clamp(::_wtoi(Text), MinXAxisDecimals, MaxXAxisDecimals);
-
-            ChangedSettings = ConfigurationChanges::Layout;
-            break;
-        }
-
-        // Y axis
         case IDC_AMPLITUDE_LO:
-        {
-            gd._AmplitudeLo = std::clamp(::_wtof(Text), MinAmplitude, gd._AmplitudeHi);
-            break;
-        }
-
         case IDC_AMPLITUDE_HI:
-        {
-            gd._AmplitudeHi = std::clamp(::_wtof(Text), gd._AmplitudeLo, MaxAmplitude);
-            break;
-        }
-
         case IDC_AMPLITUDE_STEP:
-        {
-            gd._AmplitudeStep = std::clamp(::_wtof(Text), MinAmplitudeStep, MaxAmplitudeStep);
-            break;
-        }
-
         case IDC_GAMMA:
-        {
-            gd._Gamma = std::clamp(::_wtof(Text), MinGamma, MaxGamma);
+            _DirtyEdits.insert(id);
             break;
-        }
-
-        #pragma endregion
     }
-
-    NotifyParent(ChangedSettings);
 }
 
 /// <summary>
 /// Handles the notification when a control loses focus.
 /// </summary>
-void graphs_page_t::OnEditLostFocus(UINT, int id, CWindow) noexcept
+void graphs_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 {
     if ((_State == nullptr) || _IgnoreNotifications)
         return;
 
-    auto ChangedSettings = ConfigurationChanges::All;
-    auto & Options = _State->_GraphOptions[_SelectedGraph];
+    CommitEdit(id);
+}
 
-    switch (id)
-    {
-        default:
-            return;
-
-        case IDC_X_AXIS_DECIMALS:
-        {
-            SetNumericEdit(id, (int64_t) Options._XAxisDecimals);
-
-            ChangedSettings = ConfigurationChanges::Layout;
-            break;
-        }
-
-        case IDC_AMPLITUDE_LO:
-        {
-            SetNumericEdit(id, Options._AmplitudeLo, 0, 1);
-            break;
-        }
-
-        case IDC_AMPLITUDE_HI:
-        {
-            SetNumericEdit(id, Options._AmplitudeHi, 0, 1);
-            break;
-        }
-
-        case IDC_AMPLITUDE_STEP:
-        {
-            SetNumericEdit(id, Options._AmplitudeStep, 0, 1);
-            break;
-        }
-
-        case IDC_GAMMA:
-        {
-            SetNumericEdit(id, Options._Gamma, 0, 1);
-            break;
-        }
-    }
-
-    NotifyParent(ChangedSettings);
+/// <summary>
+/// Commits pending numeric edits for the selected graph.
+/// </summary>
+void graphs_page_t::CommitPendingEdits() noexcept
+{
+    for (const auto Id : { IDC_X_AXIS_DECIMALS, IDC_AMPLITUDE_LO, IDC_AMPLITUDE_HI, IDC_AMPLITUDE_STEP, IDC_GAMMA })
+        CommitEdit(Id);
 }
 
 /// <summary>
@@ -658,6 +571,9 @@ void graphs_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 {
     if (_State == nullptr)
         return;
+
+    if ((id == IDC_ADD_GRAPH) || (id == IDC_REMOVE_GRAPH))
+        CommitPendingEdits();
 
     auto ChangedSettings = ConfigurationChanges::All;
 
@@ -859,49 +775,70 @@ void graphs_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 LRESULT graphs_page_t::OnDeltaPos(LPNMHDR nmh) noexcept
 {
     if (_State == nullptr)
-        return -1;
+        return 1;
+
+    {
+        int EditId = 0;
+
+        switch (nmh->idFrom)
+        {
+            case IDC_AMPLITUDE_LO_SPIN:   EditId = IDC_AMPLITUDE_LO; break;
+            case IDC_AMPLITUDE_HI_SPIN:   EditId = IDC_AMPLITUDE_HI; break;
+            case IDC_AMPLITUDE_STEP_SPIN: EditId = IDC_AMPLITUDE_STEP; break;
+            default:                      return 1;
+        }
+
+        CommitEdit(EditId);
+    }
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
     auto ChangedSettings = ConfigurationChanges::All;
-    auto & gd = _State->_GraphOptions[_SelectedGraph];
-
     auto nmud = (LPNMUPDOWN) nmh;
+    int Position = nmud->iPos;
+    bool HasChanged = false;
+
+    auto & Options = _State->_GraphOptions[_SelectedGraph];
 
     switch (nmh->idFrom)
     {
-        default:
-            return -1;
-
         case IDC_AMPLITUDE_LO_SPIN:
         {
-            if (!SetProperty(gd._AmplitudeLo, ClampNewSpinPosition(nmud, MinAmplitude, gd._AmplitudeHi, 10.)))
-                return -1;
+            Position = CalculateSpinPosition((int64_t) std::lround(Options._AmplitudeLo * 10.), (int64_t) std::lround(MinAmplitude * 10.), (int64_t) std::lround(Options._AmplitudeHi * 10.), nmud->iDelta);
+            HasChanged = SetProperty(Options._AmplitudeLo, (double) Position / 10.);
 
-            SetNumericEdit(IDC_AMPLITUDE_LO, gd._AmplitudeLo, 0, 1);
+            SetNumericEdit(IDC_AMPLITUDE_LO, Options._AmplitudeLo, 0, 1);
             break;
         }
 
         case IDC_AMPLITUDE_HI_SPIN:
         {
-            if (!SetProperty(gd._AmplitudeHi, ClampNewSpinPosition(nmud, gd._AmplitudeLo, MaxAmplitude, 10.)))
-                return -1;
+            Position = CalculateSpinPosition((int64_t) std::lround(Options._AmplitudeHi * 10.), (int64_t) std::lround(Options._AmplitudeLo * 10.), (int64_t) std::lround(MaxAmplitude * 10.), nmud->iDelta);
+            HasChanged = SetProperty(Options._AmplitudeHi, (double) Position / 10.);
 
-            SetNumericEdit(IDC_AMPLITUDE_HI, gd._AmplitudeHi, 0, 1);
+            SetNumericEdit(IDC_AMPLITUDE_HI, Options._AmplitudeHi, 0, 1);
             break;
         }
 
         case IDC_AMPLITUDE_STEP_SPIN:
         {
-            if (!SetProperty(gd._AmplitudeStep, ClampNewSpinPosition(nmud, MinAmplitudeStep, MaxAmplitudeStep, 10.)))
-                return -1;
+            Position = CalculateSpinPosition((int64_t) std::lround(Options._AmplitudeStep * 10.), (int64_t) std::lround(MinAmplitudeStep * 10.), (int64_t) std::lround(MaxAmplitudeStep * 10.), nmud->iDelta);
+            HasChanged = SetProperty(Options._AmplitudeStep, (double) Position / 10.);
 
-            SetNumericEdit(IDC_AMPLITUDE_STEP, gd._AmplitudeStep, 0, 1);
+            SetNumericEdit(IDC_AMPLITUDE_STEP, Options._AmplitudeStep, 0, 1);
             break;
         }
+
+        default:
+            return 1;
     }
 
-    NotifyParent(ChangedSettings);
+    CUpDownCtrl(nmud->hdr.hwndFrom).SetPos32(Position);
 
-    return 0;
+    if (HasChanged)
+        NotifyParent(ChangedSettings);
+
+    return 1;
 }
 
 /// <summary>
@@ -1060,4 +997,90 @@ void graphs_page_t::SwapItems(CListViewCtrl & w, int SrcIndex, int DstIndex) noe
 
     w.EnsureVisible(DstIndex, FALSE);
     w.SetFocus();
+}
+
+/// <summary>
+/// Validates and commits a numeric edit control.
+/// </summary>
+bool graphs_page_t::CommitEdit(int id) noexcept
+{
+    if ((_State == nullptr) || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+        return false;
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+
+    _DirtyEdits.erase(id);
+
+    auto ChangedSettings = ConfigurationChanges::All;
+
+    WCHAR Text[MAX_PATH] = { };
+
+    GetDlgItemTextW(id, Text, _countof(Text));
+
+    const auto Type = (id == IDC_X_AXIS_DECIMALS) ? NumericType::Integer : NumericType::Real;
+    const auto [Integer, Real, IsValid] = ParseNumericValue(Text, Type);
+
+    auto & Options = _State->_GraphOptions[_SelectedGraph];
+
+    bool HasChanged = false;
+
+    switch (id)
+    {
+        case IDC_X_AXIS_DECIMALS:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(Options._XAxisDecimals, (uint32_t) std::clamp(Integer, (int64_t) MinXAxisDecimals, (int64_t) MaxXAxisDecimals));
+
+            SetNumericEdit(id, (int64_t) Options._XAxisDecimals);
+            ChangedSettings = ConfigurationChanges::Layout;
+            break;
+        }
+
+        case IDC_AMPLITUDE_LO:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(Options._AmplitudeLo, std::clamp(Real, MinAmplitude, Options._AmplitudeHi));
+
+            SetNumericEdit(id, Options._AmplitudeLo, 0, 1);
+            SetSpinPosition(IDC_AMPLITUDE_LO_SPIN, (int) std::lround(Options._AmplitudeLo * 10.));
+            break;
+        }
+
+        case IDC_AMPLITUDE_HI:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(Options._AmplitudeHi, std::clamp(Real, Options._AmplitudeLo, MaxAmplitude));
+
+            SetNumericEdit(id, Options._AmplitudeHi, 0, 1);
+            SetSpinPosition(IDC_AMPLITUDE_HI_SPIN, (int) std::lround(Options._AmplitudeHi * 10.));
+            break;
+        }
+
+        case IDC_AMPLITUDE_STEP:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(Options._AmplitudeStep, std::clamp(Real, MinAmplitudeStep, MaxAmplitudeStep));
+
+            SetNumericEdit(id, Options._AmplitudeStep, 0, 1);
+            SetSpinPosition(IDC_AMPLITUDE_STEP_SPIN, (int) std::lround(Options._AmplitudeStep * 10.));
+            break;
+        }
+
+        case IDC_GAMMA:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(Options._Gamma, std::clamp(Real, MinGamma, MaxGamma));
+
+            SetNumericEdit(id, Options._Gamma, 0, 1);
+            break;
+        }
+
+        default:
+            return false;
+    }
+
+    if (HasChanged)
+        NotifyParent(ChangedSettings);
+
+    return HasChanged;
 }

@@ -1,16 +1,11 @@
 
-/** $VER: TransformPage.h (2026.02.22) P. Stuer - Declares a configuration dialog page. **/
+/** $VER: TransformPage.h (2026.12.27) P. Stuer - Declares a configuration dialog page. **/
 
 #pragma once
 
 #include "pch.h"
 
-#include <sdk/coreDarkMode.h>
-#include <sdk/cfg_var.h>
-
 #include "Page.h"
-#include "Resources.h"
-#include "State.h"
 
 class transform_page_t final : public page_t
 {
@@ -37,5 +32,6 @@ public:
 private:
     void InitializeControls() noexcept override final;
     void UpdateControls() noexcept override final;
-    void TerminateControls() noexcept override final;
+
+    bool CommitEdit(int id) noexcept override final;
 };

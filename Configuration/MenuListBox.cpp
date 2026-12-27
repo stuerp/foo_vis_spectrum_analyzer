@@ -1,5 +1,5 @@
 
-/** $VER: MenuListBox.cpp (2026.02.21) P. Stuer - Implements a list box acts like a menu using WTL. **/
+/** $VER: MenuListBox.cpp (2026.12.27) P. Stuer - Implements a list box acts like a menu using WTL. **/
 
 #include "pch.h"
 
@@ -27,10 +27,12 @@ void menu_list_box_t::Initialize(HWND hWnd) noexcept
 /// <remarks>This is necessary to release the DirectX resources in case the control gets recreated later on.</remarks>
 void menu_list_box_t::Terminate() noexcept
 {
-    if (!IsWindow() || !_IsSubclassed)
+    if (!_IsSubclassed)
         return;
 
-    UnsubclassWindow(TRUE);
+    if (IsWindow())
+        UnsubclassWindow(TRUE);
+
     _IsSubclassed = false;
 }
 
@@ -39,64 +41,61 @@ void menu_list_box_t::Terminate() noexcept
 /// </summary>
 void menu_list_box_t::DrawItem(LPDRAWITEMSTRUCT dis) noexcept
 {
+    if (dis->itemID == (UINT) -1)
+        return;
+
     HDC hDC = dis->hDC;
 
     CRect ri = dis->rcItem;
 
     // Draw the background.
     {
-        COLORREF Color = _Theme.GetSysColor((dis->itemState & ODS_SELECTED) ? COLOR_HIGHLIGHT : COLOR_WINDOW);
-
-        HPEN hPen = ::CreatePen(PS_SOLID, 1, Color);
-
-        HGDIOBJ hOldPen = ::SelectObject(hDC, hPen);
+        const COLORREF Color = _Theme.GetSysColor((dis->itemState & ODS_SELECTED) ? COLOR_HIGHLIGHT : COLOR_WINDOW);
 
         HBRUSH hBrush = ::CreateSolidBrush(Color);
 
-        HGDIOBJ hOldBrush = ::SelectObject(hDC, hBrush);
+        if (hBrush != nullptr)
+        {
+            ::FillRect(hDC, &dis->rcItem, hBrush);
 
-        ::Rectangle(hDC, ri.left, ri.top, ri.right, ri.bottom);
-
-        if (dis->itemState & ODS_FOCUS)
-            ::DrawFocusRect(hDC, &ri);
-
-        ::SelectObject(hDC, hOldBrush);
-
-        ::DeleteObject(hBrush);
-
-        ::SelectObject(hDC, hOldPen);
-
-        ::DeleteObject(hPen);
+            ::DeleteObject(hBrush);
+        }
     }
 
     // Draw the foreground.
     {
-        COLORREF Color = _Theme.GetSysColor((dis->itemState & ODS_SELECTED) ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT);
+        const COLORREF Color = _Theme.GetSysColor((dis->itemState & ODS_SELECTED) ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT);
 
-        COLORREF OldColor = ::SetTextColor(hDC, Color);
+        const COLORREF OldColor = ::SetTextColor(hDC, Color);
 
-        int OldBkMode = ::SetBkMode(hDC, TRANSPARENT);
+        const int OldBkMode = ::SetBkMode(hDC, TRANSPARENT);
 
         {
             CString Text;
 
             GetText((int) dis->itemID, Text);
 
-            ::InflateRect(&ri, -4, -4);
+            const int Padding = (int) ::MulDiv(4, (int) ::GetDpiForWindow(m_hWnd), 96);
 
-            ::DrawTextW(hDC, Text, Text.GetLength(), &ri, DT_SINGLELINE | DT_VCENTER);
+            ::InflateRect(&ri, -Padding, -Padding);
+
+            ::DrawTextW(hDC, Text, Text.GetLength(), &ri, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
         }
 
         ::SetBkMode(hDC, OldBkMode);
 
         ::SetTextColor(hDC, OldColor);
     }
+
+    // Draw the focus rectangle.
+    if (dis->itemState & ODS_FOCUS)
+        ::DrawFocusRect(hDC, &dis->rcItem);
 }
 
 /// <summary>
 /// Measures the size of an item.
 /// </summary>
-void menu_list_box_t::MeasureItem(LPMEASUREITEMSTRUCT lpMeasureItemStruct) noexcept
+void menu_list_box_t::MeasureItem(LPMEASUREITEMSTRUCT mis) noexcept
 {
-    lpMeasureItemStruct->itemHeight = 32;
+    mis->itemHeight = (UINT) ::MulDiv(32, (int) ::GetDpiForWindow(m_hWnd), 96);
 }

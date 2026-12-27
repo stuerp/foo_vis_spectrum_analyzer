@@ -1,9 +1,12 @@
 
-/** $VER: VisualizationPage.cpp (2026.12.12) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: VisualizationPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
 #include "VisualizationPage.h"
+
+#include <cmath>
+#include <cstdint>
 
 /// <summary>
 /// Initializes the page.
@@ -110,8 +113,8 @@ void visualization_page_t::InitializeControls() noexcept
 
         w.SetCurSel((int) _State->_PeakMode);
 
-        SetNumericEdit(IDC_HOLD_DURATION, _State->_HoldDuration, 0, 1);
-        SetNumericEdit(IDC_FALL_SPEED, _State->_FallSpeed, 0, 1);
+        InitializeNumericEdit(IDC_HOLD_DURATION, _State->_HoldDuration, 0, 1);
+        InitializeNumericEdit(IDC_FALL_SPEED, _State->_FallSpeed, 0, 1);
 
         SendDlgItemMessageW(IDC_RESET_PEAKS, BM_SETCHECK, _State->_ResetPeaksOnTrackChange);
     }
@@ -120,17 +123,17 @@ void visualization_page_t::InitializeControls() noexcept
     {
         SendDlgItemMessageW(IDC_LED_MODE, BM_SETCHECK, _State->_LEDMode);
 
-        SetNumericEdit(IDC_LED_SIZE, _State->_LEDLight, 0, 0);
-        SetNumericEdit(IDC_LED_GAP, _State->_LEDGap, 0, 0);
+        InitializeNumericEdit(IDC_LED_SIZE, _State->_LEDLight, 0, 0);
+        InitializeNumericEdit(IDC_LED_GAP, _State->_LEDGap, 0, 0);
 
         SendDlgItemMessageW(IDC_LED_INTEGRAL_SIZE, BM_SETCHECK, _State->_LEDIntegralSize);
     }
 
     // Radial Bars / Radial Curve
     {
-        SetNumericEdit(IDC_INNER_RADIUS, _State->_InnerRadius * 100., 0, 1);
-        SetNumericEdit(IDC_OUTER_RADIUS, _State->_OuterRadius * 100., 0, 1);
-        SetNumericEdit(IDC_ANGULAR_VELOCITY, _State->_AngularVelocity, 0, 1);
+        InitializeNumericEdit(IDC_INNER_RADIUS, _State->_InnerRadius * 100., 0, 1);
+        InitializeNumericEdit(IDC_OUTER_RADIUS, _State->_OuterRadius * 100., 0, 1);
+        InitializeNumericEdit(IDC_ANGULAR_VELOCITY, _State->_AngularVelocity, 0, 1);
     }
 
     // Bit Meter
@@ -144,7 +147,7 @@ void visualization_page_t::InitializeControls() noexcept
 
         w.SetCurSel((int) _State->_BitMeterMode);
 
-        SetNumericEdit(IDC_BITS_PER_INTEGER, (int64_t) _State->_BitsPerInteger);
+        InitializeNumericEdit(IDC_BITS_PER_INTEGER, (int64_t) _State->_BitsPerInteger);
 
         SendDlgItemMessageW(IDC_OPACITY_MODE, BM_SETCHECK, _State->_OpacityMode);
     }
@@ -160,15 +163,11 @@ void visualization_page_t::InitializeControls() noexcept
     // Peak/RMS Meter
     {
         SendDlgItemMessageW(IDC_HORIZONTAL_PEAK_METER, BM_SETCHECK, _State->_IsHorizontalPeakMeter);
-        SendDlgItemMessageW(IDC_RMS_PLUS_3, BM_SETCHECK, _State->_HasRMSPlus3);
-        SendDlgItemMessageW(IDC_CENTER_SCALE, BM_SETCHECK, _State->_HasCenterScale);
-        SendDlgItemMessageW(IDC_SCALE_LINES, BM_SETCHECK, _State->_HasScaleLines);
+        SendDlgItemMessageW(IDC_RMS_PLUS_3,            BM_SETCHECK, _State->_HasRMSPlus3);
+        SendDlgItemMessageW(IDC_CENTER_SCALE,          BM_SETCHECK, _State->_HasCenterScale);
+        SendDlgItemMessageW(IDC_SCALE_LINES,           BM_SETCHECK, _State->_HasScaleLines);
 
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_RMS_WINDOW)); _NumericEdits.push_back(ne);
-
-            auto w = ::CUpDownCtrl(GetDlgItem(IDC_RMS_WINDOW_SPIN));
-
             UDACCEL Accel[] =
             {
                 { 1,  100 }, // 100ms
@@ -176,23 +175,12 @@ void visualization_page_t::InitializeControls() noexcept
                 { 3, 1000 }, // 1s
             };
 
-            w.SetRange32((int) (MinRMSWindow * 1000.f), (int) (MaxRMSWindow * 1000.f));
-            w.SetPos32(0);
-            w.SetAccel(_countof(Accel), Accel);
-
-            SetNumericEdit(IDC_RMS_WINDOW, _State->_RMSWindow, 0, 3);
-            ((::CUpDownCtrl) GetDlgItem(IDC_RMS_WINDOW_SPIN)).SetPos32((int) (_State->_RMSWindow * 1000.));
+            InitializeNumericEdit(IDC_RMS_WINDOW, _State->_RMSWindow, 0, 3);
+            InitializeSpinControl(IDC_RMS_WINDOW_SPIN, (int) std::lround(_State->_RMSWindow * 1000.), (int) std::lround(MinRMSWindow * 1000.), (int) std::lround(MaxRMSWindow * 1000.), Accel, std::size(Accel));
         }
-        {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BAR_GAP)); _NumericEdits.push_back(ne);
 
-            SetNumericEdit(IDC_BAR_GAP, (int64_t) _State->_BarGap);
-        }
-        {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_MAX_BAR_SIZE)); _NumericEdits.push_back(ne);
-
-            SetNumericEdit(IDC_MAX_BAR_SIZE, (int64_t) _State->_MaxBarSize);
-        }
+        InitializeNumericEdit(IDC_BAR_GAP, (int64_t) _State->_BarGap);
+        InitializeNumericEdit(IDC_MAX_BAR_SIZE, (int64_t) _State->_MaxBarSize);
     }
 
     // Balance/Correlation Meter
@@ -204,26 +192,15 @@ void visualization_page_t::InitializeControls() noexcept
     {
         SendDlgItemMessageW(IDC_XY_MODE, BM_SETCHECK, _State->_XYMode);
 
-        {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_X_GAIN)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_X_GAIN, _State->_XInputGain);
-        }
-        {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_Y_GAIN)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_Y_GAIN, _State->_YInputGain);
-        }
-        {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_ROTATION)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_ROTATION, _State->_Rotation);
-        }
-        {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FRAME_COUNT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_FRAME_COUNT, (int64_t) _State->_FrameCount);
-        }
+        InitializeNumericEdit(IDC_X_GAIN, _State->_XInputGain);
+        InitializeNumericEdit(IDC_Y_GAIN, _State->_YInputGain);
+        InitializeNumericEdit(IDC_ROTATION, _State->_Rotation);
+        InitializeNumericEdit(IDC_FRAME_COUNT, (int64_t) _State->_FrameCount);
 
         SendDlgItemMessageW(IDC_PHOSPHOR_DECAY, BM_SETCHECK, _State->_HasPhosphorDecay);
-        {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BLUR_SIGMA)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_BLUR_SIGMA, _State->_BlurSigma);
-        }
-        {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_AFTERGLOW)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_AFTERGLOW, _State->_Afterglow);
-        }
+
+        InitializeNumericEdit(IDC_BLUR_SIGMA, _State->_BlurSigma);
+        InitializeNumericEdit(IDC_AFTERGLOW, _State->_Afterglow);
 
         SendDlgItemMessageW(IDC_DOWNMIX,       BM_SETCHECK, _State->_Downmix);
         SendDlgItemMessageW(IDC_ZERO_CROSSING, BM_SETCHECK, _State->_ZeroCrossingTrigger);
@@ -238,18 +215,15 @@ void visualization_page_t::InitializeControls() noexcept
 
             w.SetCurSel((int) _State->_GoniometerColorMode);
         }
-        {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_LOW_VISUAL_GAIN)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_LOW_VISUAL_GAIN, _State->_LowVisualGain);
-        }
-        {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_MID_VISUAL_GAIN)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_MID_VISUAL_GAIN, _State->_MidVisualGain);
-        }
-        {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_HIGH_VISUAL_GAIN)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_HIGH_VISUAL_GAIN, _State->_HighVisualGain);
-        }
+
+        InitializeNumericEdit(IDC_LOW_VISUAL_GAIN, _State->_LowVisualGain);
+        InitializeNumericEdit(IDC_MID_VISUAL_GAIN, _State->_MidVisualGain);
+        InitializeNumericEdit(IDC_HIGH_VISUAL_GAIN, _State->_HighVisualGain);
     }
 
     UpdateControls();
+
+    _DirtyEdits.clear();
 }
 
 /// <summary>
@@ -314,6 +288,7 @@ void visualization_page_t::UpdateControls() noexcept
     GetDlgItem(IDC_SCALE_LINES)             .EnableWindow(IsPeakMeter);
 
     GetDlgItem(IDC_RMS_WINDOW)              .EnableWindow(IsPeakMeter);
+    GetDlgItem(IDC_RMS_WINDOW_SPIN)         .EnableWindow(IsPeakMeter);
     GetDlgItem(IDC_BAR_GAP)                 .EnableWindow(IsPeakMeter);
     GetDlgItem(IDC_MAX_BAR_SIZE)            .EnableWindow(IsPeakMeter);
 
@@ -340,18 +315,6 @@ void visualization_page_t::UpdateControls() noexcept
     GetDlgItem(IDC_LOW_VISUAL_GAIN)     .EnableWindow(IsGoniometer);
     GetDlgItem(IDC_MID_VISUAL_GAIN)     .EnableWindow(IsGoniometer);
     GetDlgItem(IDC_HIGH_VISUAL_GAIN)    .EnableWindow(IsGoniometer);
-}
-
-/// <summary>
-/// Terminates the controls of the dialog.
-/// </summary>
-/// <remarks>This is necessary to release the DirectX resources in case the control gets recreated later on.</remarks>
-void visualization_page_t::TerminateControls() noexcept
-{
-    for (auto & Iter : _NumericEdits)
-        Iter->Terminate();
-
-    _NumericEdits.clear();
 }
 
 /// <summary>
@@ -420,197 +383,7 @@ void visualization_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
     if ((_State == nullptr) || _IgnoreNotifications || (code != EN_CHANGE))
         return;
 
-    auto ChangedSettings = ConfigurationChanges::All;
-
-    WCHAR Text[MAX_PATH] = { };
-
-    GetDlgItemTextW(id, Text, _countof(Text));
-
-    switch (id)
-    {
-        default:
-            return;
-
-        // Peak indicator
-        case IDC_HOLD_DURATION:
-        {
-            if (!SetProperty(_State->_HoldDuration, std::clamp(::_wtof(Text), MinHoldDuration, MaxHoldDuration)))
-                return;
-
-            ChangedSettings = ConfigurationChanges::Renderer;
-            break;
-        }
-
-        case IDC_FALL_SPEED:
-        {
-            if (!SetProperty(_State->_FallSpeed, std::clamp(::_wtof(Text), MinFallSpeed, MaxFallSpeed)))
-                return;
-
-            ChangedSettings = ConfigurationChanges::Renderer;
-            break;
-        }
-
-        // LEDs
-        case IDC_LED_SIZE:
-        {
-            if (!SetProperty(_State->_LEDLight, std::clamp((FLOAT) ::_wtof(Text), MinLEDSize, MaxLEDSize)))
-                return;
-
-            break;
-        }
-
-        case IDC_LED_GAP:
-        {
-            if (!SetProperty(_State->_LEDGap, std::clamp((FLOAT) ::_wtof(Text), MinLEDGap, MaxLEDGap)))
-                return;
-
-            break;
-        }
-
-        // Radial Bars / Radial Curve
-        case IDC_INNER_RADIUS:
-        {
-            if (!SetProperty(_State->_InnerRadius, (FLOAT) std::clamp(::_wtof(Text), MinInnerRadius, MaxInnerRadius) / 100.f))
-                return;
-
-            break;
-        }
-
-        case IDC_OUTER_RADIUS:
-        {
-            if (!SetProperty(_State->_OuterRadius, (FLOAT) std::clamp(::_wtof(Text), MinInnerRadius, MaxInnerRadius) / 100.f))
-                return;
-
-            break;
-        }
-
-        case IDC_ANGULAR_VELOCITY:
-        {
-            if (!SetProperty(_State->_AngularVelocity, (FLOAT) std::clamp(::_wtof(Text), MinAngularVelocity, MaxAngularVelocity)))
-                return;
-
-            break;
-        }
-
-        // Peak/RMS Meter
-        case IDC_RMS_WINDOW:
-        {
-            if (!SetProperty(_State->_RMSWindow, std::clamp(::_wtof(Text), MinRMSWindow, MaxRMSWindow)))
-                return;
-
-            break;
-        }
-
-        case IDC_BAR_GAP:
-        {
-            if (!SetProperty(_State->_BarGap, std::clamp((FLOAT) ::_wtof(Text), MinBarGap, MaxBarGap)))
-                return;
-
-            break;
-        }
-
-        case IDC_MAX_BAR_SIZE:
-        {
-            if (!SetProperty(_State->_MaxBarSize, std::clamp((FLOAT) ::_wtof(Text), MinBarSize, MaxBarSize)))
-                return;
-
-            break;
-        }
-
-        // Bit Meter
-        case IDC_BITS_PER_INTEGER:
-        {
-            if (!SetProperty(_State->_BitsPerInteger, std::clamp((uint8_t) ::_wtoi(Text), MinBitsPerInteger, MaxBitsPerInteger)))
-                return;
-
-            break;
-        }
-
-        // Oscilloscope
-        case IDC_X_GAIN:
-        {
-            if (!SetProperty(_State->_XInputGain, std::clamp(::_wtof(Text), MinXGain, MaxXGain)))
-                return;
-
-            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        case IDC_Y_GAIN:
-        {
-            if (!SetProperty(_State->_YInputGain, std::clamp(::_wtof(Text), MinYGain, MaxYGain)))
-                return;
-            
-            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        case IDC_ROTATION:
-        {
-            if (!SetProperty(_State->_Rotation, std::clamp((FLOAT) ::_wtof(Text), MinRotation, MaxRotation)))
-                return;
-
-            ChangedSettings = ConfigurationChanges::Oscilloscope;
-            break;
-        }
-
-        case IDC_FRAME_COUNT:
-        {
-            if (!SetProperty(_State->_FrameCount, std::clamp((uint32_t) ::_wtoi(Text), MinFrameCount, MaxFrameCount)))
-                return;
-
-            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        case IDC_BLUR_SIGMA:
-        {
-            if (!SetProperty(_State->_BlurSigma, std::clamp((FLOAT) ::_wtof(Text), MinBlurSigma, MaxBlurSigma)))
-                return;
-
-            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        case IDC_AFTERGLOW:
-        {
-            if (!SetProperty(_State->_Afterglow, std::clamp((FLOAT) ::_wtof(Text), MinAfterGlow, MaxAfterglow)))
-                return;
-
-            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        // Goniometer
-        case IDC_LOW_VISUAL_GAIN:
-        {
-            if (!SetProperty(_State->_LowVisualGain, std::clamp(::_wtof(Text), MinVisualGain, MaxVisualGain)))
-                return;
-
-            ChangedSettings = ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        case IDC_MID_VISUAL_GAIN:
-        {
-            if (!SetProperty(_State->_MidVisualGain, std::clamp(::_wtof(Text), MinVisualGain, MaxVisualGain)))
-                return;
-
-            ChangedSettings = ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        case IDC_HIGH_VISUAL_GAIN:
-        {
-            if (!SetProperty(_State->_HighVisualGain, std::clamp(::_wtof(Text), MinVisualGain, MaxVisualGain)))
-                return;
-
-            ChangedSettings = ConfigurationChanges::Goniometer;
-            break;
-        }
-    }
-
-    NotifyParent(ChangedSettings);
+    _DirtyEdits.insert(id);
 }
 
 /// <summary>
@@ -621,164 +394,7 @@ void visualization_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
     if ((_State == nullptr) || _IgnoreNotifications)
         return;
 
-    auto ChangedSettings = ConfigurationChanges::All;
-
-    switch (id)
-    {
-        default:
-            return;
-
-        // Peak indicator
-        case IDC_HOLD_DURATION:
-        {
-            SetNumericEdit(id, _State->_HoldDuration, 0, 1);
-
-            ChangedSettings = ConfigurationChanges::Renderer;
-            break;
-        }
-
-        case IDC_FALL_SPEED:
-        {
-            SetNumericEdit(id, _State->_FallSpeed, 0, 1);
-
-            ChangedSettings = ConfigurationChanges::Renderer;
-            break;
-        }
-
-        // LEDs
-        case IDC_LED_SIZE:
-        {
-            SetNumericEdit(id, _State->_LEDLight, 0, 0);
-            break;
-        }
-
-        case IDC_LED_GAP:
-        {
-            SetNumericEdit(id, _State->_LEDGap, 0, 0);
-            break;
-        }
-
-        // Bit Meter
-        case IDC_BITS_PER_INTEGER:
-        {
-            SetNumericEdit(id, (int64_t) _State->_BitsPerInteger);
-            break;
-        }
-
-        // Radial Bars
-        case IDC_INNER_RADIUS:
-        {
-            SetNumericEdit(id, _State->_InnerRadius * 100., 0, 1);
-            break;
-        }
-
-        case IDC_OUTER_RADIUS:
-        {
-            SetNumericEdit(id, _State->_OuterRadius * 100., 0, 1);
-            break;
-        }
-
-        case IDC_ANGULAR_VELOCITY:
-        {
-            SetNumericEdit(id, _State->_AngularVelocity, 0, 1);
-            break;
-        }
-
-        // Peak/RMS Meter
-        case IDC_RMS_WINDOW:
-        {
-            SetNumericEdit(id, _State->_RMSWindow, 0, 3);
-            break;
-        }
-
-        case IDC_BAR_GAP:
-        {
-            SetNumericEdit(id, (int64_t) _State->_BarGap);
-            break;
-        }
-
-        case IDC_MAX_BAR_SIZE:
-        {
-            SetNumericEdit(id, (int64_t) _State->_MaxBarSize);
-            break;
-        }
-
-        // Oscilloscope / Goniometer
-        case IDC_X_GAIN:
-        {
-            SetNumericEdit(id, _State->_XInputGain, 0, 2);
-
-            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        case IDC_Y_GAIN:
-        {
-            SetNumericEdit(id, _State->_YInputGain, 0, 2);
-
-            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        case IDC_ROTATION:
-        {
-            SetNumericEdit(id, _State->_Rotation, 0, 2);
-
-            ChangedSettings = ConfigurationChanges::Oscilloscope;
-            break;
-        }
-
-        case IDC_FRAME_COUNT:
-        {
-            SetNumericEdit(id, (int64_t) _State->_FrameCount);
-
-            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        case IDC_BLUR_SIGMA:
-        {
-            SetNumericEdit(id, _State->_BlurSigma, 0, 2);
-
-            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        case IDC_AFTERGLOW:
-        {
-            SetNumericEdit(id, _State->_Afterglow, 0, 2);
-
-            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        // Goniometer
-        case IDC_LOW_VISUAL_GAIN:
-        {
-            SetNumericEdit(id, _State->_LowVisualGain, 0, 2);
-
-            ChangedSettings = ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        case IDC_MID_VISUAL_GAIN:
-        {
-            SetNumericEdit(id, _State->_MidVisualGain, 0, 2);
-
-            ChangedSettings = ConfigurationChanges::Goniometer;
-            break;
-        }
-
-        case IDC_HIGH_VISUAL_GAIN:
-        {
-            SetNumericEdit(id, _State->_HighVisualGain, 0, 2);
-
-            ChangedSettings = ConfigurationChanges::Goniometer;
-            break;
-        }
-    }
-
-    NotifyParent(ChangedSettings);
+    CommitEdit(id);
 }
 
 /// <summary>
@@ -933,29 +549,276 @@ void visualization_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 /// </summary>
 LRESULT visualization_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
 {
-    if (_State == nullptr)
-        return -1;
+    if ((_State == nullptr) || (nmhd->idFrom != IDC_RMS_WINDOW_SPIN))
+        return 1;
+
+    CommitEdit(IDC_RMS_WINDOW);
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
     auto ChangedSettings = ConfigurationChanges::All;
-
     auto nmud = (LPNMUPDOWN) nmhd;
+    int Position = nmud->iPos;
+    bool HasChanged = false;
 
     switch (nmhd->idFrom)
     {
         default:
-            return -1;
+            return 1;
 
         case IDC_RMS_WINDOW_SPIN:
         {
-            if (!SetProperty(_State->_RMSWindow, ClampNewSpinPosition(nmud, MinRMSWindow, MaxRMSWindow, 1000.)))
-                return -1;
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_RMSWindow * 1000.), (int64_t) std::lround(MinRMSWindow * 1000.), (int64_t) std::lround(MaxRMSWindow * 1000.), nmud->iDelta);
+            HasChanged = SetProperty(_State->_RMSWindow, (double) Position / 1000.);
 
             SetNumericEdit(IDC_RMS_WINDOW, _State->_RMSWindow, 0, 3);
             break;
         }
     }
 
-    NotifyParent(ChangedSettings);
+    // Keep the spinner and buddy edit synchronized without a second default increment.
+    CUpDownCtrl(nmud->hdr.hwndFrom).SetPos32(Position);
 
-    return 0;
+    if (HasChanged)
+        NotifyParent(ChangedSettings);
+
+    return 1;
+}
+
+/// <summary>
+/// Validates and commits a numeric edit control.
+/// </summary>
+bool visualization_page_t::CommitEdit(int id) noexcept
+{
+    if ((_State == nullptr) || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+        return false;
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+
+    _DirtyEdits.erase(id);
+
+    auto ChangedSettings = ConfigurationChanges::All;
+
+    WCHAR Text[MAX_PATH] = { };
+
+    GetDlgItemTextW(id, Text, _countof(Text));
+
+    const bool IsInteger = (id == IDC_BITS_PER_INTEGER) || (id == IDC_FRAME_COUNT);
+    const auto [Integer, Real, IsValid] = ParseNumericValue(Text, IsInteger ? NumericType::Integer : NumericType::Real);
+
+    bool HasChanged = false;
+
+    switch (id)
+    {
+        case IDC_HOLD_DURATION:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_HoldDuration, (double) std::clamp(Real, (double) MinHoldDuration, (double) MaxHoldDuration));
+
+            SetNumericEdit(id, _State->_HoldDuration, 0, 1);
+
+            ChangedSettings = ConfigurationChanges::Renderer;
+            break;
+        }
+
+        case IDC_FALL_SPEED:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_FallSpeed, (double) std::clamp(Real, (double) MinFallSpeed, (double) MaxFallSpeed));
+
+            SetNumericEdit(id, _State->_FallSpeed, 0, 1);
+
+            ChangedSettings = ConfigurationChanges::Renderer;
+            break;
+        }
+
+        case IDC_LED_SIZE:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_LEDLight, (float) std::clamp(Real, (double) MinLEDSize, (double) MaxLEDSize));
+
+            SetNumericEdit(id, _State->_LEDLight, 0, 0);
+            break;
+        }
+
+        case IDC_LED_GAP:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_LEDGap, (float) std::clamp(Real, (double) MinLEDGap, (double) MaxLEDGap));
+
+            SetNumericEdit(id, _State->_LEDGap, 0, 0);
+            break;
+        }
+
+        case IDC_INNER_RADIUS:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_InnerRadius, (float) (std::clamp(Real, (double) MinInnerRadius, (double) MaxInnerRadius) / 100.));
+
+            SetNumericEdit(id, _State->_InnerRadius * 100., 0, 1);
+            break;
+        }
+
+        case IDC_OUTER_RADIUS:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_OuterRadius, (float) (std::clamp(Real, (double) MinInnerRadius, (double) MaxInnerRadius) / 100.));
+
+            SetNumericEdit(id, _State->_OuterRadius * 100., 0, 1);
+            break;
+        }
+
+        case IDC_ANGULAR_VELOCITY:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_AngularVelocity, (float) std::clamp(Real, (double) MinAngularVelocity, (double) MaxAngularVelocity));
+
+            SetNumericEdit(id, _State->_AngularVelocity, 0, 1);
+            break;
+        }
+
+        case IDC_BITS_PER_INTEGER:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_BitsPerInteger, (uint8_t) std::clamp(Integer, (int64_t) MinBitsPerInteger, (int64_t) MaxBitsPerInteger));
+
+            SetNumericEdit(id, (int64_t) _State->_BitsPerInteger);
+            break;
+        }
+
+        case IDC_RMS_WINDOW:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_RMSWindow, (double) std::clamp(Real, (double) MinRMSWindow, (double) MaxRMSWindow));
+
+            SetNumericEdit(id, _State->_RMSWindow, 0, 3);
+            SetSpinPosition(IDC_RMS_WINDOW_SPIN, (int) std::lround(_State->_RMSWindow * 1000.));
+            break;
+        }
+
+        case IDC_BAR_GAP:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_BarGap, (float) std::clamp(Real, (double) MinBarGap, (double) MaxBarGap));
+
+            SetNumericEdit(id, (int64_t) std::lround(_State->_BarGap));
+            break;
+        }
+
+        case IDC_MAX_BAR_SIZE:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_MaxBarSize, (float) std::clamp(Real, (double) MinBarSize, (double) MaxBarSize));
+
+            SetNumericEdit(id, (int64_t) std::lround(_State->_MaxBarSize));
+            break;
+        }
+
+        case IDC_X_GAIN:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_XInputGain, (double) std::clamp(Real, (double) MinXGain, (double) MaxXGain));
+
+            SetNumericEdit(id, _State->_XInputGain, 0, 2);
+
+            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
+            break;
+        }
+
+        case IDC_Y_GAIN:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_YInputGain, (double) std::clamp(Real, (double) MinYGain, (double) MaxYGain));
+
+            SetNumericEdit(id, _State->_YInputGain, 0, 2);
+
+            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
+            break;
+        }
+
+        case IDC_ROTATION:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_Rotation, (float) std::clamp(Real, (double) MinRotation, (double) MaxRotation));
+
+            SetNumericEdit(id, _State->_Rotation, 0, 2);
+
+            ChangedSettings = ConfigurationChanges::Oscilloscope;
+            break;
+        }
+
+        case IDC_FRAME_COUNT:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_FrameCount, (uint32_t) std::clamp(Integer, (int64_t) MinFrameCount, (int64_t) MaxFrameCount));
+
+            SetNumericEdit(id, (int64_t) _State->_FrameCount);
+
+            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
+            break;
+        }
+
+        case IDC_BLUR_SIGMA:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_BlurSigma, (float) std::clamp(Real, (double) MinBlurSigma, (double) MaxBlurSigma));
+
+            SetNumericEdit(id, _State->_BlurSigma, 0, 2);
+
+            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
+            break;
+        }
+
+        case IDC_AFTERGLOW:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_Afterglow, (float) std::clamp(Real, (double) MinAfterGlow, (double) MaxAfterglow));
+
+            SetNumericEdit(id, _State->_Afterglow, 0, 2);
+
+            ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
+            break;
+        }
+
+        case IDC_LOW_VISUAL_GAIN:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_LowVisualGain, (double) std::clamp(Real, (double) MinVisualGain, (double) MaxVisualGain));
+
+            SetNumericEdit(id, _State->_LowVisualGain, 0, 2);
+
+            ChangedSettings = ConfigurationChanges::Goniometer;
+            break;
+        }
+
+        case IDC_MID_VISUAL_GAIN:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_MidVisualGain, (double) std::clamp(Real, (double) MinVisualGain, (double) MaxVisualGain));
+
+            SetNumericEdit(id, _State->_MidVisualGain, 0, 2);
+
+            ChangedSettings = ConfigurationChanges::Goniometer;
+            break;
+        }
+
+        case IDC_HIGH_VISUAL_GAIN:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_HighVisualGain, (double) std::clamp(Real, (double) MinVisualGain, (double) MaxVisualGain));
+
+            SetNumericEdit(id, _State->_HighVisualGain, 0, 2);
+
+            ChangedSettings = ConfigurationChanges::Goniometer;
+            break;
+        }
+
+        default:
+            return false;
+    }
+
+    if (HasChanged)
+        NotifyParent(ChangedSettings);
+
+    return HasChanged;
 }

@@ -1,5 +1,5 @@
 
-/** $VER: VisualizationPage.h (2026.06.29) P. Stuer - Declares a configuration dialog page. **/
+/** $VER: VisualizationPage.h (2026.12.27) P. Stuer - Declares a configuration dialog page. **/
 
 #pragma once
 
@@ -32,5 +32,6 @@ public:
 private:
     void InitializeControls() noexcept override;
     void UpdateControls() noexcept override;
-    void TerminateControls() noexcept override;
+
+    bool CommitEdit(int id) noexcept override final;
 };

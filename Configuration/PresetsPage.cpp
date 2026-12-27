@@ -1,5 +1,5 @@
 
-/** $VER: PresetsPage.cpp (2026.03.01) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: PresetsPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -26,8 +26,8 @@ BOOL presets_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
         { IDC_PRESET_DELETE, "Deletes the specified preset." },
     };
 
-    for (const auto & [ID, Text] : Tips)
-        _ToolTipControl.AddTool(CToolInfo(TTF_IDISHWND | TTF_SUBCLASS, m_hWnd, (UINT_PTR) GetDlgItem(ID).m_hWnd, nullptr, (LPWSTR) msc::UTF8ToWide(Text).c_str()));
+    for (const auto & [Id, Text] : Tips)
+        _ToolTipControl.AddTool(CToolInfo(TTF_IDISHWND | TTF_SUBCLASS, m_hWnd, (UINT_PTR) GetDlgItem(Id).m_hWnd, nullptr, (LPWSTR) msc::UTF8ToWide(Text).c_str()));
 
     return TRUE;
 }
