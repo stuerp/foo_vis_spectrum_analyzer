@@ -1,5 +1,5 @@
 
-/** $VER: DUIElement.cpp (2026.12.26) P. Stuer **/
+/** $VER: DUIElement.cpp (2026.12.27) P. Stuer **/
 
 #include "pch.h"
 
@@ -36,7 +36,7 @@ void dui_element_t::g_get_name(pfc::string_base & name)
 /// </summary>
 const char * dui_element_t::g_get_description()
 {
-    return "Spectum analyzer visualization using DirectX";
+    return "Spectrum analyzer visualization using DirectX";
 }
 
 /// <summary>
@@ -60,9 +60,19 @@ GUID dui_element_t::g_get_subclass()
 /// </summary>
 void dui_element_t::initialize_window(HWND p_parent)
 {
+    if (!::IsWindow(p_parent))
+    {
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to initialize DUI element: invalid parent window.");
+        return;
+    }
+
     wchar_t ClassName[256] { };
 
-    ::GetClassNameW(p_parent, ClassName, _countof(ClassName));
+    if (::GetClassNameW(p_parent, ClassName, _countof(ClassName)) == 0)
+    {
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to retrieve the DUI parent window class.");
+        return;
+    }
 
     _IsJSplitter = (::wcscmp(ClassName, L"jsplitter_panel_container") == 0);
     _IsPopup     = (::wcscmp(ClassName, L"{483DF8E3-09E3-40d2-BEB8-67284CE3559F}") == 0);
@@ -70,7 +80,8 @@ void dui_element_t::initialize_window(HWND p_parent)
     const DWORD Style = 0;
     const DWORD ExStyle = 0;
 
-    this->Create(p_parent, nullptr, nullptr, Style, ExStyle);
+    if (this->Create(p_parent, nullptr, nullptr, Style, ExStyle) == nullptr)
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to create DUI element window.");
 }
 
 /// <summary>
@@ -78,18 +89,44 @@ void dui_element_t::initialize_window(HWND p_parent)
 /// </summary>
 void dui_element_t::set_configuration(ui_element_config::ptr configData)
 {
+    if (!configData.is_valid())
+        return;
+
+    bool IsLoaded = false;
+
     // Try to read the data as JSON first. (v0.11.0.0 and later)
     try
     {
         _UIState.FromJSON((const char *) configData->get_data(), configData->get_data_size());
+        IsLoaded = true;
     }
     catch (...)
     {
         // Try to read the data as a binary stream. (Legacy)
-        ui_element_config_parser Parser(configData);
+        try
+        {
+            ui_element_config_parser Parser(configData);
 
-        _UIState.Read(&Parser.m_stream, Parser.get_remaining());
+            _UIState.Read(&Parser.m_stream, Parser.get_remaining());
+            IsLoaded = true;
+        }
+        catch (const std::exception & e)
+        {
+            Log.AtError().Write(STR_COMPONENT_BASENAME " failed to deserialize configuration from binary stream. Error: ", e.what());
+        }
+        catch (...)
+        {
+            Log.AtError().Write(STR_COMPONENT_BASENAME " failed to deserialize configuration from binary stream.");
+        }
     }
+
+    // The runtime user interface determines these values, not the serialized configuration.
+    _UIState.IsDUI = true;
+
+    GetColors();
+
+    if (IsLoaded && ::IsWindow(m_hWnd))
+        UpdateState(ConfigurationChanges::All);
 }
 
 /// <summary>
