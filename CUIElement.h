@@ -1,5 +1,5 @@
 
-/** $VER: CUIElement.h (2026.03.21) P. Stuer - Columns User Interface support **/
+/** $VER: CUIElement.h (2026.12.27) P. Stuer - Columns User Interface support **/
 
 #pragma once
 
@@ -13,6 +13,7 @@
 
 namespace uie
 {
+
 /// <summary>
 /// Implements a Columns UI element.
 /// </summary>
@@ -22,11 +23,12 @@ public:
     cui_element_t();
 
     cui_element_t(const cui_element_t &) = delete;
-    cui_element_t & operator=(const cui_element_t &) = delete;
     cui_element_t(cui_element_t &&) = delete;
+
+    cui_element_t & operator=(const cui_element_t &) = delete;
     cui_element_t & operator=(cui_element_t &&) = delete;
 
-    virtual ~cui_element_t() noexcept;
+    virtual ~cui_element_t() noexcept = default;
 
 //  LRESULT OnEraseBackground(CDCHandle hDC) override final;
     void ToggleFullScreen() noexcept override final;
@@ -157,8 +159,10 @@ private:
     void GetColors() noexcept override;
 
 private:
+    HWND _hParent = NULL;
     window_host_ptr _Host;
-    HWND _hParent;
+
+    bool _IsColorClientRegistered = false;
 };
 
 }

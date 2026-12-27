@@ -123,8 +123,6 @@ LRESULT uielement_t::OnCreate(LPCREATESTRUCT cs) noexcept
     // Apply the initial configuration.
     UpdateState(ConfigurationChanges::All);
 
-Configure();
-
     StartRenderer();
 
 #ifdef _DEBUG

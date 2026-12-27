@@ -1,5 +1,5 @@
 
-/** $VER: CUIElement.cpp (2026.12.26) P. Stuer **/
+/** $VER: CUIElement.cpp (2026.12.27) P. Stuer **/
 
 #include "pch.h"
 
@@ -25,47 +25,76 @@ cui_element_t::cui_element_t()
 }
 
 /// <summary>
-/// Destroys this instance.
-/// </summary>
-cui_element_t::~cui_element_t() noexcept
-{
-}
-
-/// <summary>
 /// Creates or transfers the window.
 /// </summary>
 HWND cui_element_t::create_or_transfer_window(HWND hParent, const window_host_ptr & newHost, const ui_helpers::window_position_t & position)
 {
     static constexpr GUID JSplitterHost = { 0x4cd6d8a3, 0xf5d8, 0x4981, { 0x90, 0x0a, 0x54, 0x30, 0x13, 0x8c, 0xf4, 0x5b } };
 
-    _IsJSplitter = (newHost->get_host_guid() == JSplitterHost);
+    if (!::IsWindow(hParent) || !newHost.is_valid())
+        return nullptr;
+
+    if (_FullScreen.IsActive)
+    {
+        ToggleFullScreen();
+
+        if (_FullScreen.IsActive)
+            return nullptr;
+    }
 
     if (*this == nullptr)
     {
-        _Host = newHost;
-
         CRect r;
 
         position.convert_to_rect(r);
 
-        Create(hParent, r, 0, WS_CHILD, 0);
-
-        _hParent = hParent;
+        if (Create(hParent, r, 0, WS_CHILD, 0) == nullptr)
+            return nullptr;
     }
     else
     {
+        const HWND hOldParent = ::GetParent(m_hWnd);
+        const BOOL WasVisible = ::IsWindowVisible(m_hWnd);
+
         ShowWindow(SW_HIDE);
-        SetParent(hParent);
 
-        _Host->relinquish_ownership(*this);
-        _Host = newHost;
+        ::SetLastError(ERROR_SUCCESS);
 
-        SetWindowPos(NULL, position.x, position.y, (int) position.cx, (int) position.cy, SWP_NOZORDER);
+        if ((::SetParent(m_hWnd, hParent) == nullptr) && (::GetLastError() != ERROR_SUCCESS))
+        {
+            if (WasVisible)
+                ShowWindow(SW_SHOW);
 
-        Invalidate(TRUE);
+            return nullptr;
+        }
+
+        if (!SetWindowPos(NULL, position.x, position.y, (int) position.cx, (int) position.cy, (UINT) (SWP_NOZORDER | (WasVisible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW))))
+        {
+            ::SetParent(m_hWnd, hOldParent);
+
+            if (WasVisible)
+                ShowWindow(SW_SHOW);
+
+            return nullptr;
+        }
+
+        if (_Host.is_valid())
+            _Host->relinquish_ownership(*this);
     }
 
-    cui_color_client_t::Register(this);
+    _hParent = hParent;
+    _Host    = newHost;
+
+    _IsJSplitter = (newHost->get_host_guid() == JSplitterHost);
+
+    if (!_IsColorClientRegistered)
+    {
+        cui_color_client_t::Register(this);
+
+        _IsColorClientRegistered = true;
+    }
+
+    Invalidate(TRUE);
 
     return *this;
 }
@@ -75,11 +104,20 @@ HWND cui_element_t::create_or_transfer_window(HWND hParent, const window_host_pt
 /// </summary>
 void cui_element_t::destroy_window()
 {
-    cui_color_client_t::Unregister(this);
+    if (_IsColorClientRegistered)
+    {
+        cui_color_client_t::Unregister(this);
 
-    ::DestroyWindow(*this);
+        _IsColorClientRegistered = false;
+    }
+
+    if (::IsWindow(m_hWnd))
+        ::DestroyWindow(m_hWnd);
 
     _Host.release();
+    _hParent = nullptr;
+
+    _FullScreen.IsActive = false;
 }
 
 /// <summary>
@@ -89,54 +127,118 @@ void cui_element_t::ToggleFullScreen() noexcept
 {
     msc::lock_t Lock(_CriticalSection);
 
+    if (!::IsWindow(m_hWnd) || !::IsWindow(_hParent))
+        return;
+
+    const HWND hOldParent   = ::GetParent(m_hWnd);
+    const LONG_PTR OldStyle = ::GetWindowLongPtrW(m_hWnd, GWL_STYLE);
+
+    CRect OldRect;
+
+    GetWindowRect(&OldRect);
+
+    const BOOL WasVisible = ::IsWindowVisible(m_hWnd);
+
     if (!_FullScreen.IsActive)
     {
         HMONITOR hMonitor = ::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
 
-        if (hMonitor != NULL)
+        if (hMonitor == NULL)
+            return;
+
+        MONITORINFOEXW mix = { { sizeof(mix) } };
+
+        if (!::GetMonitorInfoW(hMonitor, &mix))
+            return;
+
+        CRect WindowedRect = OldRect;
+
+        CWindow(_hParent).ScreenToClient(&WindowedRect);
+
+        ShowWindow(SW_HIDE);
+
+        ::SetLastError(ERROR_SUCCESS);
+
+        if ((::SetParent(m_hWnd, ::GetDesktopWindow()) == NULL) && (::GetLastError() != ERROR_SUCCESS))
         {
-            MONITORINFOEXW mix = { { sizeof(mix) } };
+            if (WasVisible)
+                ShowWindow(SW_SHOW);
 
-            if (::GetMonitorInfoW(hMonitor, &mix))
-            {
-                GetWindowRect(&_OldRect);
-
-                CWindow(_hParent).ScreenToClient(&_OldRect);
-
-                ShowWindow(SW_HIDE);
-                SetParent(::GetDesktopWindow());
-
-                LONG_PTR Style = ::GetWindowLongPtrW(m_hWnd, GWL_STYLE);
-
-                ::SetWindowLongPtrW(m_hWnd, GWL_STYLE, (Style & (LONG_PTR) ~WS_CHILD) | (LONG_PTR) WS_POPUP);
-
-                SetWindowPos(HWND_TOP, &mix.rcWork, SWP_ASYNCWINDOWPOS | SWP_NOZORDER | SWP_SHOWWINDOW);
-
-                _Host->relinquish_ownership(nullptr);
-
-                UpdateState(ConfigurationChanges::All);
-
-                _FullScreen.IsActive = true;
-            }
+            return;
         }
+
+        ::SetLastError(ERROR_SUCCESS);
+
+        const LONG_PTR Style = ::SetWindowLongPtrW(m_hWnd, GWL_STYLE, (OldStyle & (LONG_PTR) ~WS_CHILD) | (LONG_PTR) WS_POPUP);
+
+        if ((Style == 0) && (::GetLastError() != ERROR_SUCCESS))
+        {
+            ::SetParent(m_hWnd, hOldParent);
+
+            if (WasVisible)
+                ShowWindow(SW_SHOW);
+
+            return;
+        }
+
+        if (!SetWindowPos(HWND_TOP, &mix.rcMonitor, SWP_FRAMECHANGED | SWP_SHOWWINDOW))
+        {
+            ::SetWindowLongPtrW(m_hWnd, GWL_STYLE, OldStyle);
+            ::SetParent(m_hWnd, hOldParent);
+
+            SetWindowPos(NULL, &WindowedRect, (UINT) (SWP_FRAMECHANGED | SWP_NOZORDER | (WasVisible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW)));
+
+            return;
+        }
+
+        _OldRect = WindowedRect;
+
+        _Host->relinquish_ownership(NULL);
+        _FullScreen.IsActive = true;
     }
     else
     {
         ShowWindow(SW_HIDE);
-        SetParent(_hParent);
 
-        LONG_PTR Style = ::GetWindowLongPtrW(m_hWnd, GWL_STYLE);
+        ::SetLastError(ERROR_SUCCESS);
 
-        ::SetWindowLongPtrW(m_hWnd, GWL_STYLE, (Style & (LONG_PTR) ~WS_POPUP) | (LONG_PTR) WS_CHILD);
+        if ((::SetParent(m_hWnd, _hParent) == NULL) && (::GetLastError() != ERROR_SUCCESS))
+        {
+            if (WasVisible)
+                ShowWindow(SW_SHOW);
 
-        SetWindowPos(NULL, &_OldRect, SWP_ASYNCWINDOWPOS | SWP_NOZORDER | SWP_SHOWWINDOW);
+            return;
+        }
+
+        ::SetLastError(ERROR_SUCCESS);
+
+        const LONG_PTR Style = ::SetWindowLongPtrW(m_hWnd, GWL_STYLE, (OldStyle & (LONG_PTR) ~WS_POPUP) | (LONG_PTR) WS_CHILD);
+
+        if ((Style == 0) && (::GetLastError() != ERROR_SUCCESS))
+        {
+            ::SetParent(m_hWnd, hOldParent);
+
+            if (WasVisible)
+                ShowWindow(SW_SHOW);
+
+            return;
+        }
+
+        if (!SetWindowPos(NULL, &_OldRect, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_SHOWWINDOW))
+        {
+            ::SetWindowLongPtrW(m_hWnd, GWL_STYLE, OldStyle);
+            ::SetParent(m_hWnd, hOldParent);
+
+            SetWindowPos(NULL, &OldRect, (UINT) (SWP_FRAMECHANGED | SWP_NOZORDER | (WasVisible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW)));
+
+            return;
+        }
 
         _Host->relinquish_ownership(_hParent);
-
-        UpdateState(ConfigurationChanges::All);
-
         _FullScreen.IsActive = false;
     }
+
+    UpdateState(ConfigurationChanges::All);
 }
 
 /// <summary>
