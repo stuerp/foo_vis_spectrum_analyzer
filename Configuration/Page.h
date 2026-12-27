@@ -1,5 +1,5 @@
 
-/** $VER: Page.h (2026.12.13) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: Page.h (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
 
 #pragma once
 
@@ -14,6 +14,9 @@
 #include "NumericEdit.h"
 #include "ColorButton.h"
 #include "ColorListBox.h"
+
+#include <cstdint>
+#include <clocale>
 
 class page_t : public CDialogImpl<page_t>
 {
@@ -45,13 +48,29 @@ protected:
 
     virtual void InitializeControls() noexcept = 0;
     virtual void UpdateControls() noexcept = 0;
+    virtual bool CommitEdit(int id) noexcept { return false; };
     virtual void TerminateControls() noexcept = 0;
+
+    void InitializeNumericEdit(int id, int64_t value) noexcept;
+    void InitializeNumericEdit(int id, double value, unsigned width = 0, unsigned precision = 2) noexcept;
+    void InitializeNoteEdit(int id, uint32_t value) noexcept;
+    void InitializeSpinControl(int id, int value, int minimum, int maximum, UDACCEL * accel, size_t accelCount) noexcept;
 
     static int ClampNewSpinPosition(LPNMUPDOWN nmud, int minValue, int maxValue) noexcept;
     static double ClampNewSpinPosition(LPNMUPDOWN nmud, double minValue, double maxValue, double scale) noexcept;
 
-    void SetInteger(int id, int64_t value) noexcept;
-    void SetDouble(int id, double value, unsigned width = 0, unsigned precision = 2) noexcept;
+    void SetSpinPosition(int id, int position) noexcept
+    {
+        CUpDownCtrl(GetDlgItem(id)).SetPos32(position);
+    }
+
+    static int CalculateSpinPosition(int64_t current, int64_t minimum, int64_t maximum, int64_t delta) noexcept
+    {
+        return (int) std::clamp(current - delta, minimum, maximum);
+    }
+
+    void SetNumericEdit(int id, int64_t value) noexcept;
+    void SetNumericEdit(int id, double value, unsigned width = 0, unsigned precision = 2) noexcept;
     void SetNote(int id, uint32_t noteNumber) noexcept;
 
     /// <summary>
@@ -79,6 +98,38 @@ protected:
 
         return true;
     }
+
+    enum class NumericType
+    {
+        Unknown,
+        Integer,
+        Real
+    };
+
+    struct NumericValue
+    {
+        int64_t Integer = 0;
+        double Real = 0.;
+        bool IsValid = false;
+    };
+
+    struct numeric_locale_t
+    {
+        _locale_t Value = ::_create_locale(LC_NUMERIC, "C");
+
+        ~numeric_locale_t() noexcept
+        {
+            if (Value != nullptr)
+                ::_free_locale(Value);
+        }
+
+        numeric_locale_t(const numeric_locale_t &) = delete;
+        numeric_locale_t & operator=(const numeric_locale_t &) = delete;
+
+        numeric_locale_t() noexcept = default;
+    };
+
+    static NumericValue ParseNumericValue(WCHAR * text, NumericType type) noexcept;
 
 private:
     BEGIN_MSG_MAP(page_t)
@@ -113,6 +164,7 @@ protected:
     CToolTipCtrl _ToolTipControl;
 
     std::vector<std::shared_ptr<numeric_edit_t>> _NumericEdits;
+    std::unordered_set<int> _DirtyEdits;
 
     fb2k::CCoreDarkModeHooks _DarkMode;
 };

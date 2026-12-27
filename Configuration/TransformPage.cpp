@@ -27,7 +27,7 @@ BOOL transform_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 {
     __super::OnInitDialog(w, lParam);
 
-    static const std::unordered_map<int, const char *> Tips =
+    static const std::pair<int, const char *> Tips[] =
     {
         { IDC_METHOD, "Selects the method used to perform the Time to Frequency domain transform" },
 
@@ -137,7 +137,7 @@ void transform_page_t::InitializeControls() noexcept
 
         _NumericEdits.push_back(ne);
 
-        SetInteger(IDC_HOP_SIZE_FRACTION, (int64_t) (_State->_HopSizeFraction * 100.));
+        SetNumericEdit(IDC_HOP_SIZE_FRACTION, (int64_t) (_State->_HopSizeFraction * 100.));
     }
 
     {
@@ -175,7 +175,7 @@ void transform_page_t::InitializeControls() noexcept
 
         _NumericEdits.push_back(ne);
 
-        SetInteger(IDC_KERNEL_SIZE, (int64_t) _State->_KernelSize);
+        SetNumericEdit(IDC_KERNEL_SIZE, (int64_t) _State->_KernelSize);
 
         auto w = CUpDownCtrl(GetDlgItem(IDC_KERNEL_SIZE_SPIN));
 
@@ -193,7 +193,7 @@ void transform_page_t::InitializeControls() noexcept
 
             _NumericEdits.push_back(ne);
 
-            SetInteger(IDC_NUM_PEAKS, (int64_t) _State->_MaxPeakCount);
+            SetNumericEdit(IDC_NUM_PEAKS, (int64_t) _State->_MaxPeakCount);
         }
 
         {
@@ -203,7 +203,7 @@ void transform_page_t::InitializeControls() noexcept
 
             _NumericEdits.push_back(ne);
 
-            SetInteger(IDC_MIN_PEAK_LEVEL, (int64_t) (_State->_MinPeakLevel * 100.));
+            SetNumericEdit(IDC_MIN_PEAK_LEVEL, (int64_t) (_State->_MinPeakLevel * 100.));
         }
 
         {
@@ -213,7 +213,7 @@ void transform_page_t::InitializeControls() noexcept
 
             _NumericEdits.push_back(ne);
 
-            SetInteger(IDC_MIN_PEAK_PROMINENCE, (int64_t) (_State->_MinPeakProminence * 100.));
+            SetNumericEdit(IDC_MIN_PEAK_PROMINENCE, (int64_t) (_State->_MinPeakProminence * 100.));
         }
 
         {
@@ -223,7 +223,7 @@ void transform_page_t::InitializeControls() noexcept
 
             _NumericEdits.push_back(ne);
 
-            SetInteger(IDC_BAND_SPAN, (int64_t) _State->_BandSpan);
+            SetNumericEdit(IDC_BAND_SPAN, (int64_t) _State->_BandSpan);
         }
 
         {
@@ -233,7 +233,7 @@ void transform_page_t::InitializeControls() noexcept
 
             _NumericEdits.push_back(ne);
 
-            SetDouble(IDC_MIN_PEAK_DISTANCE, _State->_MinPeakDistance);
+            SetNumericEdit(IDC_MIN_PEAK_DISTANCE, _State->_MinPeakDistance);
         }
 
         SendDlgItemMessageW(IDC_PEAK_DETECTION, BM_SETCHECK, _State->_DetectPeaks);
@@ -254,25 +254,25 @@ void transform_page_t::InitializeControls() noexcept
         w.SetCurSel((int) _State->_WindowFunction);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_WINDOW_PARAMETER)); _NumericEdits.push_back(ne); SetDouble(IDC_WINDOW_PARAMETER, _State->_WindowParameter);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_WINDOW_PARAMETER)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_WINDOW_PARAMETER, _State->_WindowParameter);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_WINDOW_SKEW)); _NumericEdits.push_back(ne); SetDouble(IDC_WINDOW_SKEW, _State->_WindowSkew);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_WINDOW_SKEW)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_WINDOW_SKEW, _State->_WindowSkew);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_REACTION_ALIGNMENT)); _NumericEdits.push_back(ne); SetDouble(IDC_REACTION_ALIGNMENT, _State->_ReactionAlignment);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_REACTION_ALIGNMENT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_REACTION_ALIGNMENT, _State->_ReactionAlignment);
     }
 
 
     // Brown-Puckette Kernel
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BW_OFFSET)); _NumericEdits.push_back(ne); SetDouble(IDC_BW_OFFSET, _State->_BandwidthOffset);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BW_OFFSET)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_BW_OFFSET, _State->_BandwidthOffset);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BW_CAP)); _NumericEdits.push_back(ne); SetDouble(IDC_BW_CAP, _State->_BandwidthCap);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BW_CAP)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_BW_CAP, _State->_BandwidthCap);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BW_AMOUNT)); _NumericEdits.push_back(ne); SetDouble(IDC_BW_AMOUNT, _State->_BandwidthAmount);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BW_AMOUNT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_BW_AMOUNT, _State->_BandwidthAmount);
     }
 
     SendDlgItemMessageW(IDC_GRANULAR_BW, BM_SETCHECK, _State->_UseGranularBandwidth);
@@ -290,24 +290,24 @@ void transform_page_t::InitializeControls() noexcept
         w.SetCurSel((int) _State->_KernelShape);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_KERNEL_SHAPE_PARAMETER)); _NumericEdits.push_back(ne); SetDouble(IDC_KERNEL_SHAPE_PARAMETER, _State->_KernelShapeParameter);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_KERNEL_SHAPE_PARAMETER)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_KERNEL_SHAPE_PARAMETER, _State->_KernelShapeParameter);
     }
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_KERNEL_ASYMMETRY)); _NumericEdits.push_back(ne); SetDouble(IDC_KERNEL_ASYMMETRY, _State->_KernelAsymmetry);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_KERNEL_ASYMMETRY)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_KERNEL_ASYMMETRY, _State->_KernelAsymmetry);
     }
 
 
     // IIR (SWIFT / Analog-style)
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FBO)); _NumericEdits.push_back(ne); SetInteger(IDC_FBO, (int64_t) _State->_FilterBankOrder);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FBO)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_FBO, (int64_t) _State->_FilterBankOrder);
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_TR)); _NumericEdits.push_back(ne); SetDouble(IDC_TR, _State->_TimeResolution);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_TR)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_TR, _State->_TimeResolution);
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_IIR_BW)); _NumericEdits.push_back(ne); SetDouble(IDC_IIR_BW, _State->_IIRBandwidth);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_IIR_BW)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_IIR_BW, _State->_IIRBandwidth);
     }
 
     SendDlgItemMessageW(IDC_CONSTANT_Q,    BM_SETCHECK, _State->_ConstantQ);
@@ -417,12 +417,12 @@ void transform_page_t::UpdateControls() noexcept
             break;
 
         case FFTMode::FFTCustom:
-            SetInteger(IDC_NUM_BINS_PARAMETER, (int64_t) _State->_FFTCustom);
+            SetNumericEdit(IDC_NUM_BINS_PARAMETER, (int64_t) _State->_FFTCustom);
             SetDlgItemTextW(IDC_NUM_BINS_PARAMETER_UNIT, L"samples");
             break;
 
         case FFTMode::FFTDuration:
-            SetInteger(IDC_NUM_BINS_PARAMETER, (int64_t) _State->_FFTDuration);
+            SetNumericEdit(IDC_NUM_BINS_PARAMETER, (int64_t) _State->_FFTDuration);
             SetDlgItemTextW(IDC_NUM_BINS_PARAMETER_UNIT, L"ms");
             break;
     }
@@ -703,12 +703,12 @@ void transform_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 
                 case FFTMode::FFTCustom:
                 {
-                    SetInteger(IDC_NUM_BINS_PARAMETER, (int64_t) _State->_FFTCustom); break;
+                    SetNumericEdit(IDC_NUM_BINS_PARAMETER, (int64_t) _State->_FFTCustom); break;
                 }
 
                 case FFTMode::FFTDuration:
                 {
-                    SetInteger(IDC_NUM_BINS_PARAMETER, (int64_t) _State->_FFTDuration); break;
+                    SetNumericEdit(IDC_NUM_BINS_PARAMETER, (int64_t) _State->_FFTDuration); break;
                 }
             }
             #pragma warning (default: 4061)
@@ -718,98 +718,98 @@ void transform_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 
         case IDC_HOP_SIZE_FRACTION:
         {
-            SetInteger(id, (int64_t) (_State->_HopSizeFraction * 100.));
+            SetNumericEdit(id, (int64_t) (_State->_HopSizeFraction * 100.));
             break;
         }
 
         case IDC_KERNEL_SIZE:
         {
-            SetInteger(id, _State->_KernelSize);;
+            SetNumericEdit(id, (int64_t) _State->_KernelSize);;
             break;
         }
 
         // Peak Detection
         case IDC_NUM_PEAKS:
         {
-            SetInteger(id, (int64_t) _State->_MaxPeakCount);;
+            SetNumericEdit(id, (int64_t) _State->_MaxPeakCount);;
             break;
         }
 
         case IDC_MIN_PEAK_LEVEL:
         {
-            SetInteger(id, (int64_t) (_State->_MinPeakLevel * 100.));
+            SetNumericEdit(id, (int64_t) (_State->_MinPeakLevel * 100.));
             break;
         }
 
         case IDC_MIN_PEAK_PROMINENCE:
         {
-            SetInteger(id, (int64_t) (_State->_MinPeakProminence * 100.));
+            SetNumericEdit(id, (int64_t) (_State->_MinPeakProminence * 100.));
             break;
         }
 
         case IDC_BAND_SPAN:
         {
-            SetInteger(id, (int64_t) _State->_BandSpan);
+            SetNumericEdit(id, (int64_t) _State->_BandSpan);
             break;
         }
 
         case IDC_MIN_PEAK_DISTANCE:
         {
-            SetDouble(id, _State->_MinPeakDistance);
+            SetNumericEdit(id, _State->_MinPeakDistance);
             break;
         }
 
         // Window
         case IDC_WINDOW_PARAMETER:
         {
-            SetDouble(id, _State->_WindowParameter);
+            SetNumericEdit(id, _State->_WindowParameter);
             break;
         }
 
         case IDC_WINDOW_SKEW:
         {
-            SetDouble(id, _State->_WindowSkew);
+            SetNumericEdit(id, _State->_WindowSkew);
             break;
         }
 
         case IDC_REACTION_ALIGNMENT:
         {
-            SetDouble(id, _State->_ReactionAlignment);
+            SetNumericEdit(id, _State->_ReactionAlignment);
             break;
         }
 
         // Brown-Puckette CQT
         case IDC_BW_OFFSET:
         {
-            SetDouble(id, _State->_BandwidthOffset);
+            SetNumericEdit(id, _State->_BandwidthOffset);
             ChangedSettings = ConfigurationChanges::All;
             break;
         }
 
         case IDC_BW_CAP:
         {
-            SetDouble(id, _State->_BandwidthCap);
+            SetNumericEdit(id, _State->_BandwidthCap);
             ChangedSettings = ConfigurationChanges::All;
             break;
         }
 
         case IDC_BW_AMOUNT:
         {
-            SetDouble(id, _State->_BandwidthAmount);
+            SetNumericEdit(id, _State->_BandwidthAmount);
             ChangedSettings = ConfigurationChanges::All;
             break;
         }
 
         case IDC_KERNEL_SHAPE_PARAMETER:
         {
-            SetDouble(id, _State->_KernelShapeParameter);
+            SetNumericEdit(id, _State->_KernelShapeParameter);
             ChangedSettings = ConfigurationChanges::All;
             break;
         }
 
         case IDC_KERNEL_ASYMMETRY:
         {
-            SetDouble(id, _State->_KernelAsymmetry);
+            SetNumericEdit(id, _State->_KernelAsymmetry);
             ChangedSettings = ConfigurationChanges::All;
             break;
         }
@@ -817,21 +817,21 @@ void transform_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
         // SWIFT / Analog-style
         case IDC_FBO:
         {
-            SetInteger(id, (int64_t) _State->_FilterBankOrder);
+            SetNumericEdit(id, (int64_t) _State->_FilterBankOrder);
             ChangedSettings = ConfigurationChanges::All;
             break;
         }
 
         case IDC_TR:
         {
-            SetDouble(id, _State->_TimeResolution);
+            SetNumericEdit(id, _State->_TimeResolution);
             ChangedSettings = ConfigurationChanges::All;
             break;
         }
 
         case IDC_IIR_BW:
         {
-            SetDouble(id, _State->_IIRBandwidth);
+            SetNumericEdit(id, _State->_IIRBandwidth);
             ChangedSettings = ConfigurationChanges::All;
             break;
         }

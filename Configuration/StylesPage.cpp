@@ -29,7 +29,7 @@ BOOL styles_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 
     DlgResize_Init(false, true); // This page has resizable controls.
 
-    static const std::unordered_map<int, const char *> Tips =
+    static const std::pair<int, const char *> Tips[] =
     {
         { IDC_STYLES, "Selects the visual element that will be styled" },
 
@@ -294,7 +294,7 @@ void styles_page_t::OnSelectionChanged(UINT notificationCode, int id, CWindow wi
 
                 const auto Position = (int64_t) (cgs.position * 100.f);
 
-                SetInteger(IDC_POSITION, Position);
+                SetNumericEdit(IDC_POSITION, Position);
             }
 
             // Enable the gradient controls as necessary.
@@ -494,13 +494,13 @@ void styles_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 
         case IDC_OPACITY:
         {
-            SetInteger(id, (int64_t) (_StyleManager->GetStyle(_ActiveStyles[_SelectedStyle])->_Opacity * 100.f));
+            SetNumericEdit(id, (int64_t) (_StyleManager->GetStyle(_ActiveStyles[_SelectedStyle])->_Opacity * 100.f));
             break;
         }
 
         case IDC_THICKNESS:
         {
-            SetDouble(id, _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle])->_Thickness, 0, 1);
+            SetNumericEdit(id, _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle])->_Thickness, 0, 1);
             break;
         }
 
@@ -511,7 +511,7 @@ void styles_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 
         case IDC_FONT_SIZE:
         {
-            SetDouble(id, _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle])->_FontSize, 0, 1);
+            SetNumericEdit(id, _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle])->_FontSize, 0, 1);
             break;
         }
     }
@@ -755,7 +755,7 @@ LRESULT styles_page_t::OnDeltaPos(LPNMHDR nmh) noexcept
             if (!SetProperty(Style->_Opacity, (FLOAT) ClampNewSpinPosition(nmud, MinOpacity, MaxOpacity, 100.)))
                 return -1;
 
-            SetInteger(IDC_OPACITY, (int64_t) (Style->_Opacity * 100.f));
+            SetNumericEdit(IDC_OPACITY, (int64_t) (Style->_Opacity * 100.f));
             break;
         }
 
@@ -766,7 +766,7 @@ LRESULT styles_page_t::OnDeltaPos(LPNMHDR nmh) noexcept
             if (!SetProperty(Style->_Thickness, (FLOAT) ClampNewSpinPosition(nmud, MinThickness, MaxThickness, 10.)))
                 return -1;
 
-            SetDouble(IDC_THICKNESS, Style->_Thickness, 0, 1);
+            SetNumericEdit(IDC_THICKNESS, Style->_Thickness, 0, 1);
             break;
         }
     }
@@ -896,7 +896,7 @@ LRESULT styles_page_t::OnPositionChanging(LPNMHDR nmh) noexcept
             {
                 const auto Position = (int64_t) (cgs.position * 100.f);
 
-                SetInteger(IDC_POSITION, Position);
+                SetNumericEdit(IDC_POSITION, Position);
             }
 
             Style->CurrentGradientStops = gradient_t::ConvertFormat(Style->_CustomGradient);
@@ -1028,14 +1028,14 @@ void styles_page_t::UpdateControls() noexcept
     SendDlgItemMessageW(IDC_HORIZONTAL_GRADIENT, BM_SETCHECK, (WPARAM) Style->Has(style_t::Features::HorizontalGradient));
     SendDlgItemMessageW(IDC_AMPLITUDE_BASED,     BM_SETCHECK, (WPARAM) Style->Has(style_t::Features::AmplitudeBasedColor));
 
-    SetInteger(IDC_OPACITY, (int64_t) (Style->_Opacity * 100.f));
+    SetNumericEdit(IDC_OPACITY, (int64_t) (Style->_Opacity * 100.f));
     ((CUpDownCtrl) GetDlgItem(IDC_OPACITY_SPIN)).SetPos32((int) (Style->_Opacity * 100.f));
 
-    SetDouble(IDC_THICKNESS, Style->_Thickness, 0, 1);
+    SetNumericEdit(IDC_THICKNESS, Style->_Thickness, 0, 1);
     ((CUpDownCtrl) GetDlgItem(IDC_THICKNESS_SPIN)).SetPos32((int) (Style->_Thickness * 10.f));
 
     SetDlgItemTextW(IDC_FONT_NAME, Style->_FontName.c_str());
-    SetDouble(IDC_FONT_SIZE, Style->_FontSize, 0, 1);
+    SetNumericEdit(IDC_FONT_SIZE, Style->_FontSize, 0, 1);
 
     // Enable the controls as necessary.
     {
@@ -1130,7 +1130,7 @@ void styles_page_t::UpdateColorControls() noexcept
 
                 const int64_t Position = (int64_t) (gs[(size_t) SelectedColor].position * 100.f);
 
-                SetInteger(IDC_POSITION, Position);
+                SetNumericEdit(IDC_POSITION, Position);
             }
 
             // Update the gradient stop controls.

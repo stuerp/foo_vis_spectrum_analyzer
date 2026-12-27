@@ -12,7 +12,7 @@ BOOL visualization_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 {
     __super::OnInitDialog(w, lParam);
 
-    static const std::unordered_map<int, const char *> Tips =
+    static const std::pair<int, const char *> Tips[] =
     {
         { IDC_VISUALIZATION, "Selects the type of visualization." },
 
@@ -110,8 +110,8 @@ void visualization_page_t::InitializeControls() noexcept
 
         w.SetCurSel((int) _State->_PeakMode);
 
-        SetDouble(IDC_HOLD_DURATION, _State->_HoldDuration, 0, 1);
-        SetDouble(IDC_FALL_SPEED, _State->_FallSpeed, 0, 1);
+        SetNumericEdit(IDC_HOLD_DURATION, _State->_HoldDuration, 0, 1);
+        SetNumericEdit(IDC_FALL_SPEED, _State->_FallSpeed, 0, 1);
 
         SendDlgItemMessageW(IDC_RESET_PEAKS, BM_SETCHECK, _State->_ResetPeaksOnTrackChange);
     }
@@ -120,17 +120,17 @@ void visualization_page_t::InitializeControls() noexcept
     {
         SendDlgItemMessageW(IDC_LED_MODE, BM_SETCHECK, _State->_LEDMode);
 
-        SetDouble(IDC_LED_SIZE, _State->_LEDLight, 0, 0);
-        SetDouble(IDC_LED_GAP, _State->_LEDGap, 0, 0);
+        SetNumericEdit(IDC_LED_SIZE, _State->_LEDLight, 0, 0);
+        SetNumericEdit(IDC_LED_GAP, _State->_LEDGap, 0, 0);
 
         SendDlgItemMessageW(IDC_LED_INTEGRAL_SIZE, BM_SETCHECK, _State->_LEDIntegralSize);
     }
 
     // Radial Bars / Radial Curve
     {
-        SetDouble(IDC_INNER_RADIUS, _State->_InnerRadius * 100., 0, 1);
-        SetDouble(IDC_OUTER_RADIUS, _State->_OuterRadius * 100., 0, 1);
-        SetDouble(IDC_ANGULAR_VELOCITY, _State->_AngularVelocity, 0, 1);
+        SetNumericEdit(IDC_INNER_RADIUS, _State->_InnerRadius * 100., 0, 1);
+        SetNumericEdit(IDC_OUTER_RADIUS, _State->_OuterRadius * 100., 0, 1);
+        SetNumericEdit(IDC_ANGULAR_VELOCITY, _State->_AngularVelocity, 0, 1);
     }
 
     // Bit Meter
@@ -144,7 +144,7 @@ void visualization_page_t::InitializeControls() noexcept
 
         w.SetCurSel((int) _State->_BitMeterMode);
 
-        SetInteger(IDC_BITS_PER_INTEGER, _State->_BitsPerInteger);
+        SetNumericEdit(IDC_BITS_PER_INTEGER, (int64_t) _State->_BitsPerInteger);
 
         SendDlgItemMessageW(IDC_OPACITY_MODE, BM_SETCHECK, _State->_OpacityMode);
     }
@@ -180,18 +180,18 @@ void visualization_page_t::InitializeControls() noexcept
             w.SetPos32(0);
             w.SetAccel(_countof(Accel), Accel);
 
-            SetDouble(IDC_RMS_WINDOW, _State->_RMSWindow, 0, 3);
+            SetNumericEdit(IDC_RMS_WINDOW, _State->_RMSWindow, 0, 3);
             ((::CUpDownCtrl) GetDlgItem(IDC_RMS_WINDOW_SPIN)).SetPos32((int) (_State->_RMSWindow * 1000.));
         }
         {
             auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BAR_GAP)); _NumericEdits.push_back(ne);
 
-            SetInteger(IDC_BAR_GAP, (int64_t) _State->_BarGap);
+            SetNumericEdit(IDC_BAR_GAP, (int64_t) _State->_BarGap);
         }
         {
             auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_MAX_BAR_SIZE)); _NumericEdits.push_back(ne);
 
-            SetInteger(IDC_MAX_BAR_SIZE, (int64_t) _State->_MaxBarSize);
+            SetNumericEdit(IDC_MAX_BAR_SIZE, (int64_t) _State->_MaxBarSize);
         }
     }
 
@@ -205,24 +205,24 @@ void visualization_page_t::InitializeControls() noexcept
         SendDlgItemMessageW(IDC_XY_MODE, BM_SETCHECK, _State->_XYMode);
 
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_X_GAIN)); _NumericEdits.push_back(ne); SetDouble(IDC_X_GAIN, _State->_XInputGain);
+            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_X_GAIN)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_X_GAIN, _State->_XInputGain);
         }
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_Y_GAIN)); _NumericEdits.push_back(ne); SetDouble(IDC_Y_GAIN, _State->_YInputGain);
+            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_Y_GAIN)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_Y_GAIN, _State->_YInputGain);
         }
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_ROTATION)); _NumericEdits.push_back(ne); SetDouble(IDC_ROTATION, _State->_Rotation);
+            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_ROTATION)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_ROTATION, _State->_Rotation);
         }
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FRAME_COUNT)); _NumericEdits.push_back(ne); SetInteger(IDC_FRAME_COUNT, _State->_FrameCount);
+            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FRAME_COUNT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_FRAME_COUNT, (int64_t) _State->_FrameCount);
         }
 
         SendDlgItemMessageW(IDC_PHOSPHOR_DECAY, BM_SETCHECK, _State->_HasPhosphorDecay);
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BLUR_SIGMA)); _NumericEdits.push_back(ne); SetDouble(IDC_BLUR_SIGMA, _State->_BlurSigma);
+            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BLUR_SIGMA)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_BLUR_SIGMA, _State->_BlurSigma);
         }
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_AFTERGLOW)); _NumericEdits.push_back(ne); SetDouble(IDC_AFTERGLOW, _State->_Afterglow);
+            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_AFTERGLOW)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_AFTERGLOW, _State->_Afterglow);
         }
 
         SendDlgItemMessageW(IDC_DOWNMIX,       BM_SETCHECK, _State->_Downmix);
@@ -239,13 +239,13 @@ void visualization_page_t::InitializeControls() noexcept
             w.SetCurSel((int) _State->_GoniometerColorMode);
         }
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_LOW_VISUAL_GAIN)); _NumericEdits.push_back(ne); SetDouble(IDC_LOW_VISUAL_GAIN, _State->_LowVisualGain);
+            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_LOW_VISUAL_GAIN)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_LOW_VISUAL_GAIN, _State->_LowVisualGain);
         }
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_MID_VISUAL_GAIN)); _NumericEdits.push_back(ne); SetDouble(IDC_MID_VISUAL_GAIN, _State->_MidVisualGain);
+            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_MID_VISUAL_GAIN)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_MID_VISUAL_GAIN, _State->_MidVisualGain);
         }
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_HIGH_VISUAL_GAIN)); _NumericEdits.push_back(ne); SetDouble(IDC_HIGH_VISUAL_GAIN, _State->_HighVisualGain);
+            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_HIGH_VISUAL_GAIN)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_HIGH_VISUAL_GAIN, _State->_HighVisualGain);
         }
     }
 
@@ -631,7 +631,7 @@ void visualization_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
         // Peak indicator
         case IDC_HOLD_DURATION:
         {
-            SetDouble(id, _State->_HoldDuration, 0, 1);
+            SetNumericEdit(id, _State->_HoldDuration, 0, 1);
 
             ChangedSettings = ConfigurationChanges::Renderer;
             break;
@@ -639,7 +639,7 @@ void visualization_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 
         case IDC_FALL_SPEED:
         {
-            SetDouble(id, _State->_FallSpeed, 0, 1);
+            SetNumericEdit(id, _State->_FallSpeed, 0, 1);
 
             ChangedSettings = ConfigurationChanges::Renderer;
             break;
@@ -648,65 +648,65 @@ void visualization_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
         // LEDs
         case IDC_LED_SIZE:
         {
-            SetDouble(id, _State->_LEDLight, 0, 0);
+            SetNumericEdit(id, _State->_LEDLight, 0, 0);
             break;
         }
 
         case IDC_LED_GAP:
         {
-            SetDouble(id, _State->_LEDGap, 0, 0);
+            SetNumericEdit(id, _State->_LEDGap, 0, 0);
             break;
         }
 
         // Bit Meter
         case IDC_BITS_PER_INTEGER:
         {
-            SetInteger(id, (int64_t) _State->_BitsPerInteger);
+            SetNumericEdit(id, (int64_t) _State->_BitsPerInteger);
             break;
         }
 
         // Radial Bars
         case IDC_INNER_RADIUS:
         {
-            SetDouble(id, _State->_InnerRadius * 100., 0, 1);
+            SetNumericEdit(id, _State->_InnerRadius * 100., 0, 1);
             break;
         }
 
         case IDC_OUTER_RADIUS:
         {
-            SetDouble(id, _State->_OuterRadius * 100., 0, 1);
+            SetNumericEdit(id, _State->_OuterRadius * 100., 0, 1);
             break;
         }
 
         case IDC_ANGULAR_VELOCITY:
         {
-            SetDouble(id, _State->_AngularVelocity, 0, 1);
+            SetNumericEdit(id, _State->_AngularVelocity, 0, 1);
             break;
         }
 
         // Peak/RMS Meter
         case IDC_RMS_WINDOW:
         {
-            SetDouble(id, _State->_RMSWindow, 0, 3);
+            SetNumericEdit(id, _State->_RMSWindow, 0, 3);
             break;
         }
 
         case IDC_BAR_GAP:
         {
-            SetInteger(id, (int64_t) _State->_BarGap);
+            SetNumericEdit(id, (int64_t) _State->_BarGap);
             break;
         }
 
         case IDC_MAX_BAR_SIZE:
         {
-            SetInteger(id, (int64_t) _State->_MaxBarSize);
+            SetNumericEdit(id, (int64_t) _State->_MaxBarSize);
             break;
         }
 
         // Oscilloscope / Goniometer
         case IDC_X_GAIN:
         {
-            SetDouble(id, _State->_XInputGain, 0, 2);
+            SetNumericEdit(id, _State->_XInputGain, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
             break;
@@ -714,7 +714,7 @@ void visualization_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 
         case IDC_Y_GAIN:
         {
-            SetDouble(id, _State->_YInputGain, 0, 2);
+            SetNumericEdit(id, _State->_YInputGain, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
             break;
@@ -722,7 +722,7 @@ void visualization_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 
         case IDC_ROTATION:
         {
-            SetDouble(id, _State->_Rotation, 0, 2);
+            SetNumericEdit(id, _State->_Rotation, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Oscilloscope;
             break;
@@ -730,7 +730,7 @@ void visualization_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 
         case IDC_FRAME_COUNT:
         {
-            SetInteger(id, _State->_FrameCount);
+            SetNumericEdit(id, (int64_t) _State->_FrameCount);
 
             ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
             break;
@@ -738,7 +738,7 @@ void visualization_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 
         case IDC_BLUR_SIGMA:
         {
-            SetDouble(id, _State->_BlurSigma, 0, 2);
+            SetNumericEdit(id, _State->_BlurSigma, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
             break;
@@ -746,7 +746,7 @@ void visualization_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 
         case IDC_AFTERGLOW:
         {
-            SetDouble(id, _State->_Afterglow, 0, 2);
+            SetNumericEdit(id, _State->_Afterglow, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
             break;
@@ -755,7 +755,7 @@ void visualization_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
         // Goniometer
         case IDC_LOW_VISUAL_GAIN:
         {
-            SetDouble(id, _State->_LowVisualGain, 0, 2);
+            SetNumericEdit(id, _State->_LowVisualGain, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Goniometer;
             break;
@@ -763,7 +763,7 @@ void visualization_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 
         case IDC_MID_VISUAL_GAIN:
         {
-            SetDouble(id, _State->_MidVisualGain, 0, 2);
+            SetNumericEdit(id, _State->_MidVisualGain, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Goniometer;
             break;
@@ -771,7 +771,7 @@ void visualization_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 
         case IDC_HIGH_VISUAL_GAIN:
         {
-            SetDouble(id, _State->_HighVisualGain, 0, 2);
+            SetNumericEdit(id, _State->_HighVisualGain, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Goniometer;
             break;
@@ -950,7 +950,7 @@ LRESULT visualization_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
             if (!SetProperty(_State->_RMSWindow, ClampNewSpinPosition(nmud, MinRMSWindow, MaxRMSWindow, 1000.)))
                 return -1;
 
-            SetDouble(IDC_RMS_WINDOW, _State->_RMSWindow, 0, 3);
+            SetNumericEdit(IDC_RMS_WINDOW, _State->_RMSWindow, 0, 3);
             break;
         }
     }

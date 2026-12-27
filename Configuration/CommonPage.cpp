@@ -1,10 +1,12 @@
 
-/** $VER: CommonPage.cpp (2026.12.06) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: CommonPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
 #include "CommonPage.h"
 #include "Log.h"
+
+#include <cstdint>
 
 /// <summary>
 /// Initializes the page.
@@ -13,7 +15,7 @@ BOOL common_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 {
     __super::OnInitDialog(w, lParam);
 
-    static const std::unordered_map<int, const char *> Tips =
+    static const std::pair<int, const char *> Tips[] =
     {
         { IDC_SMOOTHING_METHOD, "Determines how the spectrum coefficients and the peak meter values are smoothed." },
         { IDC_SMOOTHING_FACTOR, "Determines the strength of the smoothing." },
@@ -72,7 +74,7 @@ void common_page_t::InitializeControls() noexcept
 
         w.SetCurSel((int) _State->_SmoothingMethod);
 
-        SetDouble(IDC_SMOOTHING_FACTOR, _State->_SmoothingFactor, 0, 2);
+        SetNumericEdit(IDC_SMOOTHING_FACTOR, _State->_SmoothingFactor, 0, 2);
     }
 
     {
@@ -103,23 +105,7 @@ void common_page_t::InitializeControls() noexcept
     }
     {
         SendDlgItemMessageW(IDC_ALLOW_UPSCALING, BM_SETCHECK, _State->_AllowUpscaling);
-        SendDlgItemMessageW(IDC_FIT_WINDOW, BM_SETCHECK, _State->_FitWindow);
-    }
-    {
-        UDACCEL Accel[] =
-        {
-            { 1,  1 },
-            { 2,  5 },
-            { 3, 10 },
-        };
-
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_ARTWORK_OPACITY)); _NumericEdits.push_back(ne); SetInteger(IDC_ARTWORK_OPACITY, (int64_t) (_State->_ArtworkOpacity * 100.f));
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_ARTWORK_OPACITY_SPIN));
-
-        w.SetRange32((int) (MinArtworkOpacity * 100.f), (int) (MaxArtworkOpacity * 100.f));
-        w.SetPos32((int) (_State->_ArtworkOpacity * 100.f));
-        w.SetAccel(_countof(Accel), Accel);
+        SendDlgItemMessageW(IDC_FIT_WINDOW,      BM_SETCHECK, _State->_FitWindow);
     }
     {
         auto w = (CTrackBarCtrl) GetDlgItem(IDC_ARTWORK_BLUR_SIGMA_SLIDER);
@@ -140,13 +126,8 @@ void common_page_t::InitializeControls() noexcept
             { 4, 16 },
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_NUM_ARTWORK_COLORS)); _NumericEdits.push_back(ne); SetInteger(IDC_NUM_ARTWORK_COLORS, _State->_NumArtworkColors);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_NUM_ARTWORK_COLORS_SPIN));
-
-        w.SetRange32((int) (MinArtworkColors), (int) (MaxArtworkColors));
-        w.SetPos32((int) (_State->_NumArtworkColors));
-        w.SetAccel(_countof(Accel), Accel);
+        InitializeNumericEdit(IDC_NUM_ARTWORK_COLORS, (int64_t) _State->_NumArtworkColors);
+        InitializeSpinControl(IDC_NUM_ARTWORK_COLORS_SPIN, (int) _State->_NumArtworkColors, (int) MinArtworkColors, (int) MaxArtworkColors, Accel, std::size(Accel));
     }
     {
         UDACCEL Accel[] =
@@ -156,13 +137,8 @@ void common_page_t::InitializeControls() noexcept
             { 3, 10 },
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_LIGHTNESS_THRESHOLD)); _NumericEdits.push_back(ne); SetInteger(IDC_LIGHTNESS_THRESHOLD, (int64_t) (_State->_LightnessThreshold * 100.f));
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_LIGHTNESS_THRESHOLD_SPIN));
-
-        w.SetRange32((int) (MinLightnessThreshold * 100.f), (int) (MaxLightnessThreshold * 100.f));
-        w.SetPos32((int) (_State->_LightnessThreshold * 100.f));
-        w.SetAccel(_countof(Accel), Accel);
+        InitializeNumericEdit(IDC_LIGHTNESS_THRESHOLD, (int64_t) std::lround(_State->_LightnessThreshold * 100.f));
+        InitializeSpinControl(IDC_LIGHTNESS_THRESHOLD_SPIN, (int) std::lround(_State->_LightnessThreshold * 100.f), (int) std::lround(MinLightnessThreshold * 100.f), (int) std::lround(MaxLightnessThreshold * 100.f), Accel, std::size(Accel));
     }
     {
         auto w = (CComboBox) GetDlgItem(IDC_COLOR_ORDER);
@@ -175,6 +151,17 @@ void common_page_t::InitializeControls() noexcept
         assert(w.GetCount() == (int) ColorOrder::Max + 1);
 
         w.SetCurSel((int) _State->_ColorOrder);
+    }
+    {
+        UDACCEL Accel[] =
+        {
+            { 1,  1 },
+            { 2,  5 },
+            { 3, 10 },
+        };
+
+        InitializeNumericEdit(IDC_ARTWORK_OPACITY, (int64_t) std::lround(_State->_ArtworkOpacity * 100.f));
+        InitializeSpinControl(IDC_ARTWORK_OPACITY_SPIN, (int) std::lround(_State->_ArtworkOpacity * 100.f), (int) std::lround(MinArtworkOpacity * 100.f), (int) std::lround(MaxArtworkOpacity * 100.f), Accel, std::size(Accel));
     }
     {
         auto w = (CComboBox) GetDlgItem(IDC_ARTWORK_TYPE);
@@ -215,6 +202,8 @@ void common_page_t::InitializeControls() noexcept
     }
 
     UpdateControls();
+
+    _DirtyEdits.clear();
 }
 
 /// <summary>
@@ -245,6 +234,8 @@ void common_page_t::UpdateControls() noexcept
 
     GetDlgItem(IDC_ARTWORK_BACKGROUND).EnableWindow(SupportsArtworkOnBackground);
 
+    const bool EnableArtworkOnBackground = SupportsArtworkOnBackground && _State->_ShowArtworkOnBackground;
+
     for (const auto Id :
     {
         IDC_FIT_MODE, IDC_FIT_WINDOW,
@@ -252,9 +243,9 @@ void common_page_t::UpdateControls() noexcept
         IDC_ARTWORK_BLUR_SIGMA, IDC_ARTWORK_BLUR_SIGMA_SLIDER,
         IDC_ARTWORK_FILE_PATH
     })
-        GetDlgItem(Id).EnableWindow(SupportsArtworkOnBackground && _State->_ShowArtworkOnBackground);
+        GetDlgItem(Id).EnableWindow(EnableArtworkOnBackground);
 
-    GetDlgItem(IDC_ALLOW_UPSCALING).EnableWindow(SupportsArtworkOnBackground && _State->_ShowArtworkOnBackground && (_State->_FitMode != FitMode::Free));
+    GetDlgItem(IDC_ALLOW_UPSCALING).EnableWindow(EnableArtworkOnBackground && (_State->_FitMode != FitMode::Free));
 
     // Diagnostics
     GetDlgItem(IDC_SHOW_WINDOW_FUNCTION)  .EnableWindow(IsSpectrum);
@@ -267,6 +258,8 @@ void common_page_t::UpdateControls() noexcept
 /// <remarks>This is necessary to release the DirectX resources in case the control gets recreated later on.</remarks>
 void common_page_t::TerminateControls() noexcept
 {
+    _DirtyEdits.clear();
+
     for (auto & Iter : _NumericEdits)
         Iter->Terminate();
 
@@ -342,60 +335,8 @@ void common_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
     if ((_State == nullptr) || _IgnoreNotifications || (code != EN_CHANGE))
         return;
 
-    auto ChangedSettings = ConfigurationChanges::All;
-
-    WCHAR Text[MAX_PATH] = { };
-
-    GetDlgItemTextW(id, Text, _countof(Text));
-
-    switch (id)
-    {
-        default:
-            return;
-
-        // Spectrum Smoothing
-        case IDC_SMOOTHING_FACTOR:
-        {
-            if (!SetProperty(_State->_SmoothingFactor, std::clamp(::_wtof(Text), MinSmoothingFactor, MaxSmoothingFactor)))
-                return;
-
-            break;
-        }
-
-        // Artwork
-        case IDC_NUM_ARTWORK_COLORS:
-        {
-            if (!SetProperty(_State->_NumArtworkColors, std::clamp((uint32_t) ::_wtoi(Text), MinArtworkColors, MaxArtworkColors)))
-                return;
-
-            break;
-        }
-
-        case IDC_LIGHTNESS_THRESHOLD:
-        {
-            if (!SetProperty(_State->_LightnessThreshold, (FLOAT) std::clamp(::_wtof(Text) / 100.f, MinLightnessThreshold, MaxLightnessThreshold)))
-                return;
-
-            break;
-        }
-
-        // Artwork Background
-        case IDC_ARTWORK_OPACITY:
-        {
-            if (!SetProperty(_State->_ArtworkOpacity, (FLOAT) std::clamp(::_wtof(Text) / 100.f, MinArtworkOpacity, MaxArtworkOpacity)))
-                return;
-
-            break;
-        }
-
-        case IDC_ARTWORK_FILE_PATH:
-        {
-            _State->_ArtworkFilePath = Text;
-            break;
-        }
-    }
-
-    NotifyParent(ChangedSettings);
+    // Keep incomplete input in the edit control until it loses focus.
+    _DirtyEdits.insert(id);
 }
 
 /// <summary>
@@ -406,42 +347,7 @@ void common_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
     if ((_State == nullptr) || _IgnoreNotifications)
         return;
 
-    auto ChangedSettings = ConfigurationChanges::All;
-
-    switch (id)
-    {
-        default:
-            return;
-
-        // Spectrum smoothing
-        case IDC_SMOOTHING_FACTOR:
-        {
-            SetDouble(id, _State->_SmoothingFactor, 0, 2);
-            break;
-        }
-
-        // Artwork
-        case IDC_NUM_ARTWORK_COLORS:
-        {
-            SetInteger(id, _State->_NumArtworkColors);
-            break;
-        }
-
-        case IDC_LIGHTNESS_THRESHOLD:
-        {
-            SetInteger(id, (int64_t) (_State->_LightnessThreshold * 100.f));
-            break;
-        }
-
-        // Artwork Background
-        case IDC_ARTWORK_OPACITY:
-        {
-            SetInteger(id, (int64_t) (_State->_ArtworkOpacity * 100.f));
-            break;
-        }
-    }
-
-    NotifyParent(ChangedSettings);
+    CommitEdit(id);
 }
 
 /// <summary>
@@ -551,48 +457,68 @@ void common_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 LRESULT common_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
 {
     if (_State == nullptr)
-        return -1;
+        return 1;
+
+    {
+        int EditID = 0;
+
+        switch (nmhd->idFrom)
+        {
+            case IDC_NUM_ARTWORK_COLORS_SPIN:   EditID = IDC_NUM_ARTWORK_COLORS; break;
+            case IDC_LIGHTNESS_THRESHOLD_SPIN:  EditID = IDC_LIGHTNESS_THRESHOLD; break;
+            case IDC_ARTWORK_OPACITY_SPIN:      EditID = IDC_ARTWORK_OPACITY; break;
+            default:                            return 1;
+        }
+
+        CommitEdit(EditID);
+    }
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
     auto ChangedSettings = ConfigurationChanges::All;
-
     auto nmud = (LPNMUPDOWN) nmhd;
+    int Position = nmud->iPos;
+    bool HasChanged = false;
 
     switch (nmhd->idFrom)
     {
         default:
-            return -1;
+            return 1;
 
         case IDC_NUM_ARTWORK_COLORS_SPIN:
         {
-            if (!SetProperty(_State->_NumArtworkColors, (uint32_t) ClampNewSpinPosition(nmud, MinArtworkColors, MaxArtworkColors)))
-                return -1;
+            Position = CalculateSpinPosition((int64_t) _State->_NumArtworkColors, MinArtworkColors, MaxArtworkColors, nmud->iDelta);
+            HasChanged = SetProperty(_State->_NumArtworkColors, (uint32_t) Position);
 
-            SetInteger(IDC_NUM_ARTWORK_COLORS, _State->_NumArtworkColors);
+            SetNumericEdit(IDC_NUM_ARTWORK_COLORS, (int64_t) _State->_NumArtworkColors);
             break;
         }
 
         case IDC_LIGHTNESS_THRESHOLD_SPIN:
         {
-            if (!SetProperty(_State->_LightnessThreshold, (FLOAT) ClampNewSpinPosition(nmud, MinLightnessThreshold, MaxLightnessThreshold, 100.)))
-                return -1;
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_LightnessThreshold * 100.f), (int64_t) (MinLightnessThreshold * 100.f), (int64_t) (MaxLightnessThreshold * 100.f), nmud->iDelta);
+            HasChanged = SetProperty(_State->_LightnessThreshold, (float) Position / 100.f);
 
-            SetInteger(IDC_LIGHTNESS_THRESHOLD, (int64_t) (_State->_LightnessThreshold * 100.f));
+            SetNumericEdit(IDC_LIGHTNESS_THRESHOLD, (int64_t) Position);
             break;
         }
 
         case IDC_ARTWORK_OPACITY_SPIN:
         {
-            if (!SetProperty(_State->_ArtworkOpacity, (FLOAT) ClampNewSpinPosition(nmud, MinArtworkOpacity, MaxArtworkOpacity, 100.)))
-                return -1;
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_ArtworkOpacity * 100.f), (int64_t) (MinArtworkOpacity * 100.f), (int64_t) (MaxArtworkOpacity * 100.f), nmud->iDelta);
+            HasChanged = SetProperty(_State->_ArtworkOpacity, (float) Position / 100.f);
 
-            SetInteger(IDC_ARTWORK_OPACITY, (int64_t) (_State->_ArtworkOpacity * 100.f));
-            break;
+            SetNumericEdit(IDC_ARTWORK_OPACITY, (int64_t) Position);
         }
     }
 
-    NotifyParent(ChangedSettings);
+    // Keep the spinner and buddy edit synchronized without a second default increment.
+    CUpDownCtrl(nmud->hdr.hwndFrom).SetPos32(Position);
 
-    return 0;
+    if (HasChanged)
+        NotifyParent(ChangedSettings);
+
+    return 1;
 }
 
 /// <summary>
@@ -623,4 +549,89 @@ LRESULT common_page_t::OnHScroll(UINT msg, WPARAM wParam, LPARAM lParam) noexcep
     NotifyParent(ConfigurationChanges::Artwork);
 
     return 0;
+}
+
+/// <summary>
+/// Validates and commits a numeric edit control.
+/// </summary>
+bool common_page_t::CommitEdit(int id) noexcept
+{
+    if ((_State == nullptr) || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+        return false;
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+
+    _DirtyEdits.erase(id);
+
+    auto ChangedSettings = ConfigurationChanges::All;
+
+    WCHAR Text[MAX_PATH] = { };
+
+    GetDlgItemTextW(id, Text, _countof(Text));
+
+    const auto Type = (id == IDC_ARTWORK_FILE_PATH) ? NumericType::Unknown : ((id == IDC_NUM_ARTWORK_COLORS) ? NumericType::Integer : NumericType::Real);
+    const auto [Integer, Real, IsValid] = ParseNumericValue(Text, Type);
+
+    bool HasChanged = false;
+
+    switch (id)
+    {
+        default:
+        {
+            return false;
+        }
+
+        // Spectrum Smoothing
+        case IDC_SMOOTHING_FACTOR:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_SmoothingFactor, std::clamp(Real, MinSmoothingFactor, MaxSmoothingFactor));
+
+            SetNumericEdit(id, _State->_SmoothingFactor);
+            break;
+        }
+
+        // Artwork
+        case IDC_NUM_ARTWORK_COLORS:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_NumArtworkColors, (uint32_t) std::clamp(Integer, (int64_t) MinArtworkColors, (int64_t) MaxArtworkColors));
+
+            SetNumericEdit(id, (int64_t) _State->_NumArtworkColors);
+            SetSpinPosition(IDC_NUM_ARTWORK_COLORS_SPIN, (int) _State->_NumArtworkColors);
+            break;
+        }
+
+        case IDC_LIGHTNESS_THRESHOLD:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_LightnessThreshold, std::clamp((float) Real / 100.f, MinLightnessThreshold, MaxLightnessThreshold));
+
+            SetNumericEdit(id, (int64_t) std::lround(_State->_LightnessThreshold * 100.f));
+            SetSpinPosition(IDC_LIGHTNESS_THRESHOLD_SPIN, (int) std::lround(_State->_LightnessThreshold * 100.f));
+            break;
+        }
+
+        // Artwork Background
+        case IDC_ARTWORK_OPACITY:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_ArtworkOpacity, std::clamp((float) Real / 100.f, MinArtworkOpacity, MaxArtworkOpacity));
+
+            SetNumericEdit(id, (int64_t) std::lround(_State->_ArtworkOpacity * 100.f));
+            SetSpinPosition(IDC_ARTWORK_OPACITY_SPIN, (int) std::lround(_State->_ArtworkOpacity * 100.f));
+            break;
+        }
+
+        case IDC_ARTWORK_FILE_PATH:
+        {
+            _State->_ArtworkFilePath = Text;
+            break;
+        }
+    }
+
+    if (HasChanged)
+        NotifyParent(ChangedSettings);
+
+    return HasChanged;
 }

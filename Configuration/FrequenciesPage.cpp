@@ -1,5 +1,5 @@
 
-/** $VER: FrequenciesPage.cpp (2026.12.16) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: FrequenciesPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -18,7 +18,7 @@ BOOL frequencies_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 {
     __super::OnInitDialog(w, lParam);
 
-    static const std::unordered_map<int, const char *> Tips =
+    static const std::pair<int, const char *> Tips[] =
     {
         { IDC_DISTRIBUTION, "Determines how the frequencies are distributed" },
 
@@ -52,19 +52,6 @@ BOOL frequencies_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 /// </summary>
 void frequencies_page_t::InitializeControls() noexcept
 {
-    _DirtyEdits.clear();
-
-    // The page formats the buddy text itself, including fractional values and note names.
-    for (const auto & ID :
-    {
-        IDC_NUM_BANDS_SPIN, IDC_NUM_MEL_BANDS_SPIN,
-        IDC_LO_FREQUENCY_SPIN, IDC_HI_FREQUENCY_SPIN,
-        IDC_MIN_NOTE_SPIN, IDC_MAX_NOTE_SPIN,
-        IDC_BANDS_PER_OCTAVE_SPIN, IDC_PITCH_SPIN, IDC_TRANSPOSE_SPIN,
-        IDC_SKEW_FACTOR_SPIN, IDC_BANDWIDTH_SPIN,
-    })
-        CUpDownCtrl(GetDlgItem(ID)).ModifyStyle(UDS_SETBUDDYINT, 0);
-
     {
         auto w = (CComboBox) GetDlgItem(IDC_DISTRIBUTION);
 
@@ -84,14 +71,8 @@ void frequencies_page_t::InitializeControls() noexcept
             { 3, 50 },
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_NUM_BANDS)); _NumericEdits.push_back(ne); SetInteger(IDC_NUM_BANDS, (int64_t) _State->_BandCount);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_NUM_BANDS_SPIN));
-
-        w.SetAccel(_countof(Accel), Accel);
-
-        w.SetRange32(MinBands, MaxBands);
-        w.SetPos32((int) _State->_BandCount);
+        InitializeNumericEdit(IDC_NUM_BANDS, (int64_t) _State->_BandCount);
+        InitializeSpinControl(IDC_NUM_BANDS_SPIN, (int) _State->_BandCount, MinBands, MaxBands, Accel, std::size(Accel));
     }
 
     {
@@ -102,14 +83,8 @@ void frequencies_page_t::InitializeControls() noexcept
             { 3, 64 },
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_NUM_MEL_BANDS)); _NumericEdits.push_back(ne); SetInteger(IDC_NUM_MEL_BANDS, (int64_t) _State->_MelBandCount);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_NUM_MEL_BANDS_SPIN));
-
-        w.SetAccel(_countof(Accel), Accel);
-
-        w.SetRange32(MinMelBands, MaxMelBands);
-        w.SetPos32((int) _State->_MelBandCount);
+        InitializeNumericEdit(IDC_NUM_MEL_BANDS, (int64_t) _State->_MelBandCount);
+        InitializeSpinControl(IDC_NUM_MEL_BANDS_SPIN, (int) _State->_MelBandCount, MinMelBands, MaxMelBands, Accel, std::size(Accel));
     }
 
     {
@@ -125,53 +100,29 @@ void frequencies_page_t::InitializeControls() noexcept
         };
 
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_LO_FREQUENCY)); _NumericEdits.push_back(ne); SetDouble(IDC_LO_FREQUENCY, _State->_LoFrequency);
-
-            auto w = CUpDownCtrl(GetDlgItem(IDC_LO_FREQUENCY_SPIN));
-
-            w.SetAccel(_countof(Accel), Accel);
-
-            w.SetRange32((int) (MinFrequency * 100.), (int) (MaxFrequency * 100.));
-            w.SetPos32((int)(_State->_LoFrequency * 100.));
+            InitializeNumericEdit(IDC_LO_FREQUENCY, (double) _State->_LoFrequency);
+            InitializeSpinControl(IDC_LO_FREQUENCY_SPIN, (int) std::lround(_State->_LoFrequency * 100.f), (int) std::lround(MinFrequency * 100.f), (int) std::lround(MaxFrequency * 100.f), Accel, std::size(Accel));
         }
 
         {
-            auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_HI_FREQUENCY)); _NumericEdits.push_back(ne); SetDouble(IDC_HI_FREQUENCY, _State->_HiFrequency);
-
-            auto w = CUpDownCtrl(GetDlgItem(IDC_HI_FREQUENCY_SPIN));
-
-            w.SetAccel(_countof(Accel), Accel);
-
-            w.SetRange32((int) (MinFrequency * 100.), (int) (MaxFrequency * 100.));
-            w.SetPos32((int)(_State->_HiFrequency * 100.));
+            InitializeNumericEdit(IDC_HI_FREQUENCY, (double) _State->_HiFrequency);
+            InitializeSpinControl(IDC_HI_FREQUENCY_SPIN, (int) std::lround(_State->_HiFrequency * 100.f), (int) std::lround(MinFrequency * 100.f), (int) std::lround(MaxFrequency * 100.f), Accel, std::size(Accel));
         }
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_MIN_NOTE)); _NumericEdits.push_back(ne); SetNote(IDC_MIN_NOTE, _State->_LoNote);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_MIN_NOTE_SPIN));
-
-        w.SetRange32(MinNote, MaxNote);
-        w.SetPos32((int) _State->_LoNote);
+        InitializeNoteEdit(IDC_MIN_NOTE, _State->_LoNote);
+        InitializeSpinControl(IDC_MIN_NOTE_SPIN, (int) _State->_LoNote, (int) MinNote, (int) MaxNote, nullptr, 0);
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_MAX_NOTE)); _NumericEdits.push_back(ne); SetNote(IDC_MAX_NOTE, _State->_HiNote);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_MAX_NOTE_SPIN));
-
-        w.SetRange32(MinNote, MaxNote);
-        w.SetPos32((int) _State->_HiNote);
+        InitializeNoteEdit(IDC_MAX_NOTE, _State->_HiNote);
+        InitializeSpinControl(IDC_MAX_NOTE_SPIN, (int) _State->_HiNote, (int) MinNote, (int) MaxNote, nullptr, 0);
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BANDS_PER_OCTAVE)); _NumericEdits.push_back(ne); SetInteger(IDC_BANDS_PER_OCTAVE, (int64_t) _State->_BandsPerOctave);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_BANDS_PER_OCTAVE_SPIN));
-
-        w.SetRange32(MinBandsPerOctave, MaxBandsPerOctave);
-        w.SetPos32((int) _State->_BandsPerOctave);
+        InitializeNumericEdit(IDC_BANDS_PER_OCTAVE, (int64_t) _State->_BandsPerOctave);
+        InitializeSpinControl(IDC_BANDS_PER_OCTAVE_SPIN, (int) _State->_BandsPerOctave, (int) MinBandsPerOctave, (int) MaxBandsPerOctave, nullptr, 0);
     }
 
     {
@@ -185,23 +136,13 @@ void frequencies_page_t::InitializeControls() noexcept
             { 6, 10000 }, // 100.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_PITCH)); _NumericEdits.push_back(ne); SetDouble(IDC_PITCH, _State->_TuningPitch);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_PITCH_SPIN));
-
-        w.SetAccel(_countof(Accel), Accel);
-
-        w.SetRange32((int) (MinPitch * 100.), (int) (MaxPitch * 100.));
-        w.SetPos32((int) (_State->_TuningPitch * 100.));
+        InitializeNumericEdit(IDC_PITCH, (double) _State->_TuningPitch);
+        InitializeSpinControl(IDC_PITCH_SPIN, (int) std::lround(_State->_TuningPitch * 100.f), (int) std::lround(MinPitch * 100.f), (int) std::lround(MaxPitch * 100.f), Accel, std::size(Accel));
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_TRANSPOSE)); _NumericEdits.push_back(ne); SetInteger(IDC_TRANSPOSE, _State->_Transpose);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_TRANSPOSE_SPIN));
-
-        w.SetRange32(MinTranspose, MaxTranspose);
-        w.SetPos32(_State->_Transpose);
+        InitializeNumericEdit(IDC_TRANSPOSE, (int64_t) _State->_Transpose);
+        InitializeSpinControl(IDC_TRANSPOSE_SPIN, (int) _State->_Transpose, (int) MinTranspose, (int) MaxTranspose, nullptr, 0);
     }
 
     {
@@ -223,14 +164,8 @@ void frequencies_page_t::InitializeControls() noexcept
             { 3,   10 }, // 0.10
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_SKEW_FACTOR)); _NumericEdits.push_back(ne); SetDouble(IDC_SKEW_FACTOR, _State->_SkewFactor);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_SKEW_FACTOR_SPIN));
-
-        w.SetAccel(_countof(Accel), Accel);
-
-        w.SetRange32((int) (MinSkewFactor * 100.), (int) (MaxSkewFactor * 100.));
-        w.SetPos32((int) (_State->_SkewFactor * 100.));
+        InitializeNumericEdit(IDC_SKEW_FACTOR, (double) _State->_SkewFactor);
+        InitializeSpinControl(IDC_SKEW_FACTOR_SPIN, (int) std::lround(_State->_SkewFactor * 100.f), (int) std::lround(MinSkewFactor * 100.f), (int) std::lround(MaxSkewFactor * 100.f), Accel, std::size(Accel));
     }
 
     {
@@ -242,29 +177,13 @@ void frequencies_page_t::InitializeControls() noexcept
             { 4,  50 }, //  5.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_BANDWIDTH)); _NumericEdits.push_back(ne); SetDouble(IDC_BANDWIDTH, _State->_Bandwidth, 0, 1);
-
-        auto w = CUpDownCtrl(GetDlgItem(IDC_BANDWIDTH_SPIN));
-
-        w.SetRange32((int) (MinBandwidth * 10.), (int) (MaxBandwidth * 10.));
-        w.SetPos32((int) (_State->_Bandwidth * 10.));
-        w.SetAccel(_countof(Accel), Accel);
+        InitializeNumericEdit(IDC_BANDWIDTH, (double) _State->_Bandwidth, 0, 1);
+        InitializeSpinControl(IDC_BANDWIDTH_SPIN, (int) std::lround(_State->_Bandwidth * 10.f), (int) std::lround(MinBandwidth * 10.f), (int) std::lround(MaxBandwidth * 10.f), Accel, std::size(Accel));
     }
 
-    // Allow keyboard input for numeric values. Note names are edited with their spin controls.
-    for (const auto & ID :
-    {
-        IDC_NUM_BANDS, IDC_NUM_MEL_BANDS,
-        IDC_LO_FREQUENCY, IDC_HI_FREQUENCY,
-        IDC_BANDS_PER_OCTAVE, IDC_PITCH, IDC_TRANSPOSE,
-        IDC_SKEW_FACTOR, IDC_BANDWIDTH,
-    })
-        CEdit(GetDlgItem(ID)).SetReadOnly(FALSE);
-
-    for (const auto & ID : { IDC_MIN_NOTE, IDC_MAX_NOTE })
-        CEdit(GetDlgItem(ID)).SetReadOnly(TRUE);
-
     UpdateControls();
+
+    _DirtyEdits.clear();
 }
 
 /// <summary>
@@ -399,156 +318,6 @@ void frequencies_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
 }
 
 /// <summary>
-/// Validates and commits a numeric edit control.
-/// </summary>
-bool frequencies_page_t::CommitEdit(int id) noexcept
-{
-    if ((_State == nullptr) || (_DirtyEdits.find(id) == _DirtyEdits.end()))
-        return false;
-
-    _DirtyEdits.erase(id);
-
-    const bool Previous = _IgnoreNotifications;
-
-    _IgnoreNotifications = true;
-
-    WCHAR Text[MAX_PATH] = { };
-
-    GetDlgItemTextW(id, Text, _countof(Text));
-
-    // Accept either decimal separator without changing the displayed format.
-    if (::wcschr(Text, L',') != nullptr && ::wcschr(Text, L'.') == nullptr)
-    {
-        for (auto & Character : Text)
-        {
-            if (Character == L',')
-                Character = L'.';
-        }
-    }
-
-    errno = 0;
-
-    const bool IsInteger = (id == IDC_NUM_BANDS) || (id == IDC_NUM_MEL_BANDS) || (id == IDC_BANDS_PER_OCTAVE) || (id == IDC_TRANSPOSE);
-
-    wchar_t * End = nullptr;
-
-    const int64_t Integer = IsInteger ? ::wcstoll(Text, &End, 10) : 0;
-    const double Float = IsInteger ? 0. : ::wcstod(Text, &End);
-
-    while ((End != nullptr) && ((*End == L' ') || (*End == L'\t')))
-        ++End;
-
-    const bool IsValid = (End != Text) && (End != nullptr) && (*End == L'\0') && (errno != ERANGE) && (IsInteger || std::isfinite(Float));
-
-    bool Changed = false;
-
-    switch (id)
-    {
-        default:
-            _IgnoreNotifications = Previous;
-
-            return false;
-
-        case IDC_NUM_BANDS:
-            if (IsValid)
-                Changed = SetProperty(_State->_BandCount, (size_t) std::clamp(Integer, (int64_t) MinBands, (int64_t) MaxBands));
-
-            SetInteger(id, (int64_t) _State->_BandCount);
-
-            CUpDownCtrl(GetDlgItem(IDC_NUM_BANDS_SPIN)).SetPos32((int) _State->_BandCount);
-            break;
-
-        case IDC_NUM_MEL_BANDS:
-            if (IsValid)
-                Changed = SetProperty(_State->_MelBandCount, (size_t) std::clamp(Integer, (int64_t) MinMelBands, (int64_t) MaxMelBands));
-
-            SetInteger(id, (int64_t) _State->_MelBandCount);
-
-            CUpDownCtrl(GetDlgItem(IDC_NUM_MEL_BANDS_SPIN)).SetPos32((int) _State->_MelBandCount);
-            break;
-
-        case IDC_LO_FREQUENCY:
-            if (IsValid)
-                Changed = SetProperty(_State->_LoFrequency, std::min(std::clamp(Float, MinFrequency, MaxFrequency), _State->_HiFrequency));
-
-            SetDouble(id, _State->_LoFrequency);
-
-            CUpDownCtrl(GetDlgItem(IDC_LO_FREQUENCY_SPIN)).SetPos32((int) std::lround(_State->_LoFrequency * 100.));
-            break;
-
-        case IDC_HI_FREQUENCY:
-            if (IsValid)
-                Changed = SetProperty(_State->_HiFrequency, std::max(std::clamp(Float, MinFrequency, MaxFrequency), _State->_LoFrequency));
-
-            SetDouble(id, _State->_HiFrequency);
-
-            CUpDownCtrl(GetDlgItem(IDC_HI_FREQUENCY_SPIN)).SetPos32((int) std::lround(_State->_HiFrequency * 100.));
-            break;
-
-        case IDC_MIN_NOTE:
-            // Notes are displayed as names; retain the spin control as their editor.
-            SetNote(id, _State->_LoNote);
-            break;
-
-        case IDC_MAX_NOTE:
-            SetNote(id, _State->_HiNote);
-            break;
-
-        case IDC_BANDS_PER_OCTAVE:
-            if (IsValid)
-                Changed = SetProperty(_State->_BandsPerOctave, (uint32_t) std::clamp(Integer, (int64_t) MinBandsPerOctave, (int64_t) MaxBandsPerOctave));
-
-            SetInteger(id, (int64_t) _State->_BandsPerOctave);
-
-            CUpDownCtrl(GetDlgItem(IDC_BANDS_PER_OCTAVE_SPIN)).SetPos32((int) _State->_BandsPerOctave);
-            break;
-
-        case IDC_PITCH:
-            if (IsValid)
-                Changed = SetProperty(_State->_TuningPitch, std::clamp(Float, MinPitch, MaxPitch));
-
-            SetDouble(id, _State->_TuningPitch);
-
-            CUpDownCtrl(GetDlgItem(IDC_PITCH_SPIN)).SetPos32((int) std::lround(_State->_TuningPitch * 100.));
-            break;
-
-        case IDC_TRANSPOSE:
-            if (IsValid)
-                Changed = SetProperty(_State->_Transpose, (int) std::clamp(Integer, (int64_t) MinTranspose, (int64_t) MaxTranspose));
-
-            SetInteger(id, _State->_Transpose);
-
-            CUpDownCtrl(GetDlgItem(IDC_TRANSPOSE_SPIN)).SetPos32(_State->_Transpose);
-            break;
-
-        case IDC_SKEW_FACTOR:
-            if (IsValid)
-                Changed = SetProperty(_State->_SkewFactor, std::clamp(Float, MinSkewFactor, MaxSkewFactor));
-
-            SetDouble(id, _State->_SkewFactor);
-
-            CUpDownCtrl(GetDlgItem(IDC_SKEW_FACTOR_SPIN)).SetPos32((int) std::lround(_State->_SkewFactor * 100.));
-            break;
-
-        case IDC_BANDWIDTH:
-            if (IsValid)
-                Changed = SetProperty(_State->_Bandwidth, std::clamp(Float, MinBandwidth, MaxBandwidth));
-
-            SetDouble(id, _State->_Bandwidth, 0, 1);
-
-            CUpDownCtrl(GetDlgItem(IDC_BANDWIDTH_SPIN)).SetPos32((int) std::lround(_State->_Bandwidth * 10.));
-            break;
-    }
-
-    _IgnoreNotifications = Previous;
-
-    if (Changed)
-        NotifyParent(ConfigurationChanges::All);
-
-    return Changed;
-}
-
-/// <summary>
 /// Handles a notification from an UpDown control.
 /// </summary>
 LRESULT frequencies_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
@@ -556,40 +325,34 @@ LRESULT frequencies_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
     if (_State == nullptr)
         return 1;
 
-    auto nmud = (LPNMUPDOWN) nmhd;
-
-    int EditID = 0;
-
-    switch (nmhd->idFrom)
     {
-        case IDC_NUM_BANDS_SPIN:        EditID = IDC_NUM_BANDS; break;
-        case IDC_NUM_MEL_BANDS_SPIN:    EditID = IDC_NUM_MEL_BANDS; break;
-        case IDC_LO_FREQUENCY_SPIN:     EditID = IDC_LO_FREQUENCY; break;
-        case IDC_HI_FREQUENCY_SPIN:     EditID = IDC_HI_FREQUENCY; break;
-        case IDC_MIN_NOTE_SPIN:         EditID = IDC_MIN_NOTE; break;
-        case IDC_MAX_NOTE_SPIN:         EditID = IDC_MAX_NOTE; break;
-        case IDC_BANDS_PER_OCTAVE_SPIN: EditID = IDC_BANDS_PER_OCTAVE; break;
-        case IDC_PITCH_SPIN:            EditID = IDC_PITCH; break;
-        case IDC_TRANSPOSE_SPIN:        EditID = IDC_TRANSPOSE; break;
-        case IDC_SKEW_FACTOR_SPIN:      EditID = IDC_SKEW_FACTOR; break;
-        case IDC_BANDWIDTH_SPIN:        EditID = IDC_BANDWIDTH; break;
-        default:                        return 1;
+        int EditID = 0;
+
+        switch (nmhd->idFrom)
+        {
+            case IDC_NUM_BANDS_SPIN:        EditID = IDC_NUM_BANDS; break;
+            case IDC_NUM_MEL_BANDS_SPIN:    EditID = IDC_NUM_MEL_BANDS; break;
+            case IDC_LO_FREQUENCY_SPIN:     EditID = IDC_LO_FREQUENCY; break;
+            case IDC_HI_FREQUENCY_SPIN:     EditID = IDC_HI_FREQUENCY; break;
+            case IDC_MIN_NOTE_SPIN:         EditID = IDC_MIN_NOTE; break;
+            case IDC_MAX_NOTE_SPIN:         EditID = IDC_MAX_NOTE; break;
+            case IDC_BANDS_PER_OCTAVE_SPIN: EditID = IDC_BANDS_PER_OCTAVE; break;
+            case IDC_PITCH_SPIN:            EditID = IDC_PITCH; break;
+            case IDC_TRANSPOSE_SPIN:        EditID = IDC_TRANSPOSE; break;
+            case IDC_SKEW_FACTOR_SPIN:      EditID = IDC_SKEW_FACTOR; break;
+            case IDC_BANDWIDTH_SPIN:        EditID = IDC_BANDWIDTH; break;
+            default:                        return 1;
+        }
+
+        CommitEdit(EditID);
     }
 
-    CommitEdit(EditID);
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
-    const bool Previous = _IgnoreNotifications;
-
-    _IgnoreNotifications = true;
-
+    auto ChangedSettings = ConfigurationChanges::All;
+    auto nmud = (LPNMUPDOWN) nmhd;
     int Position = nmud->iPos;
-    bool Changed = false;
-
-    // Apply the accelerated delta to the committed value and clamp the final step.
-    const auto NewPosition = [nmud](int64_t current, int64_t minimum, int64_t maximum) noexcept -> int
-    {
-        return (int) std::clamp(current - (int64_t) nmud->iDelta, minimum, maximum);
-    };
+    bool HasChanged = false;
 
     switch (nmhd->idFrom)
     {
@@ -598,44 +361,44 @@ LRESULT frequencies_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
 
         case IDC_NUM_BANDS_SPIN:
         {
-            Position = NewPosition((int64_t) _State->_BandCount, MinBands, MaxBands);
-            Changed  = SetProperty(_State->_BandCount, (size_t) Position);
+            Position = CalculateSpinPosition((int64_t) _State->_BandCount, MinBands, MaxBands, nmud->iDelta);
+            HasChanged = SetProperty(_State->_BandCount, (size_t) Position);
 
-            SetInteger(IDC_NUM_BANDS, (int64_t) _State->_BandCount);
+            SetNumericEdit(IDC_NUM_BANDS, (int64_t) _State->_BandCount);
             break;
         }
 
         case IDC_NUM_MEL_BANDS_SPIN:
         {
-            Position = NewPosition((int64_t) _State->_MelBandCount, MinMelBands, MaxMelBands);
-            Changed  = SetProperty(_State->_MelBandCount, (size_t) Position);
+            Position = CalculateSpinPosition((int64_t) _State->_MelBandCount, MinMelBands, MaxMelBands, nmud->iDelta);
+            HasChanged = SetProperty(_State->_MelBandCount, (size_t) Position);
 
-            SetInteger(IDC_NUM_MEL_BANDS, (int64_t) _State->_MelBandCount);
+            SetNumericEdit(IDC_NUM_MEL_BANDS, (int64_t) _State->_MelBandCount);
             break;
         }
 
         case IDC_LO_FREQUENCY_SPIN:
         {
-            Position = NewPosition((int64_t) std::lround(_State->_LoFrequency * 100.), (int64_t) std::lround(MinFrequency * 100.), (int64_t) std::lround(std::min(MaxFrequency, _State->_HiFrequency) * 100.));
-            Changed  = SetProperty(_State->_LoFrequency, (double) Position / 100.);
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_LoFrequency * 100.), (int64_t) std::lround(MinFrequency * 100.), (int64_t) std::lround(std::min(MaxFrequency, _State->_HiFrequency) * 100.), nmud->iDelta);
+            HasChanged = SetProperty(_State->_LoFrequency, (double) Position / 100.);
 
-            SetDouble(IDC_LO_FREQUENCY, _State->_LoFrequency);
+            SetNumericEdit(IDC_LO_FREQUENCY, _State->_LoFrequency);
             break;
         }
 
         case IDC_HI_FREQUENCY_SPIN:
         {
-            Position = NewPosition((int64_t) std::lround(_State->_HiFrequency * 100.), (int64_t) std::lround(std::max(MinFrequency, _State->_LoFrequency) * 100.), (int64_t) std::lround(MaxFrequency * 100.));
-            Changed  = SetProperty(_State->_HiFrequency, (double) Position / 100.);
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_HiFrequency * 100.), (int64_t) std::lround(std::max(MinFrequency, _State->_LoFrequency) * 100.), (int64_t) std::lround(MaxFrequency * 100.), nmud->iDelta);
+            HasChanged = SetProperty(_State->_HiFrequency, (double) Position / 100.);
 
-            SetDouble(IDC_HI_FREQUENCY, _State->_HiFrequency);
+            SetNumericEdit(IDC_HI_FREQUENCY, _State->_HiFrequency);
             break;
         }
 
         case IDC_MIN_NOTE_SPIN:
         {
-            Position = NewPosition((int64_t) _State->_LoNote, MinNote, std::min((uint32_t) MaxNote, _State->_HiNote));
-            Changed  = SetProperty(_State->_LoNote, (uint32_t) Position);
+            Position = CalculateSpinPosition((int64_t) _State->_LoNote, MinNote, std::min((uint32_t) MaxNote, _State->_HiNote), nmud->iDelta);
+            HasChanged = SetProperty(_State->_LoNote, (uint32_t) Position);
 
             SetNote(IDC_MIN_NOTE, _State->_LoNote);
             break;
@@ -643,8 +406,8 @@ LRESULT frequencies_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
 
         case IDC_MAX_NOTE_SPIN:
         {
-            Position = NewPosition((int64_t) _State->_HiNote, std::max((uint32_t) MinNote, _State->_LoNote), MaxNote);
-            Changed  = SetProperty(_State->_HiNote, (uint32_t) Position);
+            Position = CalculateSpinPosition( (int64_t) _State->_HiNote, std::max((uint32_t) MinNote, _State->_LoNote), MaxNote, nmud->iDelta);
+            HasChanged = SetProperty(_State->_HiNote, (uint32_t) Position);
 
             SetNote(IDC_MAX_NOTE, _State->_HiNote);
             break;
@@ -652,46 +415,46 @@ LRESULT frequencies_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
 
         case IDC_BANDS_PER_OCTAVE_SPIN:
         {
-            Position = NewPosition((int64_t) _State->_BandsPerOctave, MinBandsPerOctave, MaxBandsPerOctave);
-            Changed  = SetProperty(_State->_BandsPerOctave, (uint32_t) Position);
+            Position = CalculateSpinPosition((int64_t) _State->_BandsPerOctave, MinBandsPerOctave, MaxBandsPerOctave, nmud->iDelta);
+            HasChanged = SetProperty(_State->_BandsPerOctave, (uint32_t) Position);
 
-            SetInteger(IDC_BANDS_PER_OCTAVE, (int64_t) _State->_BandsPerOctave);
+            SetNumericEdit(IDC_BANDS_PER_OCTAVE, (int64_t) _State->_BandsPerOctave);
             break;
         }
 
         case IDC_PITCH_SPIN:
         {
-            Position = NewPosition((int64_t) std::lround(_State->_TuningPitch * 100.), (int64_t) std::lround(MinPitch * 100.), (int64_t) std::lround(MaxPitch * 100.));
-            Changed  = SetProperty(_State->_TuningPitch, (double) Position / 100.);
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_TuningPitch * 100.), (int64_t) std::lround(MinPitch * 100.), (int64_t) std::lround(MaxPitch * 100.), nmud->iDelta);
+            HasChanged = SetProperty(_State->_TuningPitch, (double) Position / 100.);
 
-            SetDouble(IDC_PITCH, _State->_TuningPitch);
+            SetNumericEdit(IDC_PITCH, _State->_TuningPitch);
             break;
         }
 
         case IDC_TRANSPOSE_SPIN:
         {
-            Position = NewPosition(_State->_Transpose, MinTranspose, MaxTranspose);
-            Changed  = SetProperty(_State->_Transpose, Position);
+            Position = CalculateSpinPosition(_State->_Transpose, MinTranspose, MaxTranspose, nmud->iDelta);
+            HasChanged = SetProperty(_State->_Transpose, Position);
 
-            SetInteger(IDC_TRANSPOSE, _State->_Transpose);
+            SetNumericEdit(IDC_TRANSPOSE, (int64_t) _State->_Transpose);
             break;
         }
 
         case IDC_SKEW_FACTOR_SPIN:
         {
-            Position = NewPosition((int64_t) std::lround(_State->_SkewFactor * 100.), (int64_t) std::lround(MinSkewFactor * 100.), (int64_t) std::lround(MaxSkewFactor * 100.));
-            Changed  = SetProperty(_State->_SkewFactor, (double) Position / 100.);
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_SkewFactor * 100.), (int64_t) std::lround(MinSkewFactor * 100.), (int64_t) std::lround(MaxSkewFactor * 100.), nmud->iDelta);
+            HasChanged = SetProperty(_State->_SkewFactor, (double) Position / 100.);
 
-            SetDouble(IDC_SKEW_FACTOR, _State->_SkewFactor);
+            SetNumericEdit(IDC_SKEW_FACTOR, _State->_SkewFactor);
             break;
         }
 
         case IDC_BANDWIDTH_SPIN:
         {
-            Position = NewPosition((int64_t) std::lround(_State->_Bandwidth * 10.), (int64_t) std::lround(MinBandwidth * 10.), (int64_t) std::lround(MaxBandwidth * 10.));
-            Changed  = SetProperty(_State->_Bandwidth, (double) Position / 10.);
+            Position = CalculateSpinPosition((int64_t) std::lround(_State->_Bandwidth * 10.), (int64_t) std::lround(MinBandwidth * 10.), (int64_t) std::lround(MaxBandwidth * 10.), nmud->iDelta);
+            HasChanged = SetProperty(_State->_Bandwidth, (double) Position / 10.);
 
-            SetDouble(IDC_BANDWIDTH, _State->_Bandwidth, 0, 1);
+            SetNumericEdit(IDC_BANDWIDTH, _State->_Bandwidth, 0, 1);
             break;
         }
     }
@@ -699,10 +462,8 @@ LRESULT frequencies_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
     // Keep the spinner and buddy edit synchronized without a second default increment.
     CUpDownCtrl(nmud->hdr.hwndFrom).SetPos32(Position);
 
-    _IgnoreNotifications = Previous;
-
-    if (Changed)
-        NotifyParent(ConfigurationChanges::All);
+    if (HasChanged)
+        NotifyParent(ChangedSettings);
 
     return 1;
 }
@@ -726,4 +487,127 @@ void frequencies_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
     NotifyParent(ChangedSettings);
 */
+}
+
+/// <summary>
+/// Validates and commits a numeric edit control.
+/// </summary>
+bool frequencies_page_t::CommitEdit(int id) noexcept
+{
+    if ((_State == nullptr) || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+        return false;
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+
+    _DirtyEdits.erase(id);
+
+    WCHAR Text[MAX_PATH] = { };
+
+    GetDlgItemTextW(id, Text, _countof(Text));
+
+    const auto Type = ((id == IDC_NUM_BANDS) || (id == IDC_NUM_MEL_BANDS) || (id == IDC_BANDS_PER_OCTAVE) || (id == IDC_TRANSPOSE)) ? NumericType::Integer : NumericType::Real;
+    const auto [Integer, Real, IsValid] = ParseNumericValue(Text, Type);
+
+    bool Changed = false;
+
+    switch (id)
+    {
+        default:
+        {
+            return false;
+        }
+
+        case IDC_NUM_BANDS:
+            if (IsValid)
+                Changed = SetProperty(_State->_BandCount, (size_t) std::clamp(Integer, (int64_t) MinBands, (int64_t) MaxBands));
+
+            SetNumericEdit(id, (int64_t) _State->_BandCount);
+            SetSpinPosition(IDC_NUM_BANDS_SPIN, (int) _State->_BandCount);
+            break;
+
+        case IDC_NUM_MEL_BANDS:
+            if (IsValid)
+                Changed = SetProperty(_State->_MelBandCount, (size_t) std::clamp(Integer, (int64_t) MinMelBands, (int64_t) MaxMelBands));
+
+            SetNumericEdit(id, (int64_t) _State->_MelBandCount);
+            SetSpinPosition(IDC_NUM_MEL_BANDS_SPIN, (int) _State->_MelBandCount);
+            break;
+
+        case IDC_LO_FREQUENCY:
+        {
+            if (IsValid)
+                Changed = SetProperty(_State->_LoFrequency, std::min(std::clamp(Real, MinFrequency, MaxFrequency), _State->_HiFrequency));
+
+            SetNumericEdit(id, _State->_LoFrequency);
+            SetSpinPosition(IDC_LO_FREQUENCY_SPIN, (int) std::lround(_State->_LoFrequency * 100.));
+            break;
+        }
+
+        case IDC_HI_FREQUENCY:
+            if (IsValid)
+                Changed = SetProperty(_State->_HiFrequency, std::max(std::clamp(Real, MinFrequency, MaxFrequency), _State->_LoFrequency));
+
+            SetNumericEdit(id, _State->_HiFrequency);
+            SetSpinPosition(IDC_HI_FREQUENCY_SPIN, (int) std::lround(_State->_HiFrequency * 100.));
+            break;
+
+        case IDC_MIN_NOTE:
+            // Notes are displayed as names; retain the spin control as their editor.
+            SetNote(id, _State->_LoNote);
+            break;
+
+        case IDC_MAX_NOTE:
+            // Notes are displayed as names; retain the spin control as their editor.
+            SetNote(id, _State->_HiNote);
+            break;
+
+        case IDC_BANDS_PER_OCTAVE:
+        {
+            if (IsValid)
+                Changed = SetProperty(_State->_BandsPerOctave, (uint32_t) std::clamp(Integer, (int64_t) MinBandsPerOctave, (int64_t) MaxBandsPerOctave));
+
+            SetNumericEdit(id, (int64_t) _State->_BandsPerOctave);
+            SetSpinPosition(IDC_BANDS_PER_OCTAVE_SPIN, (int) _State->_BandsPerOctave);
+            break;
+        }
+
+        case IDC_PITCH:
+        {
+            if (IsValid)
+                Changed = SetProperty(_State->_TuningPitch, std::clamp(Real, MinPitch, MaxPitch));
+
+            SetNumericEdit(id, _State->_TuningPitch);
+            SetSpinPosition(IDC_PITCH_SPIN, (int) std::lround(_State->_TuningPitch * 100.));
+            break;
+        }
+
+        case IDC_TRANSPOSE:
+            if (IsValid)
+                Changed = SetProperty(_State->_Transpose, (int) std::clamp(Integer, (int64_t) MinTranspose, (int64_t) MaxTranspose));
+
+            SetNumericEdit(id, (int64_t) _State->_Transpose);
+            SetSpinPosition(IDC_TRANSPOSE_SPIN, _State->_Transpose);
+            break;
+
+        case IDC_SKEW_FACTOR:
+            if (IsValid)
+                Changed = SetProperty(_State->_SkewFactor, std::clamp(Real, MinSkewFactor, MaxSkewFactor));
+
+            SetNumericEdit(id, _State->_SkewFactor);
+            SetSpinPosition(IDC_SKEW_FACTOR_SPIN, (int) std::lround(_State->_SkewFactor * 100.));
+            break;
+
+        case IDC_BANDWIDTH:
+            if (IsValid)
+                Changed = SetProperty(_State->_Bandwidth, std::clamp(Real, MinBandwidth, MaxBandwidth));
+
+            SetNumericEdit(id, _State->_Bandwidth, 0, 1);
+            SetSpinPosition(IDC_BANDWIDTH_SPIN, (int) std::lround(_State->_Bandwidth * 10.));
+            break;
+    }
+
+    if (Changed)
+        NotifyParent(ConfigurationChanges::All);
+
+    return Changed;
 }

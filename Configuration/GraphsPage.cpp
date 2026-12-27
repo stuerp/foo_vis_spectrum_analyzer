@@ -32,7 +32,7 @@ BOOL graphs_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 {
     __super::OnInitDialog(w, lParam);
 
-    static const std::unordered_map<int, const char * const> Tips =
+    static const std::pair<int, const char *> Tips[] =
     {
         { IDC_GRAPH_SETTINGS, "Shows the list of graphs." },
 
@@ -149,7 +149,7 @@ void graphs_page_t::InitializeControls() noexcept
             w.SetAccel(_countof(Accel), Accel);
             w.SetRange32((int) (MinAmplitude * 10.), (int) (MaxAmplitude * 10.));
 
-            SetDouble(IDC_AMPLITUDE_LO, Options._AmplitudeLo);
+            SetNumericEdit(IDC_AMPLITUDE_LO, Options._AmplitudeLo);
             w.SetPos32((int) (Options._AmplitudeLo * 10.));
         }
 
@@ -161,7 +161,7 @@ void graphs_page_t::InitializeControls() noexcept
             w.SetAccel(_countof(Accel), Accel);
             w.SetRange32((int) (MinAmplitude * 10), (int) (MaxAmplitude * 10.));
 
-            SetDouble(IDC_AMPLITUDE_HI, Options._AmplitudeHi);
+            SetNumericEdit(IDC_AMPLITUDE_HI, Options._AmplitudeHi);
             w.SetPos32((int) (Options._AmplitudeHi * 10.));
         }
 
@@ -173,7 +173,7 @@ void graphs_page_t::InitializeControls() noexcept
             w.SetAccel(_countof(Accel), Accel);
             w.SetRange32((int) (MinAmplitudeStep * 10), (int) (MaxAmplitudeStep * 10.));
 
-            SetDouble(IDC_AMPLITUDE_STEP, Options._AmplitudeStep, 0, 1);
+            SetNumericEdit(IDC_AMPLITUDE_STEP, Options._AmplitudeStep, 0, 1);
             w.SetPos32((int) (Options._AmplitudeStep * 10.));
         }
     }
@@ -183,7 +183,7 @@ void graphs_page_t::InitializeControls() noexcept
         SendDlgItemMessageW(IDC_USE_ABSOLUTE, BM_SETCHECK, Options._UseAbsolute);
 
         auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_GAMMA)); _NumericEdits.push_back(ne);
-        SetDouble(IDC_GAMMA, Options._Gamma, 0, 1);
+        SetNumericEdit(IDC_GAMMA, Options._Gamma, 0, 1);
     }
 
     // Channels
@@ -363,7 +363,7 @@ void graphs_page_t::UpdateControls() noexcept
         {
             ((CComboBox) GetDlgItem(IDC_X_AXIS_MODE)).SetCurSel((int) Options._XAxisMode);
 
-            SetInteger(IDC_X_AXIS_DECIMALS, Options._XAxisDecimals);
+            SetNumericEdit(IDC_X_AXIS_DECIMALS, (int64_t) Options._XAxisDecimals);
 
             // Enable / Disable the controls as appropriate.
             GetDlgItem(IDC_X_AXIS_MODE)    .EnableWindow(IsBars || IsCurve || IsSpectrogram);
@@ -374,17 +374,17 @@ void graphs_page_t::UpdateControls() noexcept
         {
             ((CComboBox) GetDlgItem(IDC_Y_AXIS_MODE)).SetCurSel((int) Options._YAxisMode);
 
-            SetDouble(IDC_AMPLITUDE_LO, Options._AmplitudeLo, 0, 1);
+            SetNumericEdit(IDC_AMPLITUDE_LO, Options._AmplitudeLo, 0, 1);
             CUpDownCtrl(GetDlgItem(IDC_AMPLITUDE_LO_SPIN)).SetPos32((int) (Options._AmplitudeLo * 10.));
 
-            SetDouble(IDC_AMPLITUDE_HI, Options._AmplitudeHi, 0, 1);
+            SetNumericEdit(IDC_AMPLITUDE_HI, Options._AmplitudeHi, 0, 1);
             CUpDownCtrl(GetDlgItem(IDC_AMPLITUDE_HI_SPIN)).SetPos32((int) (Options._AmplitudeHi * 10.));
 
-            SetDouble(IDC_AMPLITUDE_STEP, Options._AmplitudeStep, 0, 1);
+            SetNumericEdit(IDC_AMPLITUDE_STEP, Options._AmplitudeStep, 0, 1);
             CUpDownCtrl(GetDlgItem(IDC_AMPLITUDE_STEP_SPIN)).SetPos32((int) (Options._AmplitudeStep * 10.));
 
             SendDlgItemMessageW(IDC_USE_ABSOLUTE, BM_SETCHECK, Options._UseAbsolute);
-            SetDouble(IDC_GAMMA, Options._Gamma, 0, 1);
+            SetNumericEdit(IDC_GAMMA, Options._Gamma, 0, 1);
 
             // Enable / Disable the controls as appropriate.
             const bool SupportsAmplitudeAxis = !(IsOscilloscopeXY || IsGoniometer || IsBitMeter);
@@ -617,7 +617,7 @@ void graphs_page_t::OnEditLostFocus(UINT, int id, CWindow) noexcept
 
         case IDC_X_AXIS_DECIMALS:
         {
-            SetInteger(id, Options._XAxisDecimals);
+            SetNumericEdit(id, (int64_t) Options._XAxisDecimals);
 
             ChangedSettings = ConfigurationChanges::Layout;
             break;
@@ -625,25 +625,25 @@ void graphs_page_t::OnEditLostFocus(UINT, int id, CWindow) noexcept
 
         case IDC_AMPLITUDE_LO:
         {
-            SetDouble(id, Options._AmplitudeLo, 0, 1);
+            SetNumericEdit(id, Options._AmplitudeLo, 0, 1);
             break;
         }
 
         case IDC_AMPLITUDE_HI:
         {
-            SetDouble(id, Options._AmplitudeHi, 0, 1);
+            SetNumericEdit(id, Options._AmplitudeHi, 0, 1);
             break;
         }
 
         case IDC_AMPLITUDE_STEP:
         {
-            SetDouble(id, Options._AmplitudeStep, 0, 1);
+            SetNumericEdit(id, Options._AmplitudeStep, 0, 1);
             break;
         }
 
         case IDC_GAMMA:
         {
-            SetDouble(id, Options._Gamma, 0, 1);
+            SetNumericEdit(id, Options._Gamma, 0, 1);
             break;
         }
     }
@@ -876,7 +876,7 @@ LRESULT graphs_page_t::OnDeltaPos(LPNMHDR nmh) noexcept
             if (!SetProperty(gd._AmplitudeLo, ClampNewSpinPosition(nmud, MinAmplitude, gd._AmplitudeHi, 10.)))
                 return -1;
 
-            SetDouble(IDC_AMPLITUDE_LO, gd._AmplitudeLo, 0, 1);
+            SetNumericEdit(IDC_AMPLITUDE_LO, gd._AmplitudeLo, 0, 1);
             break;
         }
 
@@ -885,7 +885,7 @@ LRESULT graphs_page_t::OnDeltaPos(LPNMHDR nmh) noexcept
             if (!SetProperty(gd._AmplitudeHi, ClampNewSpinPosition(nmud, gd._AmplitudeLo, MaxAmplitude, 10.)))
                 return -1;
 
-            SetDouble(IDC_AMPLITUDE_HI, gd._AmplitudeHi, 0, 1);
+            SetNumericEdit(IDC_AMPLITUDE_HI, gd._AmplitudeHi, 0, 1);
             break;
         }
 
@@ -894,7 +894,7 @@ LRESULT graphs_page_t::OnDeltaPos(LPNMHDR nmh) noexcept
             if (!SetProperty(gd._AmplitudeStep, ClampNewSpinPosition(nmud, MinAmplitudeStep, MaxAmplitudeStep, 10.)))
                 return -1;
 
-            SetDouble(IDC_AMPLITUDE_STEP, gd._AmplitudeStep, 0, 1);
+            SetNumericEdit(IDC_AMPLITUDE_STEP, gd._AmplitudeStep, 0, 1);
             break;
         }
     }

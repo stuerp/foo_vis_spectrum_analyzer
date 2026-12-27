@@ -1696,7 +1696,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
         _ArtworkType             = std::clamp(Artwork.value("type",                 _ArtworkType),              ArtworkType::Min,           ArtworkType::Max);
 
         _NumArtworkColors        = std::clamp(Artwork.value("colorCount",           _NumArtworkColors),         MinArtworkColors,           MaxArtworkColors);
-        _LightnessThreshold      = std::clamp(Artwork.value("lightnessThreshold",   _LightnessThreshold),       (FLOAT) MinLightnessThreshold, (FLOAT) MaxLightnessThreshold);
+        _LightnessThreshold      = std::clamp(Artwork.value("lightnessThreshold",   _LightnessThreshold),       MinLightnessThreshold,      MaxLightnessThreshold);
         _TransparencyThreshold   = std::clamp(Artwork.value("transparencyThreshold",_TransparencyThreshold),    0.f, 1.f);
 
         _ColorOrder              = std::clamp(Artwork.value("colorOrder",           _ColorOrder),               ColorOrder::Min,            ColorOrder::Max);
@@ -1706,7 +1706,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
         _FitMode                 = std::clamp(Artwork.value("fitMode",              _FitMode),                  FitMode::Min,               FitMode::Max);
         _AllowUpscaling          = Artwork.value("allowUpscaling",                  _AllowUpscaling);
         _FitWindow               = Artwork.value("fitWindow",                       _FitWindow);
-        _ArtworkOpacity          = std::clamp(Artwork.value("opacity",              _ArtworkOpacity),           (FLOAT) MinArtworkOpacity,  (FLOAT) MaxArtworkOpacity);
+        _ArtworkOpacity          = std::clamp(Artwork.value("opacity",              _ArtworkOpacity),           MinArtworkOpacity,          MaxArtworkOpacity);
         _ArtworkBlurSigma        = std::clamp(Artwork.value("blurSigma",            _ArtworkBlurSigma),         (FLOAT) MinArtworkBlurSigma,(FLOAT) MaxArtworkBlurSigma);
 
         _ArtworkFilePath         = msc::UTF8ToWide(Artwork.value("filePath", msc::WideToUTF8(_ArtworkFilePath)));

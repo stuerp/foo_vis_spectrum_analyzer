@@ -38,8 +38,8 @@ inline constexpr int32_t MaxRefreshRate = 200;
 inline constexpr double MinSmoothingFactor = 0.;
 inline constexpr double MaxSmoothingFactor = 1.;
 
-inline constexpr double MinArtworkOpacity = 0.;
-inline constexpr double MaxArtworkOpacity = 1.;
+inline constexpr float MinArtworkOpacity = 0.f;
+inline constexpr float MaxArtworkOpacity = 1.f;
 
 inline constexpr double MinArtworkBlurSigma = 0.;
 inline constexpr double MaxArtworkBlurSigma = 20.;
@@ -47,8 +47,8 @@ inline constexpr double MaxArtworkBlurSigma = 20.;
 inline constexpr uint32_t MinArtworkColors = 2;
 inline constexpr uint32_t MaxArtworkColors = 16;
 
-inline constexpr double MinLightnessThreshold = 0.;
-inline constexpr double MaxLightnessThreshold = 1.;
+inline constexpr float MinLightnessThreshold = 0.f;
+inline constexpr float MaxLightnessThreshold = 1.f;
 
 enum class SmoothingMethod
 {

@@ -33,5 +33,6 @@ public:
 private:
     void InitializeControls() noexcept override final;
     void UpdateControls() noexcept override final;
+    bool CommitEdit(int id) noexcept override final;
     void TerminateControls() noexcept override final;
 };

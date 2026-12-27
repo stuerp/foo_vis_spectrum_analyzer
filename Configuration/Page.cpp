@@ -1,5 +1,5 @@
 
-/** $VER: Page.cpp (2026.06.24) P. Stuer - Implements the configuration page base class. **/
+/** $VER: Page.cpp (2026.12.27) P. Stuer - Implements the configuration page base class. **/
 
 #include "pch.h"
 
@@ -95,6 +95,62 @@ LRESULT page_t::OnConfigurationChanged(UINT msg, WPARAM wParam, LPARAM lParam) n
 }
 
 /// <summary>
+/// Initializes a number edit control.
+/// </summary>
+void page_t::InitializeNumericEdit(int id, int64_t value) noexcept
+{
+    auto ne = std::make_shared<numeric_edit_t>();
+
+    ne->Initialize(GetDlgItem(id));
+
+    _NumericEdits.push_back(ne);
+
+    SetNumericEdit(id, value);
+}
+
+/// <summary>
+/// Initializes a number edit control.
+/// </summary>
+void page_t::InitializeNumericEdit(int id, double value, unsigned width, unsigned precision) noexcept
+{
+    auto ne = std::make_shared<numeric_edit_t>();
+
+    ne->Initialize(GetDlgItem(id));
+
+    _NumericEdits.push_back(ne);
+
+    SetNumericEdit(id, value, width, precision);
+}
+
+/// <summary>
+/// Initializes a note edit control.
+/// </summary>
+void page_t::InitializeNoteEdit(int id, uint32_t value) noexcept
+{
+    auto ne = std::make_shared<numeric_edit_t>();
+
+    ne->Initialize(GetDlgItem(id));
+
+    _NumericEdits.push_back(ne);
+
+    SetNote(id, value);
+}
+
+/// <summary>
+/// Initializes a note edit control.
+/// </summary>
+void page_t::InitializeSpinControl(int id, int value, int minimum, int maximum, UDACCEL * accelerators, size_t acceleratorCount) noexcept
+{
+    auto w = CUpDownCtrl(GetDlgItem(id));
+
+    w.SetRange32(minimum, maximum);
+    w.SetPos32(value);
+
+    if ((accelerators != nullptr) && (acceleratorCount != 0))
+        w.SetAccel((int) acceleratorCount, accelerators);
+}
+
+/// <summary>
 /// Validates and updates the notification from the up-down control.
 /// </summary>
 int page_t::ClampNewSpinPosition(LPNMUPDOWN nmud, int minValue, int maxValue) noexcept
@@ -137,7 +193,7 @@ double page_t::ClampNewSpinPosition(LPNMUPDOWN nmud, double minValue, double max
 /// <summary>
 /// Sets the display value of an integer number.
 /// </summary>
-void page_t::SetInteger(int id, int64_t value) noexcept
+void page_t::SetNumericEdit(int id, int64_t value) noexcept
 {
     CEdit Edit(GetDlgItem(id));
 
@@ -151,7 +207,7 @@ void page_t::SetInteger(int id, int64_t value) noexcept
 /// <summary>
 /// Sets the display value of a real number.
 /// </summary>
-void page_t::SetDouble(int id, double value, unsigned width, unsigned precision) noexcept
+void page_t::SetNumericEdit(int id, double value, unsigned width, unsigned precision) noexcept
 {
     CEdit Edit(GetDlgItem(id));
 
@@ -177,6 +233,62 @@ void page_t::SetNote(int id, uint32_t noteNumber) noexcept
     ::StringCchPrintfW(Text, _countof(Text), Notes[NoteIndex], Octave);
 
     SetDlgItemTextW(id, Text);
+}
+
+/// <summary>
+/// Parses the input text into an integer or a real number.
+/// </summary>
+page_t::NumericValue page_t::ParseNumericValue(WCHAR * text, NumericType type) noexcept
+{
+    NumericValue Result;
+
+    if ((type == NumericType::Unknown) || (text == nullptr))
+        return Result;
+
+    static const numeric_locale_t Locale;
+
+    if (Locale.Value == nullptr)
+        return Result;
+
+    // Accept either decimal separator without changing the displayed format.
+    if ((type == NumericType::Real) && (::wcschr(text, L',') != nullptr) && (::wcschr(text, L'.') == nullptr))
+    {
+        for (auto * Character = text; *Character != L'\0'; ++Character)
+        {
+            if (*Character == L',')
+                *Character = L'.';
+        }
+    }
+
+    errno = 0;
+
+    wchar_t * End = nullptr;
+
+    switch (type)
+    {
+        case NumericType::Integer:
+        {
+            Result.Integer = ::_wcstoi64_l(text, &End, 10, Locale.Value);
+            break;
+        }
+
+        case NumericType::Real:
+        {
+            Result.Real = ::_wcstod_l(text, &End, Locale.Value);
+            break;
+        }
+
+        default:
+        case NumericType::Unknown:
+            return Result;
+    }
+
+    while ((End != nullptr) && ((*End == L' ') || (*End == L'\t')))
+        ++End;
+
+    Result.IsValid = (End != text) && (End != nullptr) && (*End == L'\0') && (errno != ERANGE) && ((type == NumericType::Integer) || std::isfinite(Result.Real));
+
+    return Result;
 }
 
 /// <summary>

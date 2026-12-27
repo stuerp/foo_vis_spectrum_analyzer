@@ -14,7 +14,7 @@ BOOL filters_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 {
     __super::OnInitDialog(w, lParam);
 
-    static const std::unordered_map<int, const char *> Tips =
+    static const std::pair<int, const char *> Tips[] =
     {
         { IDC_ACOUSTIC_FILTER,  "Selects the Weighting function that will be applied." },
 
@@ -63,7 +63,7 @@ void filters_page_t::InitializeControls() noexcept
             { 1,     100 }, //     1.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FREQ_SHIFT)); _NumericEdits.push_back(ne); SetDouble(IDC_FREQ_SHIFT, _State->_FrequencyShift);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FREQ_SHIFT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_FREQ_SHIFT, _State->_FrequencyShift);
 
         auto w = CUpDownCtrl(GetDlgItem(IDC_FREQ_SHIFT_SPIN));
 
@@ -79,7 +79,7 @@ void filters_page_t::InitializeControls() noexcept
             { 1,     100 }, //     1.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FREQ_TILT)); _NumericEdits.push_back(ne); SetDouble(IDC_FREQ_TILT, _State->_FrequencyTilt);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FREQ_TILT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_FREQ_TILT, _State->_FrequencyTilt);
 
         auto w = CUpDownCtrl(GetDlgItem(IDC_FREQ_TILT_SPIN));
 
@@ -101,7 +101,7 @@ void filters_page_t::InitializeControls() noexcept
             { 7, 1000000 }, // 10000.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FREQ_TILT_PIVOT)); _NumericEdits.push_back(ne); SetDouble(IDC_FREQ_TILT_PIVOT, _State->_FrequencyTiltPivot);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_FREQ_TILT_PIVOT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_FREQ_TILT_PIVOT, _State->_FrequencyTiltPivot);
 
         auto w = CUpDownCtrl(GetDlgItem(IDC_FREQ_TILT_PIVOT_SPIN));
 
@@ -117,7 +117,7 @@ void filters_page_t::InitializeControls() noexcept
             { 1,     100 }, //     1.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_EQ_AMT)); _NumericEdits.push_back(ne); SetDouble(IDC_EQ_AMT, _State->_EqualizationAmount);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_EQ_AMT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_EQ_AMT, _State->_EqualizationAmount);
 
         auto w = CUpDownCtrl(GetDlgItem(IDC_EQ_AMT_SPIN));
 
@@ -139,7 +139,7 @@ void filters_page_t::InitializeControls() noexcept
             { 7, 1000000 }, // 10000.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_EQ_OFFS)); _NumericEdits.push_back(ne); SetDouble(IDC_EQ_OFFS, _State->_EqualizationFreqScale);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_EQ_OFFS)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_EQ_OFFS, _State->_EqualizationFreqScale);
 
         auto w = CUpDownCtrl(GetDlgItem(IDC_EQ_OFFS_SPIN));
 
@@ -161,7 +161,7 @@ void filters_page_t::InitializeControls() noexcept
             { 7, 1000000 }, // 10000.0
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_EQ_DEPTH)); _NumericEdits.push_back(ne); SetDouble(IDC_EQ_DEPTH, _State->_EqualizationDepth);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_EQ_DEPTH)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_EQ_DEPTH, _State->_EqualizationDepth);
 
         auto w = CUpDownCtrl(GetDlgItem(IDC_EQ_DEPTH_SPIN));
 
@@ -179,7 +179,7 @@ void filters_page_t::InitializeControls() noexcept
             { 3, 10 }, // 0.10
         };
 
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_WT_AMT)); _NumericEdits.push_back(ne); SetDouble(IDC_WT_AMT, _State->_WeightingAmount);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_WT_AMT)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_WT_AMT, _State->_WeightingAmount);
 
         auto w = CUpDownCtrl(GetDlgItem(IDC_WT_AMT_SPIN));
 
@@ -201,11 +201,11 @@ void filters_page_t::InitializeControls() noexcept
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_LOW_BAND)); _NumericEdits.push_back(ne); SetDouble(IDC_LOW_BAND, _State->_LowBand);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_LOW_BAND)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_LOW_BAND, _State->_LowBand);
     }
 
     {
-        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_HIGH_BAND)); _NumericEdits.push_back(ne); SetDouble(IDC_HIGH_BAND, _State->_HighBand);
+        auto ne = std::make_shared<numeric_edit_t>(); ne->Initialize(GetDlgItem(IDC_HIGH_BAND)); _NumericEdits.push_back(ne); SetNumericEdit(IDC_HIGH_BAND, _State->_HighBand);
     }
 
     UpdateControls();
@@ -351,16 +351,16 @@ void filters_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
         default:
             return;
 
-        case IDC_FREQ_SHIFT:        { SetDouble(id, _State->_FrequencyShift); break; }
-        case IDC_FREQ_TILT:         { SetDouble(id, _State->_FrequencyTilt); break; }
-        case IDC_FREQ_TILT_PIVOT:   { SetDouble(id, _State->_FrequencyTiltPivot); break; }
-        case IDC_EQ_AMT:            { SetDouble(id, _State->_EqualizationAmount); break; }
-        case IDC_EQ_OFFS:           { SetDouble(id, _State->_EqualizationFreqScale); break; }
-        case IDC_EQ_DEPTH:          { SetDouble(id, _State->_EqualizationDepth); break; }
-        case IDC_WT_AMT:            { SetDouble(id, _State->_WeightingAmount); break; }
+        case IDC_FREQ_SHIFT:        { SetNumericEdit(id, _State->_FrequencyShift); break; }
+        case IDC_FREQ_TILT:         { SetNumericEdit(id, _State->_FrequencyTilt); break; }
+        case IDC_FREQ_TILT_PIVOT:   { SetNumericEdit(id, _State->_FrequencyTiltPivot); break; }
+        case IDC_EQ_AMT:            { SetNumericEdit(id, _State->_EqualizationAmount); break; }
+        case IDC_EQ_OFFS:           { SetNumericEdit(id, _State->_EqualizationFreqScale); break; }
+        case IDC_EQ_DEPTH:          { SetNumericEdit(id, _State->_EqualizationDepth); break; }
+        case IDC_WT_AMT:            { SetNumericEdit(id, _State->_WeightingAmount); break; }
 
-        case IDC_LOW_BAND:          { SetDouble(id, _State->_LowBand); break; }
-        case IDC_HIGH_BAND:         { SetDouble(id, _State->_HighBand); break; }
+        case IDC_LOW_BAND:          { SetNumericEdit(id, _State->_LowBand); break; }
+        case IDC_HIGH_BAND:         { SetNumericEdit(id, _State->_HighBand); break; }
     }
 
     NotifyParent(ChangedSettings);
@@ -388,7 +388,7 @@ LRESULT filters_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
             if (!SetProperty(_State->_FrequencyShift, ClampNewSpinPosition(nmud, MinFrequencyShift, MaxFrequencyShift, 100.)))
                 return -1;
 
-            SetDouble(IDC_FREQ_SHIFT, _State->_FrequencyShift);
+            SetNumericEdit(IDC_FREQ_SHIFT, _State->_FrequencyShift);
             break;
         }
 
@@ -397,7 +397,7 @@ LRESULT filters_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
             if (!SetProperty(_State->_FrequencyTilt, ClampNewSpinPosition(nmud, MinFrequencyTilt, MaxFrequencyTilt, 100.)))
                 return -1;
 
-            SetDouble(IDC_FREQ_TILT, _State->_FrequencyTilt);
+            SetNumericEdit(IDC_FREQ_TILT, _State->_FrequencyTilt);
             break;
         }
 
@@ -406,7 +406,7 @@ LRESULT filters_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
             if (!SetProperty(_State->_FrequencyTiltPivot, ClampNewSpinPosition(nmud, MinFrequencyTiltPivot, MaxFrequencyTiltPivot, 100.)))
                 return -1;
 
-            SetDouble(IDC_FREQ_TILT_PIVOT, _State->_FrequencyTiltPivot);
+            SetNumericEdit(IDC_FREQ_TILT_PIVOT, _State->_FrequencyTiltPivot);
             break;
         }
 
@@ -415,7 +415,7 @@ LRESULT filters_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
             if (!SetProperty(_State->_EqualizationAmount, ClampNewSpinPosition(nmud, MinEqualizationAmount, MaxEqualizationAmount, 100.)))
                 return -1;
 
-            SetDouble(IDC_EQ_AMT, _State->_EqualizationAmount);
+            SetNumericEdit(IDC_EQ_AMT, _State->_EqualizationAmount);
             break;
         }
 
@@ -424,7 +424,7 @@ LRESULT filters_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
             if (!SetProperty(_State->_EqualizationFreqScale, ClampNewSpinPosition(nmud, MinEqualizationFreqScale, MaxEqualizationFreqScale, 100.)))
                 return -1;
 
-            SetDouble(IDC_EQ_OFFS, _State->_EqualizationFreqScale);
+            SetNumericEdit(IDC_EQ_OFFS, _State->_EqualizationFreqScale);
             break;
         }
 
@@ -433,7 +433,7 @@ LRESULT filters_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
             if (!SetProperty(_State->_EqualizationDepth, ClampNewSpinPosition(nmud, MinEqualizationDepth, MaxEqualizationDepth, 100.)))
                 return -1;
 
-            SetDouble(IDC_EQ_DEPTH, _State->_EqualizationDepth);
+            SetNumericEdit(IDC_EQ_DEPTH, _State->_EqualizationDepth);
             break;
         }
 
@@ -442,7 +442,7 @@ LRESULT filters_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
             if (!SetProperty(_State->_WeightingAmount, ClampNewSpinPosition(nmud, MinWeightingAmount, MaxWeightingAmount, 100.)))
                 return -1;
 
-            SetDouble(IDC_WT_AMT, _State->_WeightingAmount);
+            SetNumericEdit(IDC_WT_AMT, _State->_WeightingAmount);
             break;
         }
     }
