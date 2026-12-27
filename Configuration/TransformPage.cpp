@@ -467,28 +467,6 @@ void transform_page_t::OnSelectionChanged(UINT notificationCode, int id, CWindow
 }
 
 /// <summary>
-/// Handles the notification when the content of an edit control has been changed.
-/// </summary>
-void transform_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
-{
-    if ((_State == nullptr) || _IgnoreNotifications || (code != EN_CHANGE))
-        return;
-
-    _DirtyEdits.insert(id);
-}
-
-/// <summary>
-/// Handles the notification when a control loses focus.
-/// </summary>
-void transform_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
-{
-    if ((_State == nullptr) || _IgnoreNotifications)
-        return;
-
-    CommitEdit(id);
-}
-
-/// <summary>
 /// Handles the notification when a button is clicked.
 /// </summary>
 void transform_page_t::OnButtonClick(UINT, int id, CWindow) noexcept

@@ -61,6 +61,29 @@ HBRUSH page_t::OnCtlColorDlg(HDC, HWND) const noexcept
 }
 
 /// <summary>
+/// Handles the notification when the content of an edit control has been changed.
+/// </summary>
+void page_t::OnEditChange(UINT code, int id, CWindow) noexcept
+{
+    if ((_State == nullptr) || _IgnoreNotifications || (code != EN_CHANGE))
+        return;
+
+    // Keep incomplete input in the edit control until it loses focus.
+    _DirtyEdits.insert(id);
+}
+
+/// <summary>
+/// Handles the notification when a control loses focus.
+/// </summary>
+void page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
+{
+    if ((_State == nullptr) || _IgnoreNotifications)
+        return;
+
+    CommitEdit(id);
+}
+
+/// <summary>
 /// Sent when a window is being destroyed after the window is removed from the screen.
 /// </summary>
 void page_t::OnDestroy() noexcept

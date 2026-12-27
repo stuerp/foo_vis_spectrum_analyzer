@@ -545,17 +545,6 @@ void graphs_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
 }
 
 /// <summary>
-/// Handles the notification when a control loses focus.
-/// </summary>
-void graphs_page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
-{
-    if ((_State == nullptr) || _IgnoreNotifications)
-        return;
-
-    CommitEdit(id);
-}
-
-/// <summary>
 /// Commits pending numeric edits for the selected graph.
 /// </summary>
 void graphs_page_t::CommitPendingEdits() noexcept

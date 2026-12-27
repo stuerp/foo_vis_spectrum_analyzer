@@ -1,5 +1,5 @@
 
-/** $VER: CustomTitleFormatHook.h (2026.03.22) P. Stuer - Implements a custom hook to expand title formatting **/
+/** $VER: CustomTitleFormatHook.h (2026.12.27) P. Stuer - Implements a custom hook to expand title formatting **/
 
 #pragma once
 
@@ -8,9 +8,9 @@
 class custom_titleformat_hook_t : public titleformat_hook
 {
 public:
-    custom_titleformat_hook_t() { }
+    custom_titleformat_hook_t() = default;
 
-    virtual ~custom_titleformat_hook_t() noexcept { }
+    virtual ~custom_titleformat_hook_t() = default;
 
     bool process_field(titleformat_text_out * out, const char * name, t_size nameSize, bool & isFound) override final
     {

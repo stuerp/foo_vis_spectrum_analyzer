@@ -23,8 +23,6 @@ public:
     BOOL OnInitDialog(CWindow w, LPARAM lParam) noexcept override final;
 
     void OnSelectionChanged(UINT, int, CWindow) noexcept override final;
-    void OnEditChange(UINT, int, CWindow) noexcept override final;
-    void OnEditLostFocus(UINT code, int id, CWindow) noexcept override final;
     void OnButtonClick(UINT, int id, CWindow) noexcept override final;
 
     LRESULT OnDeltaPos(LPNMHDR nmh) noexcept;

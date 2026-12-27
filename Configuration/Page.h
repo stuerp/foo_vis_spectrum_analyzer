@@ -31,8 +31,8 @@ public:
     void OnDestroy() noexcept;
 
     virtual void OnSelectionChanged(UINT, int, CWindow) noexcept { };
-    virtual void OnEditChange(UINT, int, CWindow) noexcept { };
-    virtual void OnEditLostFocus(UINT code, int id, CWindow) noexcept { };
+    virtual void OnEditChange(UINT, int, CWindow) noexcept;
+    virtual void OnEditLostFocus(UINT code, int id, CWindow) noexcept;
     virtual void OnButtonClick(UINT, int, CWindow) noexcept { };
     virtual void OnDoubleClick(UINT, int, CWindow) noexcept { };
 
