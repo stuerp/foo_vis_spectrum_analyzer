@@ -1,5 +1,5 @@
 
-/** $VER: UIElement.cpp (2026.12.26) P. Stuer - UIElement methods that run on the UI thread. **/
+/** $VER: UIElement.cpp (2026.12.27) P. Stuer - UIElement methods that run on the UI thread. **/
 
 #include "pch.h"
 
@@ -363,6 +363,9 @@ void uielement_t::OnPaint(CDCHandle hDC) noexcept
 /// </summary>
 void uielement_t::OnSize(UINT type, CSize size) noexcept
 {
+    if ((type == SIZE_MINIMIZED) || (size.cx <= 0) || (size.cy <= 0))
+        return;
+
     HRESULT hr = ResizeSwapChain((UINT) size.cx, (UINT) size.cy);
 
     if (FAILED(hr))
@@ -464,7 +467,7 @@ void uielement_t::OnContextMenu(CWindow wnd, CPoint position) noexcept
 
         default:
         {
-            if (msc::InRange(CommandId, (int) IDM_REFRESH_RATE_LIMIT, (int) IDM_REFRESH_RATE_LIMIT + 999))
+            if (msc::InRange(CommandId, (int) IDM_REFRESH_RATE_LIMIT, std::min((int) IDM_REFRESH_RATE_LIMIT + (int) _countof(RefreshRates) - 1, (int) IDM_PRESET_NAME - 1)))
             {
                 _UIState    ._TargetRefreshRate =
                 _RenderState._TargetRefreshRate = (int32_t) RefreshRates[CommandId - IDM_REFRESH_RATE_LIMIT]; // Near-atomic
@@ -476,10 +479,11 @@ void uielement_t::OnContextMenu(CWindow wnd, CPoint position) noexcept
 
                 size_t Index = (size_t) CommandId - IDM_PRESET_NAME;
 
-                if (msc::InRange(Index, (size_t) 0, PresetNames.size() - (size_t) 1))
+                if (Index < PresetNames.size())
                 {
                     PresetManager::Load(_UIState.PresetsDirectoryPath, PresetNames[Index], &NewState);
 
+                    NewState.IsDUI                 = _UIState.IsDUI;
                     NewState._ArtworkDominantColor = _UIState._ArtworkDominantColor;
                     NewState._UserInterfaceColors  = _UIState._UserInterfaceColors;
 
@@ -685,6 +689,13 @@ void uielement_t::StartRenderer() noexcept
 
     _hStopRendering = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
 
+    if (_hStopRendering == NULL)
+    {
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to create the renderer stop event: %u.", ::GetLastError());
+
+        return;
+    }
+
     DWORD ThreadId;
 
     _hThread = ::CreateThread(nullptr, 0, [](LPVOID context) noexcept -> DWORD
@@ -698,6 +709,13 @@ void uielement_t::StartRenderer() noexcept
     this,
     0,
     &ThreadId);
+
+    if (_hThread == NULL)
+    {
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to create the render thread: %u.", ::GetLastError());
+        ::CloseHandle(_hStopRendering);
+        _hStopRendering = NULL;
+    }
 }
 
 /// <summary>
@@ -706,16 +724,27 @@ void uielement_t::StartRenderer() noexcept
 void uielement_t::StopRenderer() noexcept
 {
     if (_hThread == NULL)
-        return;
+    {
+        if (_hStopRendering != NULL)
+        {
+            ::CloseHandle(_hStopRendering);
+            _hStopRendering = NULL;
+        }
 
-    ::SetEvent(_hStopRendering);
+        return;
+    }
+
+    if (_hStopRendering != NULL)
+        ::SetEvent(_hStopRendering);
 
     ::WaitForSingleObject(_hThread, INFINITE);
 
     ::CloseHandle(_hThread);
     _hThread = NULL;
 
-    ::CloseHandle(_hStopRendering);
+    if (_hStopRendering != NULL)
+        ::CloseHandle(_hStopRendering);
+
     _hStopRendering = NULL;
 }
 
@@ -753,7 +782,7 @@ HRESULT uielement_t::GetArtworkColors() noexcept
     // Get the colors from the artwork.
     HRESULT hr = _Artwork.GetColors(_RenderState._NumArtworkColors, _RenderState._LightnessThreshold, _RenderState._TransparencyThreshold, _RenderState._ArtworkColors);
 
-    if (FAILED(hr))
+    if (FAILED(hr) || _RenderState._ArtworkColors.empty())
         return S_FALSE; // Make sure resource creation continues.
 
     // Get the dominant color before sorting.
@@ -1166,7 +1195,7 @@ void uielement_t::MoveFullScreenToNextMonitor(int direction) noexcept
 
     std::sort(Monitors.begin(), Monitors.end(), [IsVerticalLayout](const monitor_t & Left, const monitor_t & Right)
     {
-        const LONG LeftCenterX  = Left.Bounds.left  + (Left.Bounds.right -  Left.Bounds.left)   / 2;
+        const LONG LeftCenterX  = Left.Bounds.left  + (Left.Bounds.right   - Left.Bounds.left)  / 2;
         const LONG LeftCenterY  = Left.Bounds.top   + (Left.Bounds.bottom  - Left.Bounds.top)   / 2;
         const LONG RightCenterX = Right.Bounds.left + (Right.Bounds.right  - Right.Bounds.left) / 2;
         const LONG RightCenterY = Right.Bounds.top  + (Right.Bounds.bottom - Right.Bounds.top)  / 2;
@@ -1204,7 +1233,19 @@ void uielement_t::StartFullScreenTransition(const RECT & startRect, const RECT &
     _FullScreen.TransitionStartTime = std::chrono::steady_clock::now();
     _FullScreen.TransitionActive    = true;
 
-    ::SetTimer(m_hWnd, FullScreenTransitionTimerId, FullScreenTransitionTimerInterval, nullptr);
+    if (::SetTimer(m_hWnd, FullScreenTransitionTimerId, FullScreenTransitionTimerInterval, nullptr) == 0)
+    {
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to start the full screen transition timer.");
+
+        _FullScreen.TransitionActive = false;
+
+        if (entering)
+            ::ShowWindow(m_hWnd, SW_SHOW);
+        else
+            CompleteFullScreenExit();
+
+        return;
+    }
 
     UpdateFullScreenTransition();
 }
@@ -1230,7 +1271,19 @@ void uielement_t::UpdateFullScreenTransition() noexcept
         if (!_CompositionDevice || !_CompositionRoot)
         {
             // Keep the HWND visible so the render thread can initialize its visual.
-            _FullScreen.TransitionStartTime = std::chrono::steady_clock::now();
+            if (std::chrono::steady_clock::now() - _FullScreen.TransitionStartTime > std::chrono::seconds(3))
+            {
+                Log.AtWarn().Write(STR_COMPONENT_BASENAME " timed out waiting for full screen composition resources.");
+
+                ::KillTimer(m_hWnd, FullScreenTransitionTimerId);
+
+                _FullScreen.TransitionActive = false;
+
+                if (_FullScreen.TransitionEntering)
+                    ::ShowWindow(m_hWnd, SW_SHOW);
+                else
+                    CompleteFullScreenExit();
+            }
 
             return;
         }
@@ -1321,7 +1374,6 @@ void uielement_t::CompleteFullScreenExit() noexcept
 {
     const auto State = _FullScreen;
 
-    _FullScreen.IsActive = false;
     _FullScreen.TransitionActive = false;
 
     ::SetThreadExecutionState(ES_CONTINUOUS);
@@ -1344,13 +1396,34 @@ void uielement_t::CompleteFullScreenExit() noexcept
 
     if (!::IsWindow(State.hParent))
     {
+        _FullScreen.IsActive = false;
+
         ::DestroyWindow(m_hWnd);
 
         return;
     }
 
-    ::SetParent(m_hWnd, State.hParent);
-    ::SetWindowPos(m_hWnd, nullptr, State.OldRect.left, State.OldRect.top, State.OldRect.right - State.OldRect.left, State.OldRect.bottom - State.OldRect.top, SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW);
+    ::SetLastError(ERROR_SUCCESS);
+
+    if ((::SetParent(m_hWnd, State.hParent) == NULL) && (::GetLastError() != ERROR_SUCCESS))
+    {
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to restore the full screen parent window.");
+
+        ::ShowWindow(m_hWnd, SW_SHOW);
+
+        return;
+    }
+
+    if (!::SetWindowPos(m_hWnd, nullptr, State.OldRect.left, State.OldRect.top, State.OldRect.right - State.OldRect.left, State.OldRect.bottom - State.OldRect.top, SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW))
+    {
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to restore the full screen window position.");
+
+        ::ShowWindow(m_hWnd, SW_SHOW);
+
+        return;
+    }
+
+    _FullScreen.IsActive = false;
 
     DeleteTrackingToolTip();
     Resize();
@@ -1433,13 +1506,13 @@ bool uielement_t::GetArtworkFromTrack(const metadb_handle_ptr & track, abort_cal
 
     static_api_ptr_t<album_art_manager_v2> ArtworkManager;
 
-    auto ArtworkExtractor = ArtworkManager->open(pfc::list_single_ref_t(track), pfc::list_single_ref_t(ArtworkGUID), abort);
-
-    if (!ArtworkExtractor.is_valid())
-        return false;
-
     try
     {
+        auto ArtworkExtractor = ArtworkManager->open(pfc::list_single_ref_t(track), pfc::list_single_ref_t(ArtworkGUID), abort);
+
+        if (!ArtworkExtractor.is_valid())
+            return false;
+
         album_art_data::ptr ArtworkData;
 
         if (!ArtworkExtractor->query(ArtworkGUID, ArtworkData, abort))
@@ -1458,7 +1531,13 @@ bool uielement_t::GetArtworkFromTrack(const metadb_handle_ptr & track, abort_cal
             HRESULT hr = _Artwork.CreateWICResources((uint8_t *) ArtworkData->data(), ArtworkData->size());
 
             if (FAILED(hr))
+            {
                 Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to get WIC resources: %08X", (DWORD) hr);
+
+                return false;
+            }
+
+            return true;
         }
     }
     catch (const std::exception & e) // exception_aborted, exception_album_art_not_found
@@ -1466,7 +1545,7 @@ bool uielement_t::GetArtworkFromTrack(const metadb_handle_ptr & track, abort_cal
         Log.AtTrace().Write(STR_COMPONENT_BASENAME " failed to get artwork for the playing track: %s", e.what());
     }
 
-    return true;
+    return false;
 }
 
 /// <summary>
@@ -1474,26 +1553,35 @@ bool uielement_t::GetArtworkFromTrack(const metadb_handle_ptr & track, abort_cal
 /// </summary>
 bool uielement_t::GetArtworkFromScript(const metadb_handle_ptr & track, abort_callback & abort) noexcept
 {
-    Log.AtTrace().Write(STR_COMPONENT_BASENAME " is getting artwork from script \"%s\".", pfc::utf8FromWide(_UIState._ArtworkFilePath.c_str()).c_str());
+    try
+    {
+        Log.AtTrace().Write(STR_COMPONENT_BASENAME " is getting artwork from script \"%s\".", pfc::utf8FromWide(_UIState._ArtworkFilePath.c_str()).c_str());
 
-    titleformat_object::ptr tfo;
+        titleformat_object::ptr tfo;
 
-    if (!titleformat_compiler::get()->compile(tfo, pfc::utf8FromWide(_UIState._ArtworkFilePath.c_str())))
+        if (!titleformat_compiler::get()->compile(tfo, pfc::utf8FromWide(_UIState._ArtworkFilePath.c_str())))
+            return false;
+
+        if (!tfo.is_valid())
+            return false;
+
+        pfc::string Result;
+
+        custom_titleformat_hook_t Hook;
+
+        if (!track->format_title(&Hook, Result, tfo, nullptr))
+            return false;
+
+        _Artwork.CreateWICResources(pfc::wideFromUTF8(Result).c_str());
+
+        return true;
+    }
+    catch (const std::exception & e)
+    {
+        Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to get artwork from script: %s", e.what());
+
         return false;
-
-    if (!tfo.is_valid())
-        return false;
-
-    pfc::string Result;
-
-    custom_titleformat_hook_t Hook;
-
-    if (!track->format_title(&Hook, Result, tfo, nullptr))
-        return false;
-
-    _Artwork.CreateWICResources(pfc::wideFromUTF8(Result).c_str());
-
-    return true;
+    }
 }
 
 /// <summary>
