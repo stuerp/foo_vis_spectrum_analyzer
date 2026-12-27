@@ -1,5 +1,5 @@
 
-/** $VER: UIElement.h (2026.12.26) P. Stuer **/
+/** $VER: UIElement.h (2026.12.27) P. Stuer **/
 
 #pragma once
 
@@ -239,7 +239,6 @@ protected:
 
     msc::critical_section_t _CriticalSection;
     configuration_dialog_t _ConfigurationDialog;
-    configuration_dialog_t _NewConfigurationDialog;
 
     RECT _OldRect { };
 

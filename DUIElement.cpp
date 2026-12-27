@@ -182,10 +182,10 @@ void dui_element_t::ToggleFullScreen() noexcept
 
     if (_UIState._AltFullscreen)
     {
-        if (_FullScreen.IsActive)
-            ExitFullScreen();
-        else
+        if (!_FullScreen.IsActive)
             EnterFullScreen();
+        else
+            ExitFullScreen();
     }
     else
         static_api_ptr_t<ui_element_common_methods_v2>()->toggle_fullscreen(g_get_guid(), core_api::get_main_window());

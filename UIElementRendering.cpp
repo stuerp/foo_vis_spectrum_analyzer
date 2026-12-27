@@ -1,5 +1,5 @@
 
-/** $VER: UIElementRendering.cpp (2026.12.26) P. Stuer - UIElement methods that run on the render thread. **/
+/** $VER: UIElementRendering.cpp (2026.12.27) P. Stuer - UIElement methods that run on the render thread. **/
 
 #include "pch.h"
 
@@ -1209,7 +1209,7 @@ bool GetAudioChunk(audio_chunk & chunk, uint32_t sampleRate, uint32_t frameCount
 
     const uint32_t ChannelCount = 1;
 
-    audio_sample * Samples = new audio_sample[frameCount * ChannelCount];
+    audio_sample * Samples = new(std::nothrow) audio_sample[frameCount * ChannelCount];
 
     if (Samples == nullptr)
         return false;
