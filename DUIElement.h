@@ -1,13 +1,14 @@
 
-/** $VER: DUIElement.h (2026.11.04) P. Stuer - Default User Interface support **/
+/** $VER: DUIElement.h (2026.12.28) P. Stuer - Implements Default User Interface support **/
 
 #pragma once
 
-#include "pch.h"
+#include "UIElement.h"
 
 #include <helpers/BumpableElem.h>
 
-#include "UIElement.h"
+namespace
+{
 
 /// <summary>
 /// Implements a Default UI element.
@@ -18,8 +19,9 @@ public:
     dui_element_t(ui_element_config::ptr data, ui_element_instance_callback::ptr callback);
 
     dui_element_t(const dui_element_t &) = delete;
-    dui_element_t & operator=(const dui_element_t &) = delete;
     dui_element_t(dui_element_t &&) = delete;
+
+    dui_element_t & operator=(const dui_element_t &) = delete;
     dui_element_t & operator=(dui_element_t &&) = delete;
 
     void OnContextMenu(CWindow wnd, CPoint position) noexcept final;
@@ -43,10 +45,12 @@ public:
     #pragma endregion
 
 private:
-    void GetColors() noexcept override;
+    void GetColors() noexcept override final;
 
     static ui_element_config::ptr get_configuration(state_t & state);
 
 protected:
-    ui_element_instance_callback::ptr m_callback;
+    ui_element_instance_callback::ptr m_callback; // Don't rename this. BumpableElement uses it.
 };
+
+}

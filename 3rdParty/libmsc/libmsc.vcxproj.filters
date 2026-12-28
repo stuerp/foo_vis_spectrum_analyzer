@@ -22,13 +22,11 @@
     <ClInclude Include="include\Strings.h" />
     <ClInclude Include="include\Stream.h" />
     <ClInclude Include="include\Exception.h" />
-    <ClInclude Include="include\CriticalSection.h" />
     <ClInclude Include="include\Enum.h" />
     <ClInclude Include="include\Win32.h" />
     <ClInclude Include="include\NLS.h" />
     <ClInclude Include="include\Chrono.h" />
     <ClInclude Include="include\Error.h" />
-    <ClInclude Include="include\Module.h" />
     <ClInclude Include="include\Toggle.h" />
   </ItemGroup>
   <ItemGroup>

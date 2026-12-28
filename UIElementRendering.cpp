@@ -708,7 +708,7 @@ HRESULT uielement_t::CreateDeviceResources() noexcept
             if (FAILED(hr))
                 return hr;
 
-            hr = GetDPI(m_hWnd, _DPI);
+            _DPI = msc::GetDPI(m_hWnd);
 
             if (FAILED(hr))
                 return hr;

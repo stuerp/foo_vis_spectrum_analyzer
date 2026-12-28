@@ -37,5 +37,6 @@ public:
     END_MSG_MAP()
 
 private:
-    bool _IsSubclassed { false };
+    bool _IsSubclassed = false;
+    UINT _DPI = USER_DEFAULT_SCREEN_DPI;
 };

@@ -1,5 +1,5 @@
 
-/** $VER: Support.h (2026.11.11) P. Stuer **/
+/** $VER: Support.h (2026.12.28) P. Stuer **/
 
 #pragma once
 
@@ -9,7 +9,6 @@
 #include <cmath>
 
 HRESULT InitializeDpiAwareness() noexcept;
-HRESULT GetDPI(HWND hWnd, UINT & dpi) noexcept;
 HRESULT EvaluateTitleFormatScript(const std::wstring & script, pfc::string & result) noexcept;
 
 /// <summary>

@@ -19,6 +19,7 @@ void menu_list_box_t::Initialize(HWND hWnd) noexcept
     ATLASSERT(::IsWindow(hWnd));
 
     _IsSubclassed = SubclassWindow(hWnd);
+    _DPI = msc::GetDPI(hWnd);
 }
 
 /// <summary>
@@ -75,7 +76,7 @@ void menu_list_box_t::DrawItem(LPDRAWITEMSTRUCT dis) noexcept
 
             GetText((int) dis->itemID, Text);
 
-            const int Padding = (int) ::MulDiv(4, (int) ::GetDpiForWindow(m_hWnd), 96);
+            const int Padding = (int) ::MulDiv(4, (int) _DPI, USER_DEFAULT_SCREEN_DPI);
 
             ::InflateRect(&ri, -Padding, -Padding);
 
@@ -97,5 +98,5 @@ void menu_list_box_t::DrawItem(LPDRAWITEMSTRUCT dis) noexcept
 /// </summary>
 void menu_list_box_t::MeasureItem(LPMEASUREITEMSTRUCT mis) noexcept
 {
-    mis->itemHeight = (UINT) ::MulDiv(32, (int) ::GetDpiForWindow(m_hWnd), 96);
+    mis->itemHeight = (UINT) ::MulDiv(32, (int) _DPI, USER_DEFAULT_SCREEN_DPI);
 }

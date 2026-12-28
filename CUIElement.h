@@ -1,13 +1,9 @@
 
-/** $VER: CUIElement.h (2026.12.27) P. Stuer - Columns User Interface support **/
+/** $VER: CUIElement.h (2026.12.28) P. Stuer - Implements Columns User Interface support **/
 
 #pragma once
 
-#include "pch.h"
-
 #include "UIElement.h"
-
-#include "MemoryStream.h"
 
 #include <ui_extension.h>
 
@@ -28,10 +24,7 @@ public:
     cui_element_t & operator=(const cui_element_t &) = delete;
     cui_element_t & operator=(cui_element_t &&) = delete;
 
-    virtual ~cui_element_t() noexcept = default;
-
-//  LRESULT OnEraseBackground(CDCHandle hDC) override final;
-    void ToggleFullScreen() noexcept override final;
+    virtual ~cui_element_t() = default;
 
     // Columns User Interface
     #pragma region uie::window interface
@@ -74,15 +67,6 @@ public:
 
     #pragma endregion
 
-    #pragma region container_uie_window_v3_t interface
-/*
-    const window_host_ptr & get_host() const
-    {
-        return _Host;
-    }
-*/
-    #pragma endregion
-
     #pragma region extension_base interface
 
     /// <summary>
@@ -101,62 +85,15 @@ public:
         out = STR_COMPONENT_NAME;
     }
 
-    /// <summary>
-    /// Sets an instance of the configuration data.
-    /// </summary>
-    void set_config(stream_reader * stream, size_t size, abort_callback & abortHandler) override final
-    {
-        std::vector<uint8_t> Config(size);
-
-        stream->read(Config.data(), size, abortHandler);
-
-        // Try to read the data as JSON first. (v0.11.0.0 and later)
-        try
-        {
-            _UIState.FromJSON((const char *) Config.data(), Config.size());
-        }
-        catch (...)
-        {
-            service_ptr_t<file> Stream;
-
-            try
-            {
-                Stream = fb2k::service_new<memory_stream_t>(Config.data(), Config.size());
-
-                _UIState.Read(Stream.get_ptr(), size, abortHandler);
-            }
-            catch (const exception_io & e)
-            {
-                Log.AtError().Write(STR_COMPONENT_BASENAME " failed to deserialize configuration to binary stream. Error: ", e.what());
-            }
-        }
-    }
-
-    /// <summary>
-    /// Gets an instance of the configuration data.
-    /// </summary>
-    void get_config(stream_writer * stream, abort_callback & abortHandler) const final
-    {
-        // Try to write the data as JSON first. (v0.11.0.0 and later)
-        try
-        {
-            std::string Config = _UIState.ToJSON(false).dump(-1);
-
-            stream->write_string_raw(Config.c_str(), abortHandler);
-        }
-        catch (const std::exception & e)
-        {
-            Log.AtError().Write(STR_COMPONENT_BASENAME " failed to serialize configuration to JSON, falling back to binary stream. Error: ", e.what());
-
-            // Try to write the data as a binary stream. (Legacy)
-            _UIState.Write(stream, abortHandler);
-        }
-    }
+    void set_config(stream_reader * stream, size_t size, abort_callback & abortHandler) override final;
+    void get_config(stream_writer * stream, abort_callback & abortHandler) const override final;
 
     #pragma endregion
 
+    void ToggleFullScreen() noexcept override final;
+
 private:
-    void GetColors() noexcept override;
+    void GetColors() noexcept override final;
 
 private:
     HWND _hParent = NULL;

@@ -47,6 +47,7 @@ using Microsoft::WRL::ComPtr;
 #include <bit>
 #include <cassert>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <numbers>
 #include <ranges>

@@ -1,11 +1,25 @@
 
-/** $VER: Win32.cpp (2026.07.22) P. Stuer - Win32 routines **/
+/** $VER: Win32.cpp (2026.12.28) P. Stuer - Win32 routines **/
 
 #include "pch.h"
 
 #include "Win32.h"
+#include "RAII.h"
+
+#include <windef.h>
+#include <d2d1_2.h>
+
+#include <wrl/client.h>
+
+using Microsoft::WRL::ComPtr;
+
+#include <shellscalingapi.h>
+
+#include <cassert>
 
 #pragma comment(lib, "comdlg32")
+#pragma comment(lib, "shcore")      // GetDpiForMonitor()
+#pragma comment(lib, "d2d1")        // D2D1CreateFactory()
 
 namespace msc
 {
@@ -93,6 +107,97 @@ bool OpenFileDialog(HWND hParent, const std::vector<std::pair<std::wstring_view,
     filePath = ofn.lpstrFile;
 
     return true;
+}
+
+/// <summary>
+/// Gets the DPI setting of the specified window.
+/// </summary>
+UINT GetDPI(HWND hWnd) noexcept
+{
+    assert(hWnd);
+
+    auto Module = module_t(L"user32.dll");
+
+    {
+        typedef UINT (WINAPI * GetDpiForWindow_t)(HWND hwnd);
+
+        #pragma warning(disable: 4191) // 'type cast': unsafe conversion from 'FARPROC' to 'GetDPI::GetDpiForWindow_t'
+        const auto GetDpiForWindow_ = (GetDpiForWindow_t) Module.GetFunctionAddress("GetDpiForWindow"); // Windows 10 or higher
+        #pragma warning(default: 4191)
+
+        if (GetDpiForWindow_ != nullptr)
+        {
+            UINT DPI = GetDpiForWindow_(hWnd);
+
+        #if defined(_DEBUG)
+            // Define DEBUG_DPI to test rendering at other DPI settings without changing the system.
+//          #define DEBUG_DPI 96
+
+            #if defined(DEBUG_DPI)
+            DPI = DEBUG_DPI;
+            #endif
+        #endif
+
+            return DPI;
+        }
+    }
+
+    {
+        HMONITOR Monitor = ::MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+
+        UINT DPIX, DPIY;
+
+        if (SUCCEEDED(::GetDpiForMonitor(Monitor, MDT_EFFECTIVE_DPI, &DPIX, &DPIY)))
+            return (UINT) DPIX;
+    }
+
+    {
+        ComPtr<ID2D1Factory2> D2DFactory;
+
+        D2D1_FACTORY_OPTIONS Options {};
+
+    #ifdef _DEBUG
+        Options.debugLevel = D2D1_DEBUG_LEVEL_INFORMATION;
+    #endif
+
+        HRESULT hr = ::D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, Options, D2DFactory.GetAddressOf());
+
+        if (SUCCEEDED(hr))
+        {
+            FLOAT DPIX, DPIY;
+
+            #pragma warning(disable: 4996) // 'ID2D1Factory::GetDesktopDpi': Deprecated.
+            D2DFactory->GetDesktopDpi(&DPIX, &DPIY);
+            #pragma warning(default: 4996)
+
+            return (UINT) DPIX;
+        }
+    }
+
+    return USER_DEFAULT_SCREEN_DPI;
+}
+
+/// <summary>
+/// Gets the DPI setting for the monitor of the specified window.
+/// </summary>
+uint32_t GetMonitorDPI(HWND hWnd) noexcept
+{
+    if (hWnd == nullptr)
+        return USER_DEFAULT_SCREEN_DPI;
+
+    const HMONITOR Monitor = ::MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+
+    if (Monitor == nullptr)
+        return USER_DEFAULT_SCREEN_DPI;
+
+    DEVICE_SCALE_FACTOR Scale = DEVICE_SCALE_FACTOR_INVALID;
+
+    const HRESULT Result = ::GetScaleFactorForMonitor(Monitor, &Scale);
+
+    if (FAILED(Result) || (Scale == DEVICE_SCALE_FACTOR_INVALID))
+        return USER_DEFAULT_SCREEN_DPI;
+
+    return (uint32_t) ((uint64_t) USER_DEFAULT_SCREEN_DPI * (uint32_t) Scale) / 100;
 }
 
 }

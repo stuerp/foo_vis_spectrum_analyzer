@@ -1,5 +1,5 @@
 
-/** $VER: CUIElement.cpp (2026.12.27) P. Stuer **/
+/** $VER: CUIElement.cpp (2026.12.28) P. Stuer **/
 
 #include "pch.h"
 
@@ -8,10 +8,13 @@
 
 #include "Color.h"
 
+#include "MemoryStream.h"
+
 #pragma hdrstop
 
 namespace uie
 {
+
 /// <summary>
 /// Initializes a new instance.
 /// </summary>
@@ -118,6 +121,58 @@ void cui_element_t::destroy_window()
     _hParent = nullptr;
 
     _FullScreen.IsActive = false;
+}
+
+/// <summary>
+/// Sets an instance of the configuration data.
+/// </summary>
+void cui_element_t::set_config(stream_reader * stream, size_t size, abort_callback & abortHandler)
+{
+    std::vector<uint8_t> Config(size);
+
+    stream->read(Config.data(), size, abortHandler);
+
+    // Try to read the data as JSON first. (v0.11.0.0 and later)
+    try
+    {
+        _UIState.FromJSON((const char *) Config.data(), Config.size());
+    }
+    catch (...)
+    {
+        service_ptr_t<file> Stream;
+
+        try
+        {
+            Stream = fb2k::service_new<memory_stream_t>(Config.data(), Config.size());
+
+            _UIState.Read(Stream.get_ptr(), size, abortHandler);
+        }
+        catch (const exception_io & e)
+        {
+            Log.AtError().Write(STR_COMPONENT_BASENAME " failed to deserialize configuration to binary stream. Error: ", e.what());
+        }
+    }
+}
+
+/// <summary>
+/// Gets an instance of the configuration data.
+/// </summary>
+void cui_element_t::get_config(stream_writer * stream, abort_callback & abortHandler) const
+{
+    // Try to write the data as JSON first. (v0.11.0.0 and later)
+    try
+    {
+        std::string Config = _UIState.ToJSON(false).dump(-1);
+
+        stream->write_string_raw(Config.c_str(), abortHandler);
+    }
+    catch (const std::exception & e)
+    {
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to serialize configuration to JSON, falling back to binary stream. Error: ", e.what());
+
+        // Try to write the data as a binary stream. (Legacy)
+        _UIState.Write(stream, abortHandler);
+    }
 }
 
 /// <summary>
@@ -262,4 +317,5 @@ void cui_element_t::GetColors() noexcept
 }
 
 static uie::window_factory<cui_element_t> _WindowFactory;
+
 }

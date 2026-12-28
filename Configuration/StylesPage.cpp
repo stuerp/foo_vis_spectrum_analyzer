@@ -1,18 +1,13 @@
 
-/** $VER: StylesPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: StylesPage.cpp (2026.12.28) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
 #include "StylesPage.h"
-#include "Support.h"
 
 #include "ColorDialog.h"
 #include "ColorListBox.h"
 #include "Gradient.h"
-
-#include <Toggle.h>
-#include <cmath>
-#include <cstdint>
 
 namespace
 {
@@ -621,9 +616,7 @@ void styles_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
         {
             style_t * const Style = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
 
-            UINT DPI;
-
-            GetDPI(m_hWnd, DPI);
+            const UINT DPI = msc::GetDPI(m_hWnd);
 
             LOGFONTW lf =
             {
