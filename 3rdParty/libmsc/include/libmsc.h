@@ -18,6 +18,7 @@
 namespace fs = std::filesystem;
 
 #include "Chrono.h"
+#include "Debug.h"
 #include "Encoding.h"
 #include "Enum.h"
 #include "Error.h"

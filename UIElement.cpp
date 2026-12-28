@@ -126,6 +126,12 @@ LRESULT uielement_t::OnCreate(LPCREATESTRUCT cs) noexcept
     StartRenderer();
 
 #ifdef _DEBUG
+    {
+        msc::scoped_dpi_awareness_t DPIAwareness(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+        Log.AtDebug().Write(msc::DebugDPI(m_hWnd).c_str());
+    }
+
     RunTests();
 #endif
 

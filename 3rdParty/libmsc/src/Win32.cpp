@@ -185,19 +185,39 @@ uint32_t GetMonitorDPI(HWND hWnd) noexcept
     if (hWnd == nullptr)
         return USER_DEFAULT_SCREEN_DPI;
 
-    const HMONITOR Monitor = ::MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+    const HMONITOR hMonitor = ::MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
 
-    if (Monitor == nullptr)
+    if (hMonitor == nullptr)
         return USER_DEFAULT_SCREEN_DPI;
 
+    UINT DPIX = 0, DPIY = 0;
+
+    HRESULT hr = ::GetDpiForMonitor(hMonitor, MDT_EFFECTIVE_DPI, &DPIX, &DPIY);
+
+    return DPIX;
+}
+
+/// <summary>
+/// Gets the scale for the monitor of the specified window.
+/// </summary>
+uint32_t GetMonitorScale(HWND hWnd) noexcept
+{
     DEVICE_SCALE_FACTOR Scale = DEVICE_SCALE_FACTOR_INVALID;
 
-    const HRESULT Result = ::GetScaleFactorForMonitor(Monitor, &Scale);
+    if (hWnd != nullptr)
+    {
+        const HMONITOR hMonitor = ::MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
 
-    if (FAILED(Result) || (Scale == DEVICE_SCALE_FACTOR_INVALID))
-        return USER_DEFAULT_SCREEN_DPI;
+        if (hMonitor != nullptr)
+        {
+            const HRESULT hr = ::GetScaleFactorForMonitor(hMonitor, &Scale);
 
-    return (uint32_t) ((uint64_t) USER_DEFAULT_SCREEN_DPI * (uint32_t) Scale) / 100;
+            if (FAILED(hr))
+                Scale = DEVICE_SCALE_FACTOR_INVALID;
+        }
+    }
+
+    return (uint32_t) Scale;
 }
 
 }

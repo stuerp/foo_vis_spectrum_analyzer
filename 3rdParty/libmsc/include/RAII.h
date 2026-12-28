@@ -605,4 +605,32 @@ inline HGDIOBJ SelectObject(HDC hDC, const pen_t & pen) noexcept
     return ::SelectObject(hDC, pen.Get());
 }
 
+/// <summary>
+/// Implements a RAII wrapper for SetThreadDpiAwarenessContext().
+/// </summary>
+class scoped_dpi_awareness_t
+{
+public:
+    explicit scoped_dpi_awareness_t(DPI_AWARENESS_CONTEXT context) noexcept : _Previous(::SetThreadDpiAwarenessContext(context))
+    {
+    }
+
+    ~scoped_dpi_awareness_t() noexcept
+    {
+        if (_Previous)
+            ::SetThreadDpiAwarenessContext(_Previous);
+    }
+
+    scoped_dpi_awareness_t(const scoped_dpi_awareness_t&) = delete;
+    scoped_dpi_awareness_t& operator=(const scoped_dpi_awareness_t&) = delete;
+
+    bool IsValid() const noexcept
+    {
+        return _Previous != nullptr;
+    }
+
+private:
+    DPI_AWARENESS_CONTEXT _Previous = nullptr;
+};
+
 }
