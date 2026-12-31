@@ -1,5 +1,5 @@
 
-/** $VER: YAxis.h (2026.10.28) P. Stuer - Implements the Y axis of a graph. **/
+/** $VER: YAxis.h (2026.12.31) P. Stuer - Implements the Y axis of a graph. **/
 
 #pragma once
 
@@ -67,8 +67,8 @@ private:
     struct label_t
     {
         std::wstring Text;
-        double Amplitude { 0. };
-        bool IsHidden { false };
+        double Amplitude    =  0.;
+        bool IsHidden       = false;
 
         D2D1_POINT_2F PointL { };
         D2D1_POINT_2F PointR { };

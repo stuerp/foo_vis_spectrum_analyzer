@@ -457,6 +457,8 @@
     <ClCompile Include="Visuals\EyeCandy\Effects\Trails\Spirograph.cpp" />
     <ClCompile Include="Visuals\RenderContext.cpp" />
     <ClCompile Include="Visuals\Spectrum\SpectrumRadial.cpp" />
+    <ClCompile Include="Visuals\Spectrum\XAxis.cpp" />
+    <ClCompile Include="Visuals\Spectrum\YAxis.cpp" />
     <ClCompile Include="Visuals\Visualization.cpp" />
     <ClCompile Include="Visuals\BitMeter\BitMeter.cpp" />
     <ClCompile Include="Visuals\Test\D3DTester.cpp" />
@@ -500,8 +502,6 @@
     <ClCompile Include="Visuals\Graph.cpp" />
     <ClCompile Include="Visuals\Spectrum\Spectrum.cpp" />
     <ClCompile Include="UIElement.cpp" />
-    <ClCompile Include="Visuals\Spectrum\XAxis.cpp" />
-    <ClCompile Include="Visuals\Spectrum\YAxis.cpp" />
     <ClCompile Include="Windows\Theme.cpp" />
     <ClCompile Include="Windows\WIC.cpp" />
   </ItemGroup>

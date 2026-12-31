@@ -1,5 +1,5 @@
 
-/** $VER: XAxis.h (2026.10.28) P. Stuer - Implements the X axis of a graph. **/
+/** $VER: XAxis.h (2026.12.31) P. Stuer - Implements the X axis of a graph. **/
 
 #pragma once
 
@@ -61,19 +61,19 @@ private:
     void RecalculateSizeDependentParameters() noexcept;
 
 private:
-    processor_t * _Processor;
+    processor_t * _Processor = nullptr;
 
-    size_t _BandCount { 0 };
-    double _LoFrequency { 0. };
-    double _HiFrequency { 0. };
+    size_t _BandCount   = 0;
+    double _LoFrequency = 0.;
+    double _HiFrequency = 0.;
 
     struct label_t
     {
         std::wstring Text;
-        double Frequency { 0. };
-        size_t BandIndex { 0 };
-        bool IsDimmed { false };
-        bool IsHidden { false };
+        double Frequency    = 0.;
+        size_t BandIndex    = 0;
+        bool IsDimmed       = false;
+        bool IsHidden       = false;
 
         D2D1_POINT_2F PointT { };
         D2D1_POINT_2F PointB { };
