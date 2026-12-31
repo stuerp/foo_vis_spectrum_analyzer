@@ -75,7 +75,7 @@ public:
     RECT _Bounds;                                                       // Position and size of the configuration dialog. Will be initialized in OnInitDialog()
     size_t _PageIndex;                                                  // Index of the active configuration dialog page
 
-#ifdef _WIN64
+#if defined(_WIN64)
     int64_t _TargetRefreshRate;                                         // Target FPS in Hz
 #else
     int32_t _TargetRefreshRate;                                         // Target FPS in Hz

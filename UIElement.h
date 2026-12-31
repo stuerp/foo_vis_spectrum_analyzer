@@ -221,7 +221,7 @@ private:
     HRESULT ResizeSwapChain(UINT width, UINT height) noexcept;
     HRESULT CreateBackBuffer() noexcept;
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     void RenderDebug() noexcept;
 #endif
 
@@ -261,12 +261,12 @@ protected:
     {
         bool IsActive = false;
 
-        HWND hParent  = NULL;
+        HWND hParent  = nullptr;
         DWORD Style   = 0;
         DWORD ExStyle = 0;
         RECT OldRect  = { };
 
-        HMONITOR hMonitor = NULL;
+        HMONITOR hMonitor = nullptr;
         std::wstring MonitorDeviceName;
 
         bool TransitionActive   = false;
@@ -286,7 +286,7 @@ protected:
 private:
     #pragma region Accessed by UI and render thread
 
-    HWND _hParent { nullptr };
+    HWND _hParent = nullptr;
 
     artwork_t _Artwork;
 
@@ -307,8 +307,8 @@ private:
         IDM_PRESET_NAME,
     };
 
-    HANDLE _hThread = NULL;
-    HANDLE _hStopRendering = NULL;
+    HANDLE _hThread = nullptr;
+    HANDLE _hStopRendering = nullptr;
 
     CToolTipCtrl _ToolTipControl;
 
@@ -323,7 +323,7 @@ private:
 
     struct monitor_t
     {
-        HMONITOR Handle = NULL;
+        HMONITOR Handle = nullptr;
         std::wstring DeviceName;
         RECT Bounds { };
         bool IsPrimary = false;

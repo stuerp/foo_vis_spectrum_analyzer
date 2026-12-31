@@ -70,7 +70,7 @@ private:
     style_t _MidSideIndicatorStyle;
     style_t _AxisStyle;
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     ComPtr<ID2D1SolidColorBrush> _DebugBrush;
 #endif
 };

@@ -64,7 +64,7 @@ protected:
     ComPtr<ID2D1StrokeStyle1> _StaticStrokeStyle;
 
     // Device dependent resources
-#ifdef _DEBUG
+#if defined(_DEBUG)
     ComPtr<ID2D1SolidColorBrush> _DebugBrush;
 #endif
 

@@ -726,7 +726,7 @@ HRESULT spectrum_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceCon
     if (FAILED(hr))
         return hr;
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     if (_DebugBrush == nullptr)
         (void) deviceContext->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::Red), _DebugBrush.GetAddressOf());
 #endif
@@ -767,7 +767,7 @@ void spectrum_t::DeleteDeviceSpecificResources() noexcept
     DeleteColorDependentResources();
     DeleteSizeDependentResources();
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     _DebugBrush.Reset();
 #endif
 }

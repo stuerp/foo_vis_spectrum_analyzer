@@ -53,7 +53,7 @@ void page_t::OnShowWindow(BOOL isBeingShown, INT status) noexcept
 /// </summary>
 HBRUSH page_t::OnCtlColorDlg(HDC, HWND) const noexcept
 {
-#ifdef _DEBUG
+#if defined(_DEBUG)
     return ::CreateSolidBrush(RGB(248, 248, 248));
 #else
     return FALSE;

@@ -16,7 +16,7 @@ BOOL filters_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 {
     __super::OnInitDialog(w, lParam);
 
-    static const std::pair<int, const char *> Tips[] =
+    static constexpr std::pair<int, const char *> Tips[] =
     {
         { IDC_ACOUSTIC_FILTER,  "Selects the Weighting function that will be applied." },
 

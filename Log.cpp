@@ -40,7 +40,7 @@ ilog_t & Null = _Null;
 class log_impl_t : public ilog_t
 {
 public:
-#ifdef _DEBUG
+#if defined(_DEBUG)
     log_impl_t() noexcept { SetLevel(LogLevel::Debug); }
 #else
     log_impl_t() noexcept { SetLevel(LogLevel::Info); }

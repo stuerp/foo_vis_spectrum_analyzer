@@ -92,7 +92,7 @@ LRESULT configuration_dialog_t::OnMove(UINT, WPARAM, LPARAM, BOOL & handled) noe
 /// </summary>
 HBRUSH configuration_dialog_t::OnCtlColorDlg(HDC, HWND) const noexcept
 {
-#ifdef _DEBUG
+#if defined(_DEBUG)
     return ::CreateSolidBrush(RGB(240, 240, 240));
 #else
     return FALSE;
@@ -249,7 +249,7 @@ void configuration_dialog_t::InitializeControls() noexcept
     {
         _ToolTipControl.Create(m_hWnd, nullptr, nullptr, TTS_ALWAYSTIP | TTS_NOANIMATE);
 
-        static const std::pair<int, const char *> Tips[] =
+        static constexpr std::pair<int, const char *> Tips[] =
         {
             { IDC_RESET, "Resets the configuration to the default values." },
             { IDOK, "Closes the dialog box and makes the changes to the configuration final." },

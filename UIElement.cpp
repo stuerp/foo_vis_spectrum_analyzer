@@ -4,19 +4,16 @@
 #include "pch.h"
 
 #include "UIElement.h"
-
-#include "Support.h"
-#include "Log.h"
-
 #include "Color.h"
-#include "PresetManager.h"
 #include "CustomTitleFormatHook.h"
+#include "PresetManager.h"
+#include "Log.h"
 
 #include <Constants.h>
 
 #pragma hdrstop
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
 extern void RunTests();
 #endif
 
@@ -58,6 +55,10 @@ CWndClassInfo & uielement_t::GetWndClassInfo()
 /// </summary>
 LRESULT uielement_t::OnCreate(LPCREATESTRUCT cs) noexcept
 {
+#if defined(_DEBUG)
+    Log.AtInfo().Write(msc::ToStringMonitorInfo(m_hWnd).c_str());
+#endif
+
     _hParent = ::GetAncestor(m_hWnd, GA_ROOT); // This is usually the main foobar2000 window but it can also be a flowin window.
 
     HRESULT hr = CreateDeviceIndependentResources();
@@ -125,13 +126,7 @@ LRESULT uielement_t::OnCreate(LPCREATESTRUCT cs) noexcept
 
     StartRenderer();
 
-#ifdef _DEBUG
-    {
-        msc::scoped_dpi_awareness_t DPIAwareness(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-
-        Log.AtDebug().Write(msc::DebugDPI(m_hWnd).c_str());
-    }
-
+#if defined(_DEBUG)
     RunTests();
 #endif
 
@@ -691,11 +686,11 @@ void uielement_t::Resize()
 /// </summary>
 void uielement_t::StartRenderer() noexcept
 {
-    assert(_hThread == NULL);
+    assert(_hThread == nullptr);
 
     _hStopRendering = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
 
-    if (_hStopRendering == NULL)
+    if (_hStopRendering == nullptr)
     {
         Log.AtError().Write(STR_COMPONENT_BASENAME " failed to create the renderer stop event: %u.", ::GetLastError());
 
@@ -716,11 +711,11 @@ void uielement_t::StartRenderer() noexcept
     0,
     &ThreadId);
 
-    if (_hThread == NULL)
+    if (_hThread == nullptr)
     {
         Log.AtError().Write(STR_COMPONENT_BASENAME " failed to create the render thread: %u.", ::GetLastError());
         ::CloseHandle(_hStopRendering);
-        _hStopRendering = NULL;
+        _hStopRendering = nullptr;
     }
 }
 
@@ -729,29 +724,29 @@ void uielement_t::StartRenderer() noexcept
 /// </summary>
 void uielement_t::StopRenderer() noexcept
 {
-    if (_hThread == NULL)
+    if (_hThread == nullptr)
     {
-        if (_hStopRendering != NULL)
+        if (_hStopRendering != nullptr)
         {
             ::CloseHandle(_hStopRendering);
-            _hStopRendering = NULL;
+            _hStopRendering = nullptr;
         }
 
         return;
     }
 
-    if (_hStopRendering != NULL)
+    if (_hStopRendering != nullptr)
         ::SetEvent(_hStopRendering);
 
     ::WaitForSingleObject(_hThread, INFINITE);
 
     ::CloseHandle(_hThread);
-    _hThread = NULL;
+    _hThread = nullptr;
 
-    if (_hStopRendering != NULL)
+    if (_hStopRendering != nullptr)
         ::CloseHandle(_hStopRendering);
 
-    _hStopRendering = NULL;
+    _hStopRendering = nullptr;
 }
 
 /// <summary>
@@ -771,7 +766,7 @@ void uielement_t::Configure() noexcept
     {
         dialog_parameters_t dp = { m_hWnd, &_UIState };
 
-        if (_ConfigurationDialog.Create(m_hWnd, (LPARAM) &dp) != NULL)
+        if (_ConfigurationDialog.Create(m_hWnd, (LPARAM) &dp) != nullptr)
             _ConfigurationDialog.ShowWindow(SW_SHOW);
     }
     else
@@ -1021,7 +1016,7 @@ bool uielement_t::EnterFullScreen() noexcept
 
     const HWND Parent = ::GetParent(m_hWnd);
 
-    if (Parent == NULL)
+    if (Parent == nullptr)
         return false;
 
     fullscreen_state_t State
@@ -1059,7 +1054,7 @@ bool uielement_t::EnterFullScreen() noexcept
     ::ShowWindow(m_hWnd, SW_HIDE);
     ::SetLastError(ERROR_SUCCESS);
 
-    if (::SetParent(m_hWnd, NULL) == NULL && (::GetLastError() != ERROR_SUCCESS))
+    if ((::SetParent(m_hWnd, nullptr) == nullptr) && (::GetLastError() != ERROR_SUCCESS))
     {
         _FullScreen.IsActive = false;
 
@@ -1141,7 +1136,7 @@ void uielement_t::RestoreDetachedWindow() noexcept
 /// </summary>
 void uielement_t::MoveFullScreenToMonitor(HMONITOR monitor) noexcept
 {
-    if (!_FullScreen.IsActive || _FullScreen.TransitionActive || (monitor == NULL))
+    if (!_FullScreen.IsActive || _FullScreen.TransitionActive || (monitor == nullptr))
         return;
 
     MONITORINFOEXW mi { sizeof(mi) };
@@ -1411,7 +1406,7 @@ void uielement_t::CompleteFullScreenExit() noexcept
 
     ::SetLastError(ERROR_SUCCESS);
 
-    if ((::SetParent(m_hWnd, State.hParent) == NULL) && (::GetLastError() != ERROR_SUCCESS))
+    if ((::SetParent(m_hWnd, State.hParent) == nullptr) && (::GetLastError() != ERROR_SUCCESS))
     {
         Log.AtError().Write(STR_COMPONENT_BASENAME " failed to restore the full screen parent window.");
 

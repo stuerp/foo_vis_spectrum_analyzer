@@ -14,7 +14,7 @@ BOOL eye_candy_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 
     DlgResize_Init(false, true); // This page has resizable controls.
 
-    static const std::pair<int, const char *> Tips[] =
+    static constexpr std::pair<int, const char *> Tips[] =
     {
         { IDC_EFFECT_CATEGORY,      "Specifies the eye candy effect category." },
         { IDC_EFFECT,               "Selects the eye candy effect." },

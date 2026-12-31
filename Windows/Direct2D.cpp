@@ -28,7 +28,7 @@ HRESULT Direct2DFactory::Initialize() noexcept
     {
         D2D1_FACTORY_OPTIONS Options {};
 
-    #ifdef _DEBUG
+    #if defined(_DEBUG)
         Options.debugLevel = D2D1_DEBUG_LEVEL_INFORMATION;
     #endif
 

@@ -296,7 +296,7 @@ void fft_analyzer_t::Reassign(double norm) noexcept
         std::fill(_ReassignedPower.begin(), _ReassignedPower.end(), 0.);
         std::fill(_ReassignedCoefficients.begin(), _ReassignedCoefficients.end(), std::complex<double>{});
 
-    #ifdef _DEBUG
+    #if defined(_DEBUG)
         double AcceptedPower = 0.;
     #endif
 
@@ -308,7 +308,7 @@ void fft_analyzer_t::Reassign(double norm) noexcept
             if (Power < MinimumPower)
                 continue;
 
-    #ifdef _DEBUG
+    #if defined(_DEBUG)
             AcceptedPower += Power;
     #endif
 
@@ -339,7 +339,7 @@ void fft_analyzer_t::Reassign(double norm) noexcept
             _ReassignedPower[HiBin] += Power * Fraction;
         }
 
-    #ifdef _DEBUG
+    #if defined(_DEBUG)
         // Verify that all accepted power was preserved by the reassignment.
         {
             double ReassignedPower = 0.;

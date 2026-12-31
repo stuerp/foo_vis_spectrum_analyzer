@@ -16,7 +16,7 @@ BOOL frequencies_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 {
     __super::OnInitDialog(w, lParam);
 
-    static const std::pair<int, const char *> Tips[] =
+    static constexpr std::pair<int, const char *> Tips[] =
     {
         { IDC_DISTRIBUTION, "Determines how the frequencies are distributed" },
 

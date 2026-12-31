@@ -55,7 +55,7 @@ BOOL styles_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 
     DlgResize_Init(false, true); // This page has resizable controls.
 
-    static const std::pair<int, const char *> Tips[] =
+    static constexpr std::pair<int, const char *> Tips[] =
     {
         { IDC_STYLES, "Selects the visual element that will be styled" },
 

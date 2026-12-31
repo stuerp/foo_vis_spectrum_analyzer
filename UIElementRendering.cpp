@@ -435,7 +435,7 @@ void uielement_t::Render() noexcept
     if (_UIState._ShowFrameCounter)
         _FrameCounter.Render(_D2DContext.Get());
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     RenderDebug();
 #endif
 
@@ -826,7 +826,7 @@ HRESULT uielement_t::CreateDeviceDependentResources() noexcept
         }
     }
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     if (!_DebugBrush)
         (void) _D2DContext->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::Red), _DebugBrush.GetAddressOf());
 #endif
@@ -847,7 +847,7 @@ void uielement_t::DeleteDeviceDependentResources() noexcept
         _FrameCounter.DeleteDeviceSpecificResources();
     }
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     _DebugBrush.Reset();
 #endif
 
@@ -1020,7 +1020,7 @@ HRESULT uielement_t::CreateBackBuffer() noexcept
 /// </summary>
 static bool HasVisiblePixels(HWND hWnd) noexcept
 {
-    if ((hWnd == NULL) || !::IsWindow(hWnd) || !::IsWindowVisible(hWnd))
+    if ((hWnd == nullptr) || !::IsWindow(hWnd) || !::IsWindowVisible(hWnd))
         return false;
 
     RECT rc {};
@@ -1031,7 +1031,7 @@ static bool HasVisiblePixels(HWND hWnd) noexcept
     // Determine if there is any child and sibling clipping within the same window tree.
     HDC hDC = ::GetDCEx(hWnd, nullptr, DCX_CACHE | DCX_CLIPSIBLINGS | DCX_CLIPCHILDREN);
 
-    if (hDC != NULL)
+    if (hDC != nullptr)
     {
         RECT ClipBox {};
 
@@ -1051,7 +1051,7 @@ static bool HasVisiblePixels(HWND hWnd) noexcept
 /// </summary>
 static bool IsFullyCoveredByTopLevelWindow(HWND hWnd) noexcept
 {
-    if ((hWnd == NULL) || !::IsWindow(hWnd))
+    if ((hWnd == nullptr) || !::IsWindow(hWnd))
         return false;
 
     RECT VisibleRect {};
@@ -1110,7 +1110,7 @@ static bool IsFullyCoveredByTopLevelWindow(HWND hWnd) noexcept
 
     HRGN hRemainingRegion = ::CreateRectRgnIndirect(&VisibleRect);
 
-    if (hRemainingRegion == NULL)
+    if (hRemainingRegion == nullptr)
         return false;
 
     const HWND hZOrderWindow = ::GetAncestor(hWnd, GA_ROOT);
@@ -1198,7 +1198,7 @@ static bool IsFullyCoveredByTopLevelWindow(HWND hWnd) noexcept
     return false;
 }
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
 
 /// <summary>
 /// Gets an initialized audio chunk.

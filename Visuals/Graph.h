@@ -83,7 +83,7 @@ private:
     style_t _DescriptionTextStyle;
     style_t _DescriptionBackgroundStyle;
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     ComPtr<ID2D1SolidColorBrush> _DebugBrush;
 #endif
 };

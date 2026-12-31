@@ -254,7 +254,7 @@ HRESULT balance_meter_t::CreateDeviceSpecificResources(ID2D1DeviceContext * devi
 {
     HRESULT hr = S_OK;
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     if (_DebugBrush == nullptr)
         (void) deviceContext->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::Red), _DebugBrush.GetAddressOf());
 #endif
@@ -292,7 +292,7 @@ void balance_meter_t::DeleteDeviceSpecificResources() noexcept
     DeleteColorDependentResources();
     DeleteSizeDependentResources();
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     _DebugBrush.Reset();
 #endif
 }

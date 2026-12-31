@@ -27,7 +27,7 @@ HRESULT DXGIFactory::Initialize() noexcept
         return S_OK;
 
     {
-        #ifdef _DEBUG
+        #if defined(_DEBUG)
             constexpr UINT Flags = DXGI_CREATE_FACTORY_DEBUG;
         #else
             constexpr UINT Flags = 0;

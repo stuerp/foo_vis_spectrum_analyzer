@@ -12,7 +12,7 @@ VS_VERSION_INFO versioninfo
 fileversion     NUM_FILE_MAJOR,    NUM_FILE_MINOR,    NUM_FILE_PATCH,    NUM_FILE_PRERELEASE
 productversion  NUM_PRODUCT_MAJOR, NUM_PRODUCT_MINOR, NUM_PRODUCT_PATCH, NUM_PRODUCT_PRERELEASE
 fileflagsmask   0x3FL
-#ifdef _DEBUG
+#if defined(_DEBUG)
 fileflags       VS_FF_DEBUG
 #else
 fileflags       0

@@ -252,7 +252,7 @@ HRESULT graph_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceContex
 
     HRESULT hr = S_OK;
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     if (_DebugBrush == nullptr)
         (void) deviceContext->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::Red), _DebugBrush.GetAddressOf());
 #endif
@@ -298,7 +298,7 @@ void graph_t::DeleteDeviceSpecificResources() noexcept
     _DescriptionTextStyle.DeleteDeviceSpecificResources();
     _BackgroundStyle.DeleteDeviceSpecificResources();
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     _DebugBrush.Reset();
 #endif
 }

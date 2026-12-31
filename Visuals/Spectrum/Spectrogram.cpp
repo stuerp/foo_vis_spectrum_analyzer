@@ -844,7 +844,7 @@ void spectrogram_t::Reset() noexcept
 /// </summary>
 HRESULT spectrogram_t::CreateDeviceSpecificResources(ID2D1DeviceContext * deviceContext) noexcept
 {
-#ifdef _DEBUG
+#if defined(_DEBUG)
     if (_DebugBrush == nullptr)
         (void) deviceContext->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::Green), _DebugBrush.GetAddressOf());
 #endif
@@ -882,7 +882,7 @@ void spectrogram_t::DeleteDeviceSpecificResources() noexcept
     DeleteColorDependentResources();
     DeleteSizeDependentResources();
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     _DebugBrush.Reset();
 #endif
 }

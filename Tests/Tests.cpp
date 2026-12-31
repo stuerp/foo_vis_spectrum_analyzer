@@ -3,7 +3,7 @@
 
 #include "pch.h"
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
 
 #include "Spectrum/SpectrumProcessor.h"
 #include "FrequencyScaler.h"

@@ -1,5 +1,5 @@
 
-/** $VER: Win32.cpp (2026.12.28) P. Stuer - Win32 routines **/
+/** $VER: Win32.cpp (2026.12.29) P. Stuer - Win32 routines **/
 
 #include "pch.h"
 
@@ -116,32 +116,32 @@ UINT GetDPI(HWND hWnd) noexcept
 {
     assert(hWnd);
 
-    auto Module = module_t(L"user32.dll");
+    // Define DEBUG_DPI to test rendering at other DPI settings without changing the system.
+//  #define DEBUG_DPI 96
 
+#if defined(_DEBUG) && defined(DEBUG_DPI)
+    return DEBUG_DPI;
+#endif
+
+    // Windows 10 version 1607 or later. (Best choice)
     {
+        auto Module = module_t(L"user32.dll");
+
         typedef UINT (WINAPI * GetDpiForWindow_t)(HWND hwnd);
 
         #pragma warning(disable: 4191) // 'type cast': unsafe conversion from 'FARPROC' to 'GetDPI::GetDpiForWindow_t'
-        const auto GetDpiForWindow_ = (GetDpiForWindow_t) Module.GetFunctionAddress("GetDpiForWindow"); // Windows 10 or higher
+        const auto GetDpiForWindow_ = (GetDpiForWindow_t) Module.GetFunctionAddress("GetDpiForWindow");
         #pragma warning(default: 4191)
 
         if (GetDpiForWindow_ != nullptr)
         {
             UINT DPI = GetDpiForWindow_(hWnd);
 
-        #if defined(_DEBUG)
-            // Define DEBUG_DPI to test rendering at other DPI settings without changing the system.
-//          #define DEBUG_DPI 96
-
-            #if defined(DEBUG_DPI)
-            DPI = DEBUG_DPI;
-            #endif
-        #endif
-
             return DPI;
         }
     }
 
+    // Windows 8.1 or later. (Fallback)
     {
         HMONITOR Monitor = ::MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
 
@@ -151,12 +151,13 @@ UINT GetDPI(HWND hWnd) noexcept
             return (UINT) DPIX;
     }
 
+    // Windows 7 (Legacy fallback)
     {
-        ComPtr<ID2D1Factory2> D2DFactory;
+        ComPtr<ID2D1Factory> D2DFactory;
 
         D2D1_FACTORY_OPTIONS Options {};
 
-    #ifdef _DEBUG
+    #if defined(_DEBUG)
         Options.debugLevel = D2D1_DEBUG_LEVEL_INFORMATION;
     #endif
 
@@ -192,7 +193,10 @@ uint32_t GetMonitorDPI(HWND hWnd) noexcept
 
     UINT DPIX = 0, DPIY = 0;
 
-    HRESULT hr = ::GetDpiForMonitor(hMonitor, MDT_EFFECTIVE_DPI, &DPIX, &DPIY);
+    const HRESULT hr = ::GetDpiForMonitor(hMonitor, MDT_EFFECTIVE_DPI, &DPIX, &DPIY);
+
+    if (FAILED(hr))
+        return USER_DEFAULT_SCREEN_DPI;
 
     return DPIX;
 }
@@ -202,20 +206,20 @@ uint32_t GetMonitorDPI(HWND hWnd) noexcept
 /// </summary>
 uint32_t GetMonitorScale(HWND hWnd) noexcept
 {
+    if (hWnd == nullptr)
+        return DEVICE_SCALE_FACTOR_INVALID;
+
+    const HMONITOR hMonitor = ::MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+
+    if (hMonitor == nullptr)
+        return DEVICE_SCALE_FACTOR_INVALID;
+
     DEVICE_SCALE_FACTOR Scale = DEVICE_SCALE_FACTOR_INVALID;
 
-    if (hWnd != nullptr)
-    {
-        const HMONITOR hMonitor = ::MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+    const HRESULT hr = ::GetScaleFactorForMonitor(hMonitor, &Scale);
 
-        if (hMonitor != nullptr)
-        {
-            const HRESULT hr = ::GetScaleFactorForMonitor(hMonitor, &Scale);
-
-            if (FAILED(hr))
-                Scale = DEVICE_SCALE_FACTOR_INVALID;
-        }
-    }
+    if (FAILED(hr))
+        return DEVICE_SCALE_FACTOR_INVALID;
 
     return (uint32_t) Scale;
 }

@@ -79,7 +79,7 @@ HRESULT oscilloscope_base_t::CreateDeviceSpecificResources(ID2D1DeviceContext * 
 
     HRESULT hr = S_OK;
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     if (_DebugBrush == nullptr)
         (void) deviceContext->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::Red), _DebugBrush.GetAddressOf());
 #endif
@@ -141,7 +141,7 @@ void oscilloscope_base_t::DeleteDeviceSpecificResources() noexcept
 
     _DeviceContext.Reset();
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     _DebugBrush.Reset();
 #endif
 }

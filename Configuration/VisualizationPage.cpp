@@ -15,7 +15,7 @@ BOOL visualization_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 {
     __super::OnInitDialog(w, lParam);
 
-    static const std::pair<int, const char *> Tips[] =
+    static constexpr std::pair<int, const char *> Tips[] =
     {
         { IDC_VISUALIZATION, "Selects the type of visualization." },
 
@@ -86,7 +86,7 @@ void visualization_page_t::InitializeControls() noexcept
         {
             L"Bars", L"Curve", L"Spectrogram", L"Peak/RMS Meter", L"Balance/Correlation Meter", L"Radial Bars", L"Radial Curve", L"Oscilloscope", L"Bit Meter", L"Goniometer",
             L"Eye Candy",
-        #ifdef _DEBUG
+        #if defined(_DEBUG)
             L"Tester",
             L"D3D Tester",
         #endif

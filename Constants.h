@@ -27,7 +27,7 @@ enum class VisualizationType
 };
 
 // Common
-#ifdef _WIN64
+#if defined(_WIN64)
 inline constexpr int64_t MinRefreshRate = 20;
 inline constexpr int64_t MaxRefreshRate = 200;
 #else

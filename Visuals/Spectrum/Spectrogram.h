@@ -142,7 +142,7 @@ private:
     ComPtr<ID2D1BitmapRenderTarget> _LegendBitmapRenderTarget;
     ComPtr<ID2D1Bitmap> _LegendBitmap;
 
-#ifdef _DEBUG
+#if defined(_DEBUG)
     ComPtr<ID2D1SolidColorBrush> _DebugBrush;
 #endif
 
