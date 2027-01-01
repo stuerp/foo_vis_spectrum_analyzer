@@ -77,7 +77,7 @@ bool PresetManager::Load(const path_t & rootPath, const std::wstring & presetNam
     }
     catch (pfc::exception ex)
     {
-        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to read preset \"%s\": %s", presetName.c_str(), ex.what());
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to read preset \"%S\": %s", presetName.c_str(), ex.what());
 
         return false;
     }
@@ -113,7 +113,7 @@ bool PresetManager::Save(const path_t & rootPath, const std::wstring & presetNam
     }
     catch (pfc::exception ex)
     {
-        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to write preset \"%s\": %s", presetName.c_str(), ex.what());
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to write preset \"%S\": %s", presetName.c_str(), ex.what());
 
         return false;
     }
@@ -132,7 +132,7 @@ bool PresetManager::Delete(const path_t & rootPath, const std::wstring & presetN
     {
         msc::error_t LastError(::GetLastError());
 
-        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to delete preset \"%s\": %s (0x%08X)", presetName.c_str(), msc::WideToUTF8(LastError.Message()).c_str(), (int) LastError.Number());
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to delete preset \"%S\": %s (0x%08X)", presetName.c_str(), msc::WideToUTF8(LastError.Message()).c_str(), (int) LastError.Number());
 
         return false;
     }

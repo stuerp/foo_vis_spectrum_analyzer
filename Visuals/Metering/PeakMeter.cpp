@@ -1,5 +1,5 @@
 
-/** $VER: PeakMeter.cpp (2026.10.31) P. Stuer - Represents a peak meter. **/
+/** $VER: PeakMeter.cpp (2026.12.31) P. Stuer - Represents a peak meter. **/
 
 #include "pch.h"
 
@@ -438,7 +438,7 @@ void peak_meter_t::MeasureParts(ID2D1DeviceContext * deviceContext) noexcept
         }
     }
 
-    const FLOAT TotalBarGap = _State._HasCenterScale ? 0.f : ((_BarCount > 1) ? _State._BarGap * (FLOAT) (_BarCount - 1) : 0.f);
+    const FLOAT TotalBarGap = _State._HasCenterScale ? 0.f : ((_BarCount > 1) ? _State._PeakBarGap * (FLOAT) (_BarCount - 1) : 0.f);
 
     FLOAT Offset = 0.f;
     FLOAT BarWidth = 0.f;
@@ -493,7 +493,7 @@ void peak_meter_t::MeasureParts(ID2D1DeviceContext * deviceContext) noexcept
             else // Bar
             {
                 if (NeedGap)
-                    y += _State._BarGap;
+                    y += _State._PeakBarGap;
 
                 Rect.top    = y;
                 Rect.bottom = y + BarHeight;
@@ -526,7 +526,7 @@ void peak_meter_t::MeasureParts(ID2D1DeviceContext * deviceContext) noexcept
             else
             {
                 if (NeedGap)
-                    x += _State._BarGap;
+                    x += _State._PeakBarGap;
 
                 Rect.left  = x;
                 Rect.right = x + BarWidth;

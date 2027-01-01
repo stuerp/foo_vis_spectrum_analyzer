@@ -1,5 +1,5 @@
 
-/** $VER: State.h (2026.12.13) P. Stuer **/
+/** $VER: State.h (2026.12.31) P. Stuer **/
 
 #pragma once
 
@@ -105,6 +105,8 @@ public:
 
         #pragma region Bars
 
+            FLOAT _BarGap;                                              // Gap between the bars, in pixels.
+
             bool _LEDMode;                                              // True if the bars will be drawn as LEDs.
             FLOAT _LEDLight;                                            // Size of the LED light, in pixels.
             FLOAT _LEDGap;                                              // Gap between the LEDs lights, in pixels.
@@ -139,7 +141,7 @@ public:
             bool _HasScaleLines;                                        // Render a scale between the bars.
 
             double _RMSWindow;                                          // Duration of the RMS window, in seconds.
-            FLOAT _BarGap;                                              // Gap between the peak meter bar, in pixels.
+            FLOAT _PeakBarGap;                                          // Gap between the peak meter bars, in pixels.
             FLOAT _MaxBarSize;                                          // Max. bar width / height, in pixels. 0 to disable.
 
         #pragma endregion

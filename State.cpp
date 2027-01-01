@@ -1,5 +1,5 @@
 
-/** $VER: State.cpp (2026.12.13) P. Stuer **/
+/** $VER: State.cpp (2026.12.31) P. Stuer **/
 
 #include "pch.h"
 
@@ -274,9 +274,11 @@ void state_t::Reset() noexcept
     _LightBandColor_Deprecated = D2D1::ColorF(.2f, .2f, .2f, .7f);
     _DarkBandColor_Deprecated  = D2D1::ColorF(.2f, .2f, .2f, .7f);
 
-    _LEDMode = false;
-    _LEDLight = 2.f;
-    _LEDGap = 2.f;
+    _BarGap          = 1.f; // In pixels
+
+    _LEDMode         = false;
+    _LEDLight        = 2.f;
+    _LEDGap          = 2.f;
     _LEDIntegralSize = false;
 
     _HorizontalGradient_Deprecated = false;
@@ -311,7 +313,7 @@ void state_t::Reset() noexcept
     _IsHorizontalPeakMeter  = false;
     _HasRMSPlus3            = false;
     _RMSWindow              = .300; // seconds
-    _BarGap                 = 1.f; // pixels
+    _PeakBarGap             = 1.f; // pixels
     _HasCenterScale         = false;
     _HasScaleLines          = true;
     _MaxBarSize             = 0.f; // pixels
@@ -553,6 +555,8 @@ state_t & state_t::operator=(const state_t & other) noexcept
     _VisualizationType = other._VisualizationType;
 
     // Bars
+    _BarGap                  = other._BarGap;
+
     _LEDMode                 = other._LEDMode;
     _LEDLight                = other._LEDLight;
     _LEDGap                  = other._LEDGap;
@@ -582,7 +586,7 @@ state_t & state_t::operator=(const state_t & other) noexcept
     _IsHorizontalPeakMeter   = other._IsHorizontalPeakMeter;
     _HasRMSPlus3             = other._HasRMSPlus3;
     _RMSWindow               = other._RMSWindow;
-    _BarGap                  = other._BarGap;
+    _PeakBarGap              = other._PeakBarGap;
     _HasCenterScale          = other._HasCenterScale;
     _HasScaleLines           = other._HasScaleLines;
     _MaxBarSize              = other._MaxBarSize;
@@ -1005,7 +1009,7 @@ void state_t::Read(stream_reader * stream, size_t size, abort_callback & abortHa
 
         if (Version >= 26)
         {
-            stream->read_object_t(_BarGap, abortHandler);
+            stream->read_object_t(_PeakBarGap, abortHandler);
             stream->read_object_t(_HasRMSPlus3, abortHandler);
         }
 
@@ -1373,7 +1377,7 @@ void state_t::Write(stream_writer * stream, abort_callback & abortHandler, bool 
         stream->write_object_t(_RMSWindow, abortHandler);
 
         // Version 26, v0.7.6.0
-        stream->write_object_t(_BarGap, abortHandler);
+        stream->write_object_t(_PeakBarGap, abortHandler);
         stream->write_object_t(_HasRMSPlus3, abortHandler);
 
         // Version 27, v0.8.0.0-beta1
@@ -1469,12 +1473,20 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
         _ResetPeaksOnTrackChange = PeakIndicators.value("resetOnTrackChange", _ResetPeaksOnTrackChange);
     }
 
+    const auto & Spectrum = GetObject(Object, "spectrum");
+    {
+        const auto & Bars = GetObject(Spectrum, "bars");
+        {
+            _BarGap = std::clamp(Bars.value("gapSize", _BarGap), MinBarGap, MaxBarGap);
+        }
+    }
+
     const auto & LEDs = GetObject(Object, "leds");
     {
-        _LEDMode         = LEDs.value("enabled", _LEDMode);
-        _LEDLight        = std::clamp(LEDs.value("lightSize", _LEDLight), MinLEDSize, MaxLEDSize);
-        _LEDGap          = std::clamp(LEDs.value("gapSize",   _LEDGap),   MinLEDGap,  MaxLEDGap);
-        _LEDIntegralSize = LEDs.value("integralSize", _LEDIntegralSize);
+        _LEDMode         =            LEDs.value("enabled",      _LEDMode);
+        _LEDLight        = std::clamp(LEDs.value("lightSize",    _LEDLight), MinLEDSize, MaxLEDSize);
+        _LEDGap          = std::clamp(LEDs.value("gapSize",      _LEDGap),   MinLEDGap,  MaxLEDGap);
+        _LEDIntegralSize =            LEDs.value("integralSize", _LEDIntegralSize);
     }
 
     const auto & Radial = GetObject(Object, "radial");
@@ -1486,21 +1498,21 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
 
     const auto & Spectrogram = GetObject(Object, "spectrogram");
     {
-        _IsScrollingSpectrogram  = Spectrogram.value("scrolling", _IsScrollingSpectrogram);
-        _IsHorizontalSpectrogram = Spectrogram.value("horizontally", _IsHorizontalSpectrogram);
+        _IsScrollingSpectrogram  = Spectrogram.value("scrolling",     _IsScrollingSpectrogram);
+        _IsHorizontalSpectrogram = Spectrogram.value("horizontally",  _IsHorizontalSpectrogram);
         _UseSpectrumBarMetrics   = Spectrogram.value("useBarMetrics", _UseSpectrumBarMetrics);
-        _SpectrogramLegend       = Spectrogram.value("legend", _SpectrogramLegend);
+        _SpectrogramLegend       = Spectrogram.value("legend",        _SpectrogramLegend);
     }
 
     const auto & PeakMeter = GetObject(Object, "peakMeter");
     {
-        _RMSWindow             = std::clamp(PeakMeter.value("rmsWindow",  _RMSWindow), MinRMSWindow, MaxRMSWindow);
-        _IsHorizontalPeakMeter = PeakMeter.value("horizontally", _IsHorizontalPeakMeter);
-        _HasCenterScale        = PeakMeter.value("hasCenterScale", _HasCenterScale);
-        _HasRMSPlus3           = PeakMeter.value("hasRMSPlus3", _HasRMSPlus3);
-        _HasScaleLines         = PeakMeter.value("hasScaleLines", _HasScaleLines);
-        _BarGap                = std::clamp(PeakMeter.value("barGap",     _BarGap),     MinBarGap,  MaxBarGap);
-        _MaxBarSize            = std::clamp(PeakMeter.value("maxBarSize", _MaxBarSize), MinBarSize, MaxBarSize);
+        _RMSWindow             = std::clamp(PeakMeter.value("rmsWindow",      _RMSWindow), MinRMSWindow, MaxRMSWindow);
+        _IsHorizontalPeakMeter =            PeakMeter.value("horizontally",   _IsHorizontalPeakMeter);
+        _HasCenterScale        =            PeakMeter.value("hasCenterScale", _HasCenterScale);
+        _HasRMSPlus3           =            PeakMeter.value("hasRMSPlus3",    _HasRMSPlus3);
+        _HasScaleLines         =            PeakMeter.value("hasScaleLines",  _HasScaleLines);
+        _PeakBarGap            = std::clamp(PeakMeter.value("barGap",         _PeakBarGap), MinBarGap,  MaxBarGap);
+        _MaxBarSize            = std::clamp(PeakMeter.value("maxBarSize",     _MaxBarSize), MinBarSize, MaxBarSize);
     }
 
     const auto & BalanceMeter = GetObject(Object, "levelMeter");
@@ -1510,7 +1522,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
 
     const auto & Oscilloscope = GetObject(Object, "oscilloscope");
     {
-        _XYMode     = Oscilloscope.value("xyMode", _XYMode);
+        _XYMode     =            Oscilloscope.value("xyMode",     _XYMode);
         _XInputGain = std::clamp(Oscilloscope.value("xGain",      _XInputGain), MinXGain,      MaxXGain);
         _YInputGain = std::clamp(Oscilloscope.value("yGain",      _YInputGain), MinYGain,      MaxYGain);
         _Rotation   = std::clamp(Oscilloscope.value("rotation",   _Rotation),   MinRotation,   MaxRotation);
@@ -1518,8 +1530,8 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
 
         const auto & PhosporDecay = GetObject(Oscilloscope, "phosphorDecay");
         {
-            _HasPhosphorDecay = PhosporDecay.value("enabled",   _HasPhosphorDecay);
-            _BlurSigma        = std::clamp(PhosporDecay.value("blurSigma",   _BlurSigma),   MinBlurSigma,   MaxBlurSigma);
+            _HasPhosphorDecay = PhosporDecay.value("enabled", _HasPhosphorDecay);
+            _BlurSigma        = std::clamp(PhosporDecay.value("blurSigma", _BlurSigma), MinBlurSigma, MaxBlurSigma);
 
             if (SchemaVersion < 3)
             {
@@ -1548,7 +1560,7 @@ void state_t::FromJSON(const char * data, size_t size, bool isPreset)
     {
         _BitMeterMode   = std::clamp(BitMeter.value("mode",           _BitMeterMode),   BitMeterMode::Min, BitMeterMode::Max);
         _BitsPerInteger = std::clamp(BitMeter.value("bitsPerInteger", _BitsPerInteger), MinBitsPerInteger, MaxBitsPerInteger);
-        _OpacityMode    = BitMeter.value("opacityMode", _OpacityMode);
+        _OpacityMode    =            BitMeter.value("opacityMode",    _OpacityMode);
     }
 
     const auto & EyeCandy = GetObject(Object, "eyeCandy");
@@ -1765,10 +1777,12 @@ json state_t::ToJSON(bool isPreset) const
     // Serialize the graphs.
     json Graphs = json::array();
 
-    Graphs.get_ref<json::array_t &>().reserve(_GraphOptions.size());
+    auto & GraphArray = Graphs.get_ref<json::array_t &>();
+
+    GraphArray.reserve(_GraphOptions.size());
 
     for (const auto & GraphDescription : _GraphOptions)
-        Graphs.push_back(GraphDescription.ToJSON());
+        GraphArray.emplace_back(GraphDescription.ToJSON());
 
     // Serialize the other settings.
     json Object =
@@ -1780,18 +1794,18 @@ json state_t::ToJSON(bool isPreset) const
 
         // Configuration Dialog
         {
-            "configurationDialog", json::object
-            ({
-                { "bounds", json::object
-                    ({
+            "configurationDialog",
+            {
+                { "bounds",
+                    {
                         { "left", _Bounds.left },
                         { "top", _Bounds.top },
                         { "right", _Bounds.right },
                         { "bottom", _Bounds.bottom }
-                    })
+                    }
                 },
                 { "page", _PageIndex },
-            })
+            }
         },
 
         // Visalization
@@ -1800,67 +1814,78 @@ json state_t::ToJSON(bool isPreset) const
         },
 
         {
-            "peakIndicators", json::object
-            ({
+            "spectrum",
+            {
+                { "bars",
+                    {
+                        { "gapSize", _BarGap },
+                    }
+                }
+            }
+        },
+
+        {
+            "peakIndicators",
+            {
                 { "mode", _PeakMode },
                 { "holdTime", _HoldDuration },
                 { "fallRate", _FallSpeed },
                 { "resetOnTrackChange", _ResetPeaksOnTrackChange },
-            })
+            }
         },
 
         {
-            "leds", json::object
-            ({
+            "leds",
+            {
                 { "enabled", _LEDMode },
                 { "lightSize", _LEDLight },
                 { "gapSize", _LEDGap },
                 { "integralSize", _LEDIntegralSize },
-            })
+            }
         },
 
         {
-            "radial", json::object
-            ({
+            "radial",
+            {
                 { "innerRadius", _InnerRadius },
                 { "outerRadius", _OuterRadius },
                 { "angularVelocity", _AngularVelocity },
-            })
+            }
         },
 
         {
-            "spectrogram", json::object
-            ({
+            "spectrogram",
+            {
                 { "scrolling", _IsScrollingSpectrogram },
                 { "horizontally", _IsHorizontalSpectrogram },
                 { "useBarMetrics", _UseSpectrumBarMetrics },
                 { "legend", _SpectrogramLegend },
-            })
+            }
         },
 
         {
-            "peakMeter", json::object
-            ({
+            "peakMeter",
+            {
                 { "rmsWindow", _RMSWindow },
                 { "horizontally", _IsHorizontalPeakMeter },
                 { "hasCenterScale", _HasCenterScale },
                 { "hasRMSPlus3", _HasRMSPlus3 },
                 { "hasScaleLines", _HasScaleLines },
-                { "barGap", _BarGap },
+                { "barGap", _PeakBarGap },
                 { "maxBarSize", _MaxBarSize },
-            })
+            }
         },
 
         {
-            "levelMeter", json::object
-            ({
+            "levelMeter",
+            {
                 { "horizontally", _IsHorizontalLevelMeter },
-            })
+            }
         },
 
         {
-            "oscilloscope", json::object
-            ({
+            "oscilloscope",
+            {
                 { "xyMode", _XYMode },
                 { "xGain", _XInputGain },
                 { "yGain", _YInputGain },
@@ -1868,41 +1893,41 @@ json state_t::ToJSON(bool isPreset) const
                 { "rotation", _Rotation },
                 { "frameCount", _FrameCount },
 
-                { "phosphorDecay", json::object
-                    ({
+                { "phosphorDecay",
+                    {
                         { "enabled", _HasPhosphorDecay },
                         { "blurSigma", _BlurSigma },
                         { "afterglow", _Afterglow },
-                    })
+                    }
                 },
 
                 { "downmix", _Downmix },
                 { "zeroCrossingTrigger", _ZeroCrossingTrigger },
-            })
+            }
         },
 
         {
-            "goniometer", json::object
-            ({
+            "goniometer",
+            {
                 { "colorMode", _GoniometerColorMode },
                 { "lowVisualGain", _LowVisualGain },
                 { "midVisualGain", _MidVisualGain },
                 { "highVisualGain", _HighVisualGain },
-            })
+            }
         },
 
         {
-            "bitMeter", json::object
-            ({
+            "bitMeter",
+            {
                 { "mode", _BitMeterMode },
                 { "bitsPerInteger", _BitsPerInteger },
                 { "opacityMode", _OpacityMode },
-            })
+            }
         },
 
         {
-            "eyeCandy", json::object
-            ({
+            "eyeCandy",
+            {
                 { "category", _EffectCategoryId },
                 { "effect", _EffectId },
 
@@ -1910,13 +1935,13 @@ json state_t::ToJSON(bool isPreset) const
                 { "speed", _EffectSpeed },
                 { "brightness", _EffectBrightness },
                 { "density", _EffectDensity },
-            })
+            }
         },
 
         // FFT
         {
-            "transform", json::object
-            ({
+            "transform",
+            {
                 { "method", _TransformMethod },
 
                 { "windowFunction", _WindowFunction },
@@ -1939,8 +1964,8 @@ json state_t::ToJSON(bool isPreset) const
 
                 json::object_t::value_type
                 (
-                    "peakDetection", json::object
-                    ({
+                    "peakDetection",
+                    {
                         { "enabled", _DetectPeaks },
 
                         { "maxPeakCount", _MaxPeakCount },
@@ -1950,14 +1975,14 @@ json state_t::ToJSON(bool isPreset) const
 
                         { "minPeakDistance", _MinPeakDistance },
                         { "interpolateFrequency", _InterpolateFrequency },
-                    })
+                    }
                 ),
 
                 // CQT
                 json::object_t::value_type
                 (
-                    "cqt", json::object
-                    ({
+                    "cqt",
+                    {
                         { "bandwidthOffset",      _BandwidthOffset },
                         { "bandwidthCap",         _BandwidthCap },
                         { "bandwidthAmount",      _BandwidthAmount },
@@ -1966,29 +1991,29 @@ json state_t::ToJSON(bool isPreset) const
                         { "kernelShape",          _KernelShape },
                         { "kernelShapeParameter", _KernelShapeParameter },
                         { "kernelAsymmetry",      _KernelAsymmetry },
-                    })
+                    }
                 ),
 
                 // IIR (SWIFT / Analog-style)
                 json::object_t::value_type
                 (
-                    "iir", json::object
-                    ({
+                    "iir",
+                    {
                         { "filterBankOrder",     _FilterBankOrder },
                         { "timeResolution",      _TimeResolution },
                         { "bandwidth",           _IIRBandwidth },
                         { "constantQ",           _ConstantQ },
                         { "compensateBandwidth", _CompensateBandwidth },
                         { "usePreWarpedQ",       _UsePreWarpedQ },
-                    })
+                    }
                 ),
-            })
+            }
         },
 
         // Frequencies
         {
-            "frequencies", json::object
-            ({
+            "frequencies",
+            {
                 { "distribution", _FrequencyDistribution },
 
                 { "bandCount", _BandCount },
@@ -2007,13 +2032,13 @@ json state_t::ToJSON(bool isPreset) const
                 { "scalingFunction", _ScalingFunction },
                 { "skewFactor", _SkewFactor },
                 { "bandwidth", _Bandwidth },
-            })
+            }
         },
 
         // Acoustic Filters
         {
-            "acousticFilters", json::object
-            ({
+            "acousticFilters",
+            {
                 { "weightingType",       _WeightingType },
 
                 { "slopeFunctionOffset", _FrequencyShift },
@@ -2025,17 +2050,17 @@ json state_t::ToJSON(bool isPreset) const
                 { "equalizeDepth",       _EqualizationDepth },
 
                 { "weightingAmount",     _WeightingAmount },
-            })
+            }
         }, 
 
         // Crossover Filters
         {
-            "crossoverFilters", json::object
-            ({
+            "crossoverFilters",
+            {
                 { "mode",     _CrossoverMode },
                 { "lowBand",  _LowBand },
                 { "highBand", _HighBand },
-            })
+            }
         }, 
 
         // Common
@@ -2050,8 +2075,8 @@ json state_t::ToJSON(bool isPreset) const
         { "alternateFullscreenModeAnimation",   _AltFullscreenAnimation },
 
         {
-            "artwork", json::object
-            ({
+            "artwork",
+            {
                 { "type", _ArtworkType },
 
                 { "colorCount", _NumArtworkColors },
@@ -2068,27 +2093,27 @@ json state_t::ToJSON(bool isPreset) const
                 { "opacity", _ArtworkOpacity },
                 { "blurSigma", _ArtworkBlurSigma },
                 { "filePath", msc::WideToUTF8(_ArtworkFilePath) },
-            })
+            }
         }, 
 
         {
-            "diagnostics", json::object
-            ({
+            "diagnostics",
+            {
                 { "showWindowFunction", _ShowWindowFunction },
                 { "showWeighingFunction", _ShowWeighingFunction },
-            })
+            }
         }, 
 
         // Graphs
         {
-            "grid", json::object
-            ({
+            "grid",
+            {
                 { "rows", _GridRowCount },
                 { "columns", _GridColumnCount },
                 { "verticalLayout", _VerticalLayout },
                 { "overlapGraphs", _OverlapGraphs },
                 { "graphs", std::move(Graphs) },
-            })
+            }
         }, 
 
         { "channelOrder", _ChannelOrder },
@@ -2099,8 +2124,8 @@ json state_t::ToJSON(bool isPreset) const
         { "styles", _StyleManager.ToJSON() },
 
         // Presets
-        { "activePresetName", isPreset ? "" : msc::WideToUTF8(ActivePresetName) },
-        { "presetsDirectory", isPreset ? "" : msc::WideToUTF8(PresetsDirectoryPath) },
+        { "activePresetName", isPreset ? std::string{} : msc::WideToUTF8(ActivePresetName) },
+        { "presetsDirectory", isPreset ? std::string{} : msc::WideToUTF8(PresetsDirectoryPath) },
     };
 
     return Object;

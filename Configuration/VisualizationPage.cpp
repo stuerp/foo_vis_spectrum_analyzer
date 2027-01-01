@@ -1,5 +1,5 @@
 
-/** $VER: VisualizationPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: VisualizationPage.cpp (2026.12.31) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -179,7 +179,7 @@ void visualization_page_t::InitializeControls() noexcept
             InitializeSpinControl(IDC_RMS_WINDOW_SPIN, (int) std::lround(_State->_RMSWindow * 1000.), (int) std::lround(MinRMSWindow * 1000.), (int) std::lround(MaxRMSWindow * 1000.), Accel, std::size(Accel));
         }
 
-        InitializeNumericEdit(IDC_BAR_GAP, (int64_t) _State->_BarGap);
+        InitializeNumericEdit(IDC_BAR_GAP, (int64_t) _State->_PeakBarGap);
         InitializeNumericEdit(IDC_MAX_BAR_SIZE, (int64_t) _State->_MaxBarSize);
     }
 
@@ -677,9 +677,9 @@ bool visualization_page_t::CommitEdit(int id) noexcept
         case IDC_BAR_GAP:
         {
             if (IsValid)
-                HasChanged = SetProperty(_State->_BarGap, (float) std::clamp(Real, (double) MinBarGap, (double) MaxBarGap));
+                HasChanged = SetProperty(_State->_PeakBarGap, (float) std::clamp(Real, (double) MinBarGap, (double) MaxBarGap));
 
-            SetNumericEdit(id, (int64_t) std::lround(_State->_BarGap));
+            SetNumericEdit(id, (int64_t) std::lround(_State->_PeakBarGap));
             break;
         }
 
