@@ -1,5 +1,5 @@
 
-/** $VER: TransformPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: TransformPage.cpp (2027.01.02) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -435,7 +435,7 @@ void transform_page_t::OnSelectionChanged(UINT notificationCode, int id, CWindow
 
         case IDC_NUM_BINS:
         {
-            CommitEdit(IDC_NUM_BINS_PARAMETER);
+            CommitEdit(w, IDC_NUM_BINS_PARAMETER);
             _State->_FFTMode = (FFTMode) SelectedIndex;
 
             UpdateControls();
@@ -560,7 +560,7 @@ LRESULT transform_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
     if ((_State == nullptr) || (nmhd->idFrom != IDC_KERNEL_SIZE_SPIN))
         return 1;
 
-    CommitEdit(IDC_KERNEL_SIZE);
+    CommitEdit(nmhd->hwndFrom, (int) nmhd->idFrom);
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
@@ -596,14 +596,14 @@ LRESULT transform_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
 /// <summary>
 /// Validates and commits a numeric edit control.
 /// </summary>
-bool transform_page_t::CommitEdit(int id) noexcept
+bool transform_page_t::CommitEdit(HWND hControl, int id) noexcept
 {
-    if ((_State == nullptr) || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+    if ((_State == nullptr) || (_DirtyEdits.find(hControl) == _DirtyEdits.end()))
         return false;
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
-    _DirtyEdits.erase(id);
+    _DirtyEdits.erase(hControl);
 
     auto ChangedSettings = ConfigurationChanges::Renderer;
 

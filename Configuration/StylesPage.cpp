@@ -1,5 +1,5 @@
 
-/** $VER: StylesPage.cpp (2026.12.28) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: StylesPage.cpp (2027.01.02) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -414,7 +414,7 @@ void styles_page_t::OnSelectionChanged(UINT notificationCode, int id, CWindow wi
 /// <summary>
 /// Handles the notification when the content of an edit control has been changed.
 /// </summary>
-void styles_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
+void styles_page_t::OnEditChange(UINT code, int id, CWindow w) noexcept
 {
     if ((_State == nullptr) || _IgnoreNotifications || (code != EN_CHANGE) || _ActiveStyles.empty())
         return;
@@ -438,13 +438,13 @@ void styles_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
         case IDC_POSITION:
         {
             // Capture the original stop before listbox selection changes.
-            if (_DirtyEdits.find(id) == _DirtyEdits.end())
+            if (_DirtyEdits.find(w) == _DirtyEdits.end())
             {
                 _PendingPositionStyle = _StyleManager->GetStyle(_ActiveStyles[_SelectedStyle]);
                 _PendingPositionIndex = _ColorListBox.GetCurSel();
             }
 
-            _DirtyEdits.insert(id);
+            _DirtyEdits.insert(w);
             break;
         }
 
@@ -452,7 +452,7 @@ void styles_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
         case IDC_THICKNESS:
         case IDC_FONT_SIZE:
         {
-            _DirtyEdits.insert(id);
+            _DirtyEdits.insert(w);
             break;
         }
     }
@@ -683,7 +683,7 @@ LRESULT styles_page_t::OnDeltaPos(LPNMHDR nmh) noexcept
             default:                 return 1;
         }
 
-        CommitEdit(EditId);
+        CommitEdit(GetDlgItem(EditId), EditId);
     }
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
@@ -1238,21 +1238,21 @@ void styles_page_t::CommitPendingEdits() noexcept
     if ((_State == nullptr) || _IgnoreNotifications || _ActiveStyles.empty())
         return;
 
-    for (const int ID : { IDC_POSITION, IDC_OPACITY, IDC_THICKNESS, IDC_FONT_SIZE })
-        CommitEdit(ID);
+    for (const int Id : { IDC_POSITION, IDC_OPACITY, IDC_THICKNESS, IDC_FONT_SIZE })
+        CommitEdit(GetDlgItem(Id), Id);
 }
 
 /// <summary>
 /// Validates and commits a numeric edit without converting a gradient unnecessarily.
 /// </summary>
-bool styles_page_t::CommitEdit(int id) noexcept
+bool styles_page_t::CommitEdit(HWND hControl, int id) noexcept
 {
-    if ((_State == nullptr) || _ActiveStyles.empty() || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+    if ((_State == nullptr) || (_DirtyEdits.find(hControl) == _DirtyEdits.end()) || _ActiveStyles.empty())
         return false;
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
-    _DirtyEdits.erase(id);
+    _DirtyEdits.erase(hControl);
 
     auto ChangedSettings = ConfigurationChanges::All;
 

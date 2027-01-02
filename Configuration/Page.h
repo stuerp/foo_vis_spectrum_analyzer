@@ -1,5 +1,5 @@
 
-/** $VER: Page.h (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: Page.h (2026.01.02) P. Stuer - Implements a configuration dialog page. **/
 
 #pragma once
 
@@ -43,18 +43,46 @@ public:
 
     virtual LRESULT OnConfigurationChanged(UINT msg, WPARAM wParam, LPARAM lParam) noexcept;
 
+    /// <summary>
+    /// Get the specified control. Also look into the child dialog pages if there are any.
+    /// </summary>
+    CWindow GetDlgItem(int id) const noexcept
+    {
+        if (auto hControl = ::GetDlgItem(m_hWnd, id); hControl != nullptr)
+            return CWindow(hControl);
+
+        for (auto hChild = ::GetWindow(m_hWnd, GW_CHILD); hChild != nullptr; hChild = ::GetWindow(hChild, GW_HWNDNEXT))
+        {
+            if (auto hControl = ::GetDlgItem(hChild, id); hControl != nullptr)
+                return CWindow(hControl);
+        }
+
+        return CWindow(nullptr);
+    }
+
 protected:
     void NotifyParent(ConfigurationChanges settings) const noexcept;
 
     virtual void InitializeControls() noexcept = 0;
     virtual void UpdateControls() noexcept = 0;
-    virtual bool CommitEdit(int id) noexcept { return false; };
+    virtual bool CommitEdit(HWND hControl, int id) noexcept { return false; };
     virtual void TerminateControls() noexcept;
 
     void InitializeNumericEdit(int id, int64_t value) noexcept;
     void InitializeNumericEdit(int id, double value, unsigned width = 0, unsigned precision = 2) noexcept;
+    void InitializeNumericEdit(HWND hWnd, int64_t value) noexcept;
+    void InitializeNumericEdit(HWND hWnd, double value, unsigned width = 0, unsigned precision = 2) noexcept;
     void InitializeNoteEdit(int id, uint32_t value) noexcept;
+    void InitializeNoteEdit(HWND hWnd, uint32_t value) noexcept;
     void InitializeSpinControl(int id, int value, int minimum, int maximum, UDACCEL * accel, size_t accelCount) noexcept;
+    void InitializeSpinControl(HWND hWnd, int value, int minimum, int maximum, UDACCEL * accel, size_t accelCount) noexcept;
+
+    void SetNumericEdit(int id, int64_t value) noexcept;
+    void SetNumericEdit(int id, double value, unsigned width = 0, unsigned precision = 2) noexcept;
+    void SetNumericEdit(HWND hWnd, int64_t value) noexcept;
+    void SetNumericEdit(HWND hWnd, double value, unsigned width = 0, unsigned precision = 2) noexcept;
+    void SetNote(int id, uint32_t noteNumber) noexcept;
+    void SetNote(HWND hWnd, uint32_t noteNumber) noexcept;
 
     static int ClampNewSpinPosition(LPNMUPDOWN nmud, int minValue, int maxValue) noexcept;
     static double ClampNewSpinPosition(LPNMUPDOWN nmud, double minValue, double maxValue, double scale) noexcept;
@@ -64,14 +92,15 @@ protected:
         CUpDownCtrl(GetDlgItem(id)).SetPos32(position);
     }
 
+    void SetSpinPosition(HWND hControl, int position) noexcept
+    {
+        CUpDownCtrl(hControl).SetPos32(position);
+    }
+
     static int CalculateSpinPosition(int64_t current, int64_t minimum, int64_t maximum, int64_t delta) noexcept
     {
         return (int) std::clamp(current - delta, minimum, maximum);
     }
-
-    void SetNumericEdit(int id, int64_t value) noexcept;
-    void SetNumericEdit(int id, double value, unsigned width = 0, unsigned precision = 2) noexcept;
-    void SetNote(int id, uint32_t noteNumber) noexcept;
 
     /// <summary>
     /// Set the value of a property. Returns true if the property value actually changed.
@@ -164,7 +193,7 @@ protected:
     CToolTipCtrl _ToolTipControl;
 
     std::vector<std::shared_ptr<numeric_edit_t>> _NumericEdits;
-    std::unordered_set<int> _DirtyEdits;
+    std::unordered_set<HWND> _DirtyEdits;
 
     fb2k::CCoreDarkModeHooks _DarkMode;
 };

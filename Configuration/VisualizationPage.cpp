@@ -1,9 +1,10 @@
 
-/** $VER: VisualizationPage.cpp (2026.12.31) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: VisualizationPage.cpp (2027.01.02) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
 #include "VisualizationPage.h"
+#include "VisualizationPageLayout.h"
 
 #include <cmath>
 #include <cstdint>
@@ -15,9 +16,13 @@ BOOL visualization_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 {
     __super::OnInitDialog(w, lParam);
 
+    CreateChildPages();
+
     static constexpr std::pair<int, const char *> Tips[] =
     {
         { IDC_VISUALIZATION, "Selects the type of visualization." },
+
+        { IDC_BAR_GAP, "Specifies the gap between the spectrum bars (in pixels)." },
 
         { IDC_PEAK_MODE, "Determines how to display the peak values." },
         { IDC_HOLD_DURATION, "Determines how long the peak values are held before they fall in seconds." },
@@ -47,7 +52,7 @@ BOOL visualization_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
         { IDC_CENTER_SCALE, "Renders a scale between the meter bars" },
         { IDC_SCALE_LINES, "Renders a scale line on the background of the meter bars" },
         { IDC_RMS_WINDOW, "Specifies the duration of each RMS measurement." },
-        { IDC_BAR_GAP, "Specifies the gap between the Peak/RMS meter bars (in pixels)." },
+        { IDC_PEAK_BAR_GAP, "Specifies the gap between the Peak/RMS meter bars (in pixels)." },
         { IDC_MAX_BAR_SIZE, "Specifies the max. size of a meter bar (in pixels). Use 0 to remove constraint." },
 
         { IDC_HORIZONTAL_LEVEL_METER, "Renders the Balance/Correlation meter horizontally." },
@@ -67,10 +72,37 @@ BOOL visualization_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
         { IDC_LOW_VISUAL_GAIN, "Specifies the gain in dB to the intensity of the low band points." },
         { IDC_MID_VISUAL_GAIN, "Specifies the gain in dB to the intensity of the middle band points." },
         { IDC_HIGH_VISUAL_GAIN, "Specifies the gain in dB to the intensity of the high band points." },
+
+        { IDC_EFFECT_CATEGORY,      "Specifies the eye candy effect category." },
+        { IDC_EFFECT,               "Selects the eye candy effect." },
+
+        { IDC_EFFECT_QUALITY,       "Configures the overall parameters that control the render quality of the effect." },
+        { IDC_EFFECT_SPEED,         "Configures the overall parameters that control the render speed of the effect." },
+        { IDC_EFFECT_BRIGHTNESS,    "Configures the overall parameters that control the brightness of the effect." },
+        { IDC_EFFECT_DENSITY,       "Configures the overall parameters that control the density of the effect." },
     };
 
-    for (const auto & [ID, Text] : Tips)
-        _ToolTipControl.AddTool(CToolInfo(TTF_IDISHWND | TTF_SUBCLASS, m_hWnd, (UINT_PTR) GetDlgItem(ID).m_hWnd, nullptr, (LPWSTR) msc::UTF8ToWide(Text).c_str()));
+    // Register tooltips for the parent dialog and all child dialog pages.
+    const auto AddToolTips = [&](HWND hPage) -> void
+    {
+        if (hPage == nullptr)
+            return;
+
+        for (const auto & [Id, Text] : Tips)
+        {
+            const HWND hControl = ::GetDlgItem(hPage, Id);
+
+            if (hControl == nullptr)
+                continue;
+
+            _ToolTipControl.AddTool(CToolInfo(TTF_IDISHWND | TTF_SUBCLASS, m_hWnd, (UINT_PTR) hControl, nullptr, (LPWSTR) msc::UTF8ToWide(Text).c_str()));
+        }
+    };
+
+    AddToolTips(m_hWnd);
+
+    for (const auto hPage : _ChildPages)
+        AddToolTips(hPage);
 
     return TRUE;
 }
@@ -80,11 +112,25 @@ BOOL visualization_page_t::OnInitDialog(CWindow w, LPARAM lParam) noexcept
 /// </summary>
 void visualization_page_t::InitializeControls() noexcept
 {
+    // Initialize every control instance, including IDs reused by different child dialogs.
+    for (const auto hPage : _ChildPages)
+    {
+        if (hPage != nullptr)
+            InitializeChildControls(hPage);
+    }
+
     // Visualization Type
     {
         const WCHAR * Names[] =
         {
-            L"Bars", L"Curve", L"Spectrogram", L"Peak/RMS Meter", L"Balance/Correlation Meter", L"Radial Bars", L"Radial Curve", L"Oscilloscope", L"Bit Meter", L"Goniometer",
+            L"Spectrum Bars", L"Spectrum Curve",
+            L"Spectrogram",
+            L"Peak/RMS Meter",
+            L"Balance/Correlation Meter",
+            L"Radial Spectrum Bars", L"Radial Spectrum Curve",
+            L"Oscilloscope",
+            L"Bit Meter",
+            L"Goniometer",
             L"Eye Candy",
         #if defined(_DEBUG)
             L"Tester",
@@ -102,125 +148,6 @@ void visualization_page_t::InitializeControls() noexcept
         w.SetCurSel((int) _State->_VisualizationType);
     }
 
-    // Peak Indicators
-    {
-        auto w = (CComboBox) GetDlgItem(IDC_PEAK_MODE);
-
-        w.ResetContent();
-
-        for (const auto & x : { L"None", L"Classic", L"Gravity", L"AIMP", L"Fade Out", L"Fading AIMP" })
-            w.AddString(x);
-
-        w.SetCurSel((int) _State->_PeakMode);
-
-        InitializeNumericEdit(IDC_HOLD_DURATION, _State->_HoldDuration, 0, 1);
-        InitializeNumericEdit(IDC_FALL_SPEED, _State->_FallSpeed, 0, 1);
-
-        SendDlgItemMessageW(IDC_RESET_PEAKS, BM_SETCHECK, _State->_ResetPeaksOnTrackChange);
-    }
-
-    // LEDs
-    {
-        SendDlgItemMessageW(IDC_LED_MODE, BM_SETCHECK, _State->_LEDMode);
-
-        InitializeNumericEdit(IDC_LED_SIZE, _State->_LEDLight, 0, 0);
-        InitializeNumericEdit(IDC_LED_GAP, _State->_LEDGap, 0, 0);
-
-        SendDlgItemMessageW(IDC_LED_INTEGRAL_SIZE, BM_SETCHECK, _State->_LEDIntegralSize);
-    }
-
-    // Radial Bars / Radial Curve
-    {
-        InitializeNumericEdit(IDC_INNER_RADIUS, _State->_InnerRadius * 100., 0, 1);
-        InitializeNumericEdit(IDC_OUTER_RADIUS, _State->_OuterRadius * 100., 0, 1);
-        InitializeNumericEdit(IDC_ANGULAR_VELOCITY, _State->_AngularVelocity, 0, 1);
-    }
-
-    // Bit Meter
-    {
-        auto w = (CComboBox) GetDlgItem(IDC_BIT_METER_MODE);
-
-        w.ResetContent();
-
-        for (const auto & x : { L"Floating-point", L"Integer" })
-            w.AddString(x);
-
-        w.SetCurSel((int) _State->_BitMeterMode);
-
-        InitializeNumericEdit(IDC_BITS_PER_INTEGER, (int64_t) _State->_BitsPerInteger);
-
-        SendDlgItemMessageW(IDC_OPACITY_MODE, BM_SETCHECK, _State->_OpacityMode);
-    }
-
-    // Spectrogram
-    {
-        SendDlgItemMessageW(IDC_SCROLLING_SPECTROGRAM,  BM_SETCHECK, _State->_IsScrollingSpectrogram);
-        SendDlgItemMessageW(IDC_HORIZONTAL_SPECTROGRAM, BM_SETCHECK, _State->_IsHorizontalSpectrogram);
-        SendDlgItemMessageW(IDC_SPECTRUM_BAR_METRICS,   BM_SETCHECK, _State->_UseSpectrumBarMetrics);
-        SendDlgItemMessageW(IDC_SPECTROGRAM_LEGEND,     BM_SETCHECK, _State->_SpectrogramLegend);
-    }
-
-    // Peak/RMS Meter
-    {
-        SendDlgItemMessageW(IDC_HORIZONTAL_PEAK_METER, BM_SETCHECK, _State->_IsHorizontalPeakMeter);
-        SendDlgItemMessageW(IDC_RMS_PLUS_3,            BM_SETCHECK, _State->_HasRMSPlus3);
-        SendDlgItemMessageW(IDC_CENTER_SCALE,          BM_SETCHECK, _State->_HasCenterScale);
-        SendDlgItemMessageW(IDC_SCALE_LINES,           BM_SETCHECK, _State->_HasScaleLines);
-
-        {
-            UDACCEL Accel[] =
-            {
-                { 1,  100 }, // 100ms
-                { 2,  500 }, // 500ms
-                { 3, 1000 }, // 1s
-            };
-
-            InitializeNumericEdit(IDC_RMS_WINDOW, _State->_RMSWindow, 0, 3);
-            InitializeSpinControl(IDC_RMS_WINDOW_SPIN, (int) std::lround(_State->_RMSWindow * 1000.), (int) std::lround(MinRMSWindow * 1000.), (int) std::lround(MaxRMSWindow * 1000.), Accel, std::size(Accel));
-        }
-
-        InitializeNumericEdit(IDC_BAR_GAP, (int64_t) _State->_PeakBarGap);
-        InitializeNumericEdit(IDC_MAX_BAR_SIZE, (int64_t) _State->_MaxBarSize);
-    }
-
-    // Balance/Correlation Meter
-    {
-        SendDlgItemMessageW(IDC_HORIZONTAL_LEVEL_METER, BM_SETCHECK, _State->_IsHorizontalLevelMeter);
-    }
-
-    // Oscilloscope
-    {
-        SendDlgItemMessageW(IDC_XY_MODE, BM_SETCHECK, _State->_XYMode);
-
-        InitializeNumericEdit(IDC_X_GAIN, _State->_XInputGain);
-        InitializeNumericEdit(IDC_Y_GAIN, _State->_YInputGain);
-        InitializeNumericEdit(IDC_ROTATION, _State->_Rotation);
-        InitializeNumericEdit(IDC_FRAME_COUNT, (int64_t) _State->_FrameCount);
-
-        SendDlgItemMessageW(IDC_PHOSPHOR_DECAY, BM_SETCHECK, _State->_HasPhosphorDecay);
-
-        InitializeNumericEdit(IDC_BLUR_SIGMA, _State->_BlurSigma);
-        InitializeNumericEdit(IDC_AFTERGLOW, _State->_Afterglow);
-
-        SendDlgItemMessageW(IDC_DOWNMIX,       BM_SETCHECK, _State->_Downmix);
-        SendDlgItemMessageW(IDC_ZERO_CROSSING, BM_SETCHECK, _State->_ZeroCrossingTrigger);
-
-        {
-            auto w = (CComboBox) GetDlgItem(IDC_GONIOMETER_MODE);
-
-            w.ResetContent();
-
-            for (const auto & x : { L"Mono", L"RGB", L"Triband" })
-                w.AddString(x);
-
-            w.SetCurSel((int) _State->_GoniometerColorMode);
-        }
-
-        InitializeNumericEdit(IDC_LOW_VISUAL_GAIN, _State->_LowVisualGain);
-        InitializeNumericEdit(IDC_MID_VISUAL_GAIN, _State->_MidVisualGain);
-        InitializeNumericEdit(IDC_HIGH_VISUAL_GAIN, _State->_HighVisualGain);
-    }
-
     UpdateControls();
 
     _DirtyEdits.clear();
@@ -231,90 +158,145 @@ void visualization_page_t::InitializeControls() noexcept
 /// </summary>
 void visualization_page_t::UpdateControls() noexcept
 {
+    ShowChildPages();
+
+    const auto EnablePageItem = [&](int id, bool enable) -> void
+    {
+        const HWND hWnd = ::GetDlgItem(_CurrentPage, id);
+
+        if (hWnd != nullptr)
+            ::EnableWindow(hWnd, (BOOL) enable);
+    };
+
     const bool IsBars         = (_State->_VisualizationType == VisualizationType::Bars);
     const bool IsCurve        = (_State->_VisualizationType == VisualizationType::Curve);
     const bool IsRadialBars   = (_State->_VisualizationType == VisualizationType::RadialBars);
     const bool IsRadialCurve  = (_State->_VisualizationType == VisualizationType::RadialCurve);
-
     const bool IsSpectrogram  = (_State->_VisualizationType == VisualizationType::Spectrogram);
     const bool IsPeakMeter    = (_State->_VisualizationType == VisualizationType::PeakMeter);
     const bool IsBalanceMeter = (_State->_VisualizationType == VisualizationType::BalanceMeter);
     const bool IsOscilloscope = (_State->_VisualizationType == VisualizationType::Oscilloscope);
-    const bool IsBitMeter     = (_State->_VisualizationType == VisualizationType::BitMeter);
     const bool IsGoniometer   = (_State->_VisualizationType == VisualizationType::Goniometer);
+    const bool IsBitMeter     = (_State->_VisualizationType == VisualizationType::BitMeter);
+    const bool IsEyeCandy     = (_State->_VisualizationType == VisualizationType::EyeCandy);
 
 //  const bool IsTester       = (_State->_VisualizationType == VisualizationType::Tester);
 
-    const bool HasPeaks = IsBars || IsCurve || IsRadialBars || IsRadialCurve || IsPeakMeter;
+    const bool HasPeaks = IsBars || IsCurve || IsRadialBars || IsRadialCurve || IsPeakMeter || IsBalanceMeter;
     const bool HasLEDs  = IsBars || IsPeakMeter || IsBalanceMeter;
 
     const bool IsRadial = IsRadialBars || IsRadialCurve;
 
+    // Spectrum Bars
+    EnablePageItem(IDC_BAR_GAP,                 IsBars);
+
     // Peak Indicators
-    GetDlgItem(IDC_PEAK_MODE)               .EnableWindow(HasPeaks);
+    EnablePageItem(IDC_PEAK_MODE,               HasPeaks);
 
-    GetDlgItem(IDC_HOLD_DURATION)           .EnableWindow(HasPeaks                     && (_State->_PeakMode != PeakMode::None));
-    GetDlgItem(IDC_FALL_SPEED)              .EnableWindow((HasPeaks || IsBalanceMeter) && (_State->_PeakMode != PeakMode::None));
+    EnablePageItem(IDC_HOLD_DURATION,           HasPeaks                     && (_State->_PeakMode != PeakMode::None));
+    EnablePageItem(IDC_FALL_SPEED,              (HasPeaks || IsBalanceMeter) && (_State->_PeakMode != PeakMode::None));
 
-    GetDlgItem(IDC_RESET_PEAKS)             .EnableWindow(HasPeaks);
+    EnablePageItem(IDC_RESET_PEAKS,             HasPeaks);
 
     // LEDs
-    GetDlgItem(IDC_LED_MODE)                .EnableWindow(HasLEDs);
+    EnablePageItem(IDC_LED_MODE,                HasLEDs);
 
-    GetDlgItem(IDC_LED_SIZE)                .EnableWindow(HasLEDs && _State->_LEDMode);
-    GetDlgItem(IDC_LED_GAP)                 .EnableWindow(HasLEDs && _State->_LEDMode);
-    GetDlgItem(IDC_LED_INTEGRAL_SIZE)       .EnableWindow(HasLEDs && _State->_LEDMode);
+    EnablePageItem(IDC_LED_SIZE,                HasLEDs && _State->_LEDMode);
+    EnablePageItem(IDC_LED_GAP,                 HasLEDs && _State->_LEDMode);
+    EnablePageItem(IDC_LED_INTEGRAL_SIZE,       HasLEDs && _State->_LEDMode);
 
     // Radial Bars / Radial Curve
-    GetDlgItem(IDC_INNER_RADIUS)            .EnableWindow(IsRadial);
-    GetDlgItem(IDC_OUTER_RADIUS)            .EnableWindow(IsRadial);
-    GetDlgItem(IDC_ANGULAR_VELOCITY)        .EnableWindow(IsRadial);
+    EnablePageItem(IDC_INNER_RADIUS,            IsRadial);
+    EnablePageItem(IDC_OUTER_RADIUS,            IsRadial);
+    EnablePageItem(IDC_ANGULAR_VELOCITY,        IsRadial);
 
     // Bit Meter
-    GetDlgItem(IDC_BIT_METER_MODE)          .EnableWindow(IsBitMeter);
-    GetDlgItem(IDC_BITS_PER_INTEGER)        .EnableWindow(IsBitMeter && (_State->_BitMeterMode == BitMeterMode::Integer));
-    GetDlgItem(IDC_OPACITY_MODE)            .EnableWindow(IsBitMeter);
+    EnablePageItem(IDC_BIT_METER_MODE,          IsBitMeter);
+    EnablePageItem(IDC_BITS_PER_INTEGER,        IsBitMeter && (_State->_BitMeterMode == BitMeterMode::Integer));
+    EnablePageItem(IDC_OPACITY_MODE,            IsBitMeter);
  
     // Spectrogram
-    GetDlgItem(IDC_SCROLLING_SPECTROGRAM)   .EnableWindow(IsSpectrogram);
-    GetDlgItem(IDC_HORIZONTAL_SPECTROGRAM)  .EnableWindow(IsSpectrogram);
-    GetDlgItem(IDC_SPECTRUM_BAR_METRICS)    .EnableWindow(IsSpectrogram && !_State->_IsHorizontalSpectrogram);
-    GetDlgItem(IDC_SPECTROGRAM_LEGEND)      .EnableWindow(IsSpectrogram);
+    EnablePageItem(IDC_SCROLLING_SPECTROGRAM,   IsSpectrogram);
+    EnablePageItem(IDC_HORIZONTAL_SPECTROGRAM,  IsSpectrogram);
+    EnablePageItem(IDC_SPECTRUM_BAR_METRICS,    IsSpectrogram && !_State->_IsHorizontalSpectrogram);
+    EnablePageItem(IDC_SPECTROGRAM_LEGEND,      IsSpectrogram);
 
     // Peak/RMS Meter
-    GetDlgItem(IDC_HORIZONTAL_PEAK_METER)   .EnableWindow(IsPeakMeter);
-    GetDlgItem(IDC_RMS_PLUS_3)              .EnableWindow(IsPeakMeter);
-    GetDlgItem(IDC_CENTER_SCALE)            .EnableWindow(IsPeakMeter);
-    GetDlgItem(IDC_SCALE_LINES)             .EnableWindow(IsPeakMeter);
+    for (const auto & Iter :
+    {
+        IDC_HORIZONTAL_PEAK_METER,
+        IDC_RMS_PLUS_3,
+        IDC_CENTER_SCALE,
+        IDC_SCALE_LINES,
 
-    GetDlgItem(IDC_RMS_WINDOW)              .EnableWindow(IsPeakMeter);
-    GetDlgItem(IDC_RMS_WINDOW_SPIN)         .EnableWindow(IsPeakMeter);
-    GetDlgItem(IDC_BAR_GAP)                 .EnableWindow(IsPeakMeter);
-    GetDlgItem(IDC_MAX_BAR_SIZE)            .EnableWindow(IsPeakMeter);
+        IDC_RMS_WINDOW,
+        IDC_RMS_WINDOW_SPIN,
+        IDC_PEAK_BAR_GAP,
+        IDC_MAX_BAR_SIZE,
+    })
+        EnablePageItem(Iter, IsPeakMeter);
 
     // Balance/Correlation Meter
-    GetDlgItem(IDC_HORIZONTAL_LEVEL_METER)  .EnableWindow(IsBalanceMeter);
+    EnablePageItem(IDC_HORIZONTAL_LEVEL_METER,  IsBalanceMeter);
 
     // Oscilloscope / Goniometer
-    GetDlgItem(IDC_XY_MODE)             .EnableWindow(IsOscilloscope);
+    EnablePageItem(IDC_XY_MODE,                 IsOscilloscope);
 
-    GetDlgItem(IDC_X_GAIN)              .EnableWindow((IsOscilloscope && _State->_XYMode) || IsGoniometer);
-    GetDlgItem(IDC_Y_GAIN)              .EnableWindow(IsOscilloscope || IsGoniometer);                        // Available in both oscilloscope modes.
-    GetDlgItem(IDC_ROTATION)            .EnableWindow((IsOscilloscope && _State->_XYMode));
-    GetDlgItem(IDC_FRAME_COUNT)         .EnableWindow(IsOscilloscope || IsGoniometer);                        // Available in both oscilloscope modes.
+    EnablePageItem(IDC_X_GAIN,                  (IsOscilloscope && _State->_XYMode) || IsGoniometer);
+    EnablePageItem(IDC_Y_GAIN,                  IsOscilloscope || IsGoniometer);                        // Available in both oscilloscope modes.
+    EnablePageItem(IDC_ROTATION,                (IsOscilloscope && _State->_XYMode));
+    EnablePageItem(IDC_FRAME_COUNT,             IsOscilloscope || IsGoniometer);                        // Available in both oscilloscope modes.
 
-    GetDlgItem(IDC_PHOSPHOR_DECAY)      .EnableWindow(IsOscilloscope || IsGoniometer);
+    EnablePageItem(IDC_PHOSPHOR_DECAY,          IsOscilloscope || IsGoniometer);
 
-    GetDlgItem(IDC_BLUR_SIGMA)          .EnableWindow((IsOscilloscope ||IsGoniometer) && _State->_HasPhosphorDecay);
-    GetDlgItem(IDC_AFTERGLOW)           .EnableWindow((IsOscilloscope ||IsGoniometer) && _State->_HasPhosphorDecay);
+    EnablePageItem(IDC_BLUR_SIGMA,              (IsOscilloscope ||IsGoniometer) && _State->_HasPhosphorDecay);
+    EnablePageItem(IDC_AFTERGLOW,               (IsOscilloscope ||IsGoniometer) && _State->_HasPhosphorDecay);
 
-    GetDlgItem(IDC_DOWNMIX)             .EnableWindow(IsOscilloscope && !_State->_XYMode);
-    GetDlgItem(IDC_ZERO_CROSSING)       .EnableWindow(IsOscilloscope);
+    EnablePageItem(IDC_DOWNMIX,                 IsOscilloscope && !_State->_XYMode);
+    EnablePageItem(IDC_ZERO_CROSSING,           IsOscilloscope);
 
-    GetDlgItem(IDC_GONIOMETER_MODE)     .EnableWindow(IsGoniometer);
-    GetDlgItem(IDC_LOW_VISUAL_GAIN)     .EnableWindow(IsGoniometer);
-    GetDlgItem(IDC_MID_VISUAL_GAIN)     .EnableWindow(IsGoniometer);
-    GetDlgItem(IDC_HIGH_VISUAL_GAIN)    .EnableWindow(IsGoniometer);
+    for (const auto & Iter :
+    {
+        IDC_GONIOMETER_MODE,
+        IDC_LOW_VISUAL_GAIN,
+        IDC_MID_VISUAL_GAIN,
+        IDC_HIGH_VISUAL_GAIN,
+    })
+        EnablePageItem(Iter, IsGoniometer);
+
+    if (IsEyeCandy)
+        UpdateEffect();
+
+    for (const auto & Iter :
+    {
+        IDC_EFFECT_CATEGORY,
+        IDC_EFFECT,
+        IDC_EFFECT_QUALITY,
+        IDC_EFFECT_SPEED,
+        IDC_EFFECT_BRIGHTNESS,
+        IDC_EFFECT_DENSITY,
+    })
+        EnablePageItem(Iter, IsEyeCandy);
+}
+
+/// <summary>
+/// Updates the Effects combobox.
+/// </summary>
+void visualization_page_t::UpdateEffect() noexcept
+{
+    const auto Category = EffectCategories[(size_t) _State->_EffectCategoryId];
+
+    auto w = CComboBox(::GetDlgItem(_CurrentPage, IDC_EFFECT));
+
+    w.ResetContent();
+
+    for (const auto & x : Category.Effects)
+        w.AddString(x.Name.c_str());
+
+    auto it = std::ranges::find_if(Category.Effects, [&](effect_descriptor_t ed) { return ed.Id == _State->_EffectId; });
+
+    if (it != Category.Effects.end())
+        w.SetCurSel((int) std::ranges::distance(Category.Effects.begin(), it));
 }
 
 /// <summary>
@@ -326,9 +308,7 @@ void visualization_page_t::OnSelectionChanged(UINT notificationCode, int id, CWi
 
     auto ChangedSettings = ConfigurationChanges::All;
 
-    auto cb = (CComboBox) w;
-
-    const int SelectedIndex = cb.GetCurSel();
+    const int SelectedIndex = (int) ::SendMessageW(w, CB_GETCURSEL, 0, 0);
 
     switch (id)
     {
@@ -370,6 +350,53 @@ void visualization_page_t::OnSelectionChanged(UINT notificationCode, int id, CWi
             ChangedSettings = ConfigurationChanges::Goniometer;
             break;
         }
+        case IDC_EFFECT_CATEGORY:
+        {
+            _State->_EffectCategoryId = (EyeCandy::Category) SelectedIndex;
+
+            const auto Category = EffectCategories[(size_t) _State->_EffectCategoryId];
+
+            _State->_EffectId = Category.Effects[0].Id;
+
+            UpdateEffect();
+
+            ChangedSettings = ConfigurationChanges::All;
+            break;
+        }
+
+        case IDC_EFFECT:
+        {
+            const auto Category = EffectCategories[(size_t) _State->_EffectCategoryId];
+
+            _State->_EffectId = Category.Effects[(size_t) SelectedIndex].Id;
+
+            ChangedSettings = ConfigurationChanges::All;
+            break;
+        }
+
+        case IDC_EFFECT_QUALITY:
+        {
+            _State->_EffectQuality = (EyeCandy::Quality) SelectedIndex;
+            break;
+        }
+
+        case IDC_EFFECT_SPEED:
+        {
+            _State->_EffectSpeed = (EyeCandy::Speed) SelectedIndex;
+            break;
+        }
+
+        case IDC_EFFECT_BRIGHTNESS:
+        {
+            _State->_EffectBrightness = (EyeCandy::Brightness) SelectedIndex;
+            break;
+        }
+
+        case IDC_EFFECT_DENSITY:
+        {
+            _State->_EffectDensity = (EyeCandy::Density) SelectedIndex;
+            break;
+        }
     }
 
     NotifyParent(ChangedSettings);
@@ -378,10 +405,12 @@ void visualization_page_t::OnSelectionChanged(UINT notificationCode, int id, CWi
 /// <summary>
 /// Handles the notification when a button is clicked.
 /// </summary>
-void visualization_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
+void visualization_page_t::OnButtonClick(UINT, int id, CWindow w) noexcept
 {
     if (_State == nullptr)
         return;
+
+    const bool IsChecked = (::SendMessageW(w, BM_GETCHECK, 0, 0) == BST_CHECKED);
 
     auto ChangedSettings = ConfigurationChanges::All;
 
@@ -392,7 +421,7 @@ void visualization_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
         case IDC_RESET_PEAKS:
         {
-            _State->_ResetPeaksOnTrackChange = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_ResetPeaksOnTrackChange = IsChecked;
 
             UpdateControls();
             break;
@@ -400,7 +429,7 @@ void visualization_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
         case IDC_LED_MODE:
         {
-            _State->_LEDMode = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_LEDMode = IsChecked;
 
             UpdateControls();
             break;
@@ -408,19 +437,19 @@ void visualization_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
         case IDC_LED_INTEGRAL_SIZE:
         {
-            _State->_LEDIntegralSize = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_LEDIntegralSize = IsChecked;
             break;
         }
 
         case IDC_SCROLLING_SPECTROGRAM:
         {
-            _State->_IsScrollingSpectrogram = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_IsScrollingSpectrogram = IsChecked;
             break;
         }
 
         case IDC_HORIZONTAL_SPECTROGRAM:
         {
-            _State->_IsHorizontalSpectrogram = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_IsHorizontalSpectrogram = IsChecked;
 
             UpdateControls();
             break;
@@ -428,19 +457,19 @@ void visualization_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
         case IDC_SPECTRUM_BAR_METRICS:
         {
-            _State->_UseSpectrumBarMetrics = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_UseSpectrumBarMetrics = IsChecked;
             break;
         }
 
         case IDC_SPECTROGRAM_LEGEND:
         {
-            _State->_SpectrogramLegend = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_SpectrogramLegend = IsChecked;
             break;
         }
 
         case IDC_OPACITY_MODE:
         {
-            _State->_OpacityMode = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_OpacityMode = IsChecked;
 
             ChangedSettings = ConfigurationChanges::Layout;
             break;
@@ -448,31 +477,31 @@ void visualization_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
         case IDC_HORIZONTAL_PEAK_METER:
         {
-            _State->_IsHorizontalPeakMeter = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_IsHorizontalPeakMeter = IsChecked;
             break;
         }
 
         case IDC_RMS_PLUS_3:
         {
-            _State->_HasRMSPlus3 = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_HasRMSPlus3 = IsChecked;
             break;
         }
 
         case IDC_CENTER_SCALE:
         {
-            _State->_HasCenterScale = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_HasCenterScale = IsChecked;
             break;
         }
 
         case IDC_SCALE_LINES:
         {
-            _State->_HasScaleLines = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_HasScaleLines = IsChecked;
             break;
         }
 
         case IDC_HORIZONTAL_LEVEL_METER:
         {
-            _State->_IsHorizontalLevelMeter = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_IsHorizontalLevelMeter = IsChecked;
 
             ChangedSettings = ConfigurationChanges::Oscilloscope;
             break;
@@ -480,7 +509,7 @@ void visualization_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
         case IDC_XY_MODE:
         {
-            _State->_XYMode = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_XYMode = IsChecked;
 
             UpdateControls();
 
@@ -490,7 +519,7 @@ void visualization_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
         case IDC_PHOSPHOR_DECAY:
         {
-            _State->_HasPhosphorDecay = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_HasPhosphorDecay = IsChecked;
 
             UpdateControls();
 
@@ -500,7 +529,7 @@ void visualization_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
         case IDC_DOWNMIX:
         {
-            _State->_Downmix = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_Downmix = IsChecked;
 
             UpdateControls();
 
@@ -510,7 +539,7 @@ void visualization_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 
         case IDC_ZERO_CROSSING:
         {
-            _State->_ZeroCrossingTrigger = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+            _State->_ZeroCrossingTrigger = IsChecked;
 
             UpdateControls();
 
@@ -530,7 +559,13 @@ LRESULT visualization_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
     if ((_State == nullptr) || (nmhd->idFrom != IDC_RMS_WINDOW_SPIN))
         return 1;
 
-    CommitEdit(IDC_RMS_WINDOW);
+    // Commit the changes to the editbox.
+    const HWND hEdit = CUpDownCtrl(nmhd->hwndFrom).GetBuddy();
+
+    if (hEdit == nullptr)
+        return 1;
+
+    CommitEdit(hEdit, ::GetDlgCtrlID(hEdit));
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
@@ -547,9 +582,10 @@ LRESULT visualization_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
         case IDC_RMS_WINDOW_SPIN:
         {
             Position = CalculateSpinPosition((int64_t) std::lround(_State->_RMSWindow * 1000.), (int64_t) std::lround(MinRMSWindow * 1000.), (int64_t) std::lround(MaxRMSWindow * 1000.), nmud->iDelta);
+
             HasChanged = SetProperty(_State->_RMSWindow, (double) Position / 1000.);
 
-            SetNumericEdit(IDC_RMS_WINDOW, _State->_RMSWindow, 0, 3);
+            SetNumericEdit(hEdit, _State->_RMSWindow, 0, 3);
             break;
         }
     }
@@ -566,20 +602,20 @@ LRESULT visualization_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
 /// <summary>
 /// Validates and commits a numeric edit control.
 /// </summary>
-bool visualization_page_t::CommitEdit(int id) noexcept
+bool visualization_page_t::CommitEdit(HWND hControl, int id) noexcept
 {
-    if ((_State == nullptr) || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+    if ((_State == nullptr) || (_DirtyEdits.find(hControl) == _DirtyEdits.end()))
         return false;
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
-    _DirtyEdits.erase(id);
+    _DirtyEdits.erase(hControl);
 
     auto ChangedSettings = ConfigurationChanges::All;
 
     WCHAR Text[MAX_PATH] = { };
 
-    GetDlgItemTextW(id, Text, _countof(Text));
+    (void) ::GetWindowTextW(hControl, Text, std::size(Text));
 
     const bool IsInteger = (id == IDC_BITS_PER_INTEGER) || (id == IDC_FRAME_COUNT);
     const auto [Integer, Real, IsValid] = ParseNumericValue(Text, IsInteger ? NumericType::Integer : NumericType::Real);
@@ -588,12 +624,21 @@ bool visualization_page_t::CommitEdit(int id) noexcept
 
     switch (id)
     {
+        case IDC_BAR_GAP:
+        {
+            if (IsValid)
+                HasChanged = SetProperty(_State->_BarGap, (float) std::clamp(Real, (double) MinBarGap, (double) MaxBarGap));
+
+            SetNumericEdit(hControl, (int64_t) std::lround(_State->_BarGap));
+            break;
+        }
+
         case IDC_HOLD_DURATION:
         {
             if (IsValid)
                 HasChanged = SetProperty(_State->_HoldDuration, (double) std::clamp(Real, (double) MinHoldDuration, (double) MaxHoldDuration));
 
-            SetNumericEdit(id, _State->_HoldDuration, 0, 1);
+            SetNumericEdit(hControl, _State->_HoldDuration, 0, 1);
 
             ChangedSettings = ConfigurationChanges::Renderer;
             break;
@@ -604,7 +649,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_FallSpeed, (double) std::clamp(Real, (double) MinFallSpeed, (double) MaxFallSpeed));
 
-            SetNumericEdit(id, _State->_FallSpeed, 0, 1);
+            SetNumericEdit(hControl, _State->_FallSpeed, 0, 1);
 
             ChangedSettings = ConfigurationChanges::Renderer;
             break;
@@ -615,7 +660,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_LEDLight, (float) std::clamp(Real, (double) MinLEDSize, (double) MaxLEDSize));
 
-            SetNumericEdit(id, _State->_LEDLight, 0, 0);
+            SetNumericEdit(hControl, _State->_LEDLight, 0, 0);
             break;
         }
 
@@ -624,7 +669,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_LEDGap, (float) std::clamp(Real, (double) MinLEDGap, (double) MaxLEDGap));
 
-            SetNumericEdit(id, _State->_LEDGap, 0, 0);
+            SetNumericEdit(hControl, _State->_LEDGap, 0, 0);
             break;
         }
 
@@ -633,7 +678,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_InnerRadius, (float) (std::clamp(Real, (double) MinInnerRadius, (double) MaxInnerRadius) / 100.));
 
-            SetNumericEdit(id, _State->_InnerRadius * 100., 0, 1);
+            SetNumericEdit(hControl, _State->_InnerRadius * 100., 0, 1);
             break;
         }
 
@@ -642,7 +687,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_OuterRadius, (float) (std::clamp(Real, (double) MinInnerRadius, (double) MaxInnerRadius) / 100.));
 
-            SetNumericEdit(id, _State->_OuterRadius * 100., 0, 1);
+            SetNumericEdit(hControl, _State->_OuterRadius * 100., 0, 1);
             break;
         }
 
@@ -651,7 +696,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_AngularVelocity, (float) std::clamp(Real, (double) MinAngularVelocity, (double) MaxAngularVelocity));
 
-            SetNumericEdit(id, _State->_AngularVelocity, 0, 1);
+            SetNumericEdit(hControl, _State->_AngularVelocity, 0, 1);
             break;
         }
 
@@ -660,7 +705,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_BitsPerInteger, (uint8_t) std::clamp(Integer, (int64_t) MinBitsPerInteger, (int64_t) MaxBitsPerInteger));
 
-            SetNumericEdit(id, (int64_t) _State->_BitsPerInteger);
+            SetNumericEdit(hControl, (int64_t) _State->_BitsPerInteger);
             break;
         }
 
@@ -669,17 +714,18 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_RMSWindow, (double) std::clamp(Real, (double) MinRMSWindow, (double) MaxRMSWindow));
 
-            SetNumericEdit(id, _State->_RMSWindow, 0, 3);
-            SetSpinPosition(IDC_RMS_WINDOW_SPIN, (int) std::lround(_State->_RMSWindow * 1000.));
+            SetNumericEdit(hControl, _State->_RMSWindow, 0, 3);
+
+            SetSpinPosition(hControl, (int) std::lround(_State->_RMSWindow * 1000.));
             break;
         }
 
-        case IDC_BAR_GAP:
+        case IDC_PEAK_BAR_GAP:
         {
             if (IsValid)
                 HasChanged = SetProperty(_State->_PeakBarGap, (float) std::clamp(Real, (double) MinBarGap, (double) MaxBarGap));
 
-            SetNumericEdit(id, (int64_t) std::lround(_State->_PeakBarGap));
+            SetNumericEdit(hControl, (int64_t) std::lround(_State->_PeakBarGap));
             break;
         }
 
@@ -688,7 +734,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_MaxBarSize, (float) std::clamp(Real, (double) MinBarSize, (double) MaxBarSize));
 
-            SetNumericEdit(id, (int64_t) std::lround(_State->_MaxBarSize));
+            SetNumericEdit(hControl, (int64_t) std::lround(_State->_MaxBarSize));
             break;
         }
 
@@ -697,7 +743,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_XInputGain, (double) std::clamp(Real, (double) MinXGain, (double) MaxXGain));
 
-            SetNumericEdit(id, _State->_XInputGain, 0, 2);
+            SetNumericEdit(hControl, _State->_XInputGain, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
             break;
@@ -708,7 +754,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_YInputGain, (double) std::clamp(Real, (double) MinYGain, (double) MaxYGain));
 
-            SetNumericEdit(id, _State->_YInputGain, 0, 2);
+            SetNumericEdit(hControl, _State->_YInputGain, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
             break;
@@ -719,7 +765,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_Rotation, (float) std::clamp(Real, (double) MinRotation, (double) MaxRotation));
 
-            SetNumericEdit(id, _State->_Rotation, 0, 2);
+            SetNumericEdit(hControl, _State->_Rotation, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Oscilloscope;
             break;
@@ -730,7 +776,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_FrameCount, (uint32_t) std::clamp(Integer, (int64_t) MinFrameCount, (int64_t) MaxFrameCount));
 
-            SetNumericEdit(id, (int64_t) _State->_FrameCount);
+            SetNumericEdit(hControl, (int64_t) _State->_FrameCount);
 
             ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
             break;
@@ -741,7 +787,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_BlurSigma, (float) std::clamp(Real, (double) MinBlurSigma, (double) MaxBlurSigma));
 
-            SetNumericEdit(id, _State->_BlurSigma, 0, 2);
+            SetNumericEdit(hControl, _State->_BlurSigma, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
             break;
@@ -752,7 +798,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_Afterglow, (float) std::clamp(Real, (double) MinAfterGlow, (double) MaxAfterglow));
 
-            SetNumericEdit(id, _State->_Afterglow, 0, 2);
+            SetNumericEdit(hControl, _State->_Afterglow, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Oscilloscope | ConfigurationChanges::Goniometer;
             break;
@@ -763,7 +809,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_LowVisualGain, (double) std::clamp(Real, (double) MinVisualGain, (double) MaxVisualGain));
 
-            SetNumericEdit(id, _State->_LowVisualGain, 0, 2);
+            SetNumericEdit(hControl, _State->_LowVisualGain, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Goniometer;
             break;
@@ -774,7 +820,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_MidVisualGain, (double) std::clamp(Real, (double) MinVisualGain, (double) MaxVisualGain));
 
-            SetNumericEdit(id, _State->_MidVisualGain, 0, 2);
+            SetNumericEdit(hControl, _State->_MidVisualGain, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Goniometer;
             break;
@@ -785,7 +831,7 @@ bool visualization_page_t::CommitEdit(int id) noexcept
             if (IsValid)
                 HasChanged = SetProperty(_State->_HighVisualGain, (double) std::clamp(Real, (double) MinVisualGain, (double) MaxVisualGain));
 
-            SetNumericEdit(id, _State->_HighVisualGain, 0, 2);
+            SetNumericEdit(hControl, _State->_HighVisualGain, 0, 2);
 
             ChangedSettings = ConfigurationChanges::Goniometer;
             break;
@@ -799,4 +845,604 @@ bool visualization_page_t::CommitEdit(int id) noexcept
         NotifyParent(ChangedSettings);
 
     return HasChanged;
+}
+
+/// <summary>
+/// Refreshes the controls of a child page when it becomes visible.
+/// </summary>
+void visualization_page_t::InitializeChildControls(HWND hPage) noexcept
+{
+    if (_State == nullptr)
+        return;
+
+    auto Scope = msc::toggle_t(_IgnoreNotifications, true);
+
+    for (auto hControl = ::GetWindow(hPage, GW_CHILD); hControl != nullptr; hControl = ::GetWindow(hControl, GW_HWNDNEXT))
+    {
+        const int ID = ::GetDlgCtrlID(hControl);
+
+        switch (ID)
+        {
+            case IDC_RESET_PEAKS:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_ResetPeaksOnTrackChange, 0);
+                break;
+            }
+
+            case IDC_LED_MODE:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_LEDMode, 0);
+                break;
+            }
+
+            case IDC_LED_INTEGRAL_SIZE:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_LEDIntegralSize, 0);
+                break;
+            }
+
+            case IDC_OPACITY_MODE:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_OpacityMode, 0);
+                break;
+            }
+
+            case IDC_SCROLLING_SPECTROGRAM:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_IsScrollingSpectrogram, 0);
+                break;
+            }
+
+            case IDC_HORIZONTAL_SPECTROGRAM:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_IsHorizontalSpectrogram, 0);
+                break;
+            }
+
+            case IDC_SPECTRUM_BAR_METRICS:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_UseSpectrumBarMetrics, 0);
+                break;
+            }
+
+            case IDC_SPECTROGRAM_LEGEND:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_SpectrogramLegend, 0);
+                break;
+            }
+
+            case IDC_HORIZONTAL_PEAK_METER:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_IsHorizontalPeakMeter, 0);
+                break;
+            }
+
+            case IDC_RMS_PLUS_3:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_HasRMSPlus3, 0);
+                break;
+            }
+
+            case IDC_CENTER_SCALE:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_HasCenterScale, 0);
+                break;
+            }
+
+            case IDC_SCALE_LINES:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_HasScaleLines, 0);
+                break;
+            }
+
+            case IDC_HORIZONTAL_LEVEL_METER:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_IsHorizontalLevelMeter, 0);
+                break;
+            }
+
+            case IDC_XY_MODE:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_XYMode, 0);
+                break;
+            }
+
+            case IDC_PHOSPHOR_DECAY:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_HasPhosphorDecay, 0);
+                break;
+            }
+
+            case IDC_DOWNMIX:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_Downmix, 0);
+                break;
+            }
+
+            case IDC_ZERO_CROSSING:
+            {
+                ::SendMessageW(hControl, BM_SETCHECK, _State->_ZeroCrossingTrigger, 0);
+                break;
+            }
+
+            case IDC_PEAK_MODE:
+            {
+                auto ComboBox = CComboBox(hControl);
+
+                if (ComboBox.GetCount() == 0)
+                {
+                    for (const auto & Name : { L"None", L"Classic", L"Gravity", L"AIMP", L"Fade Out", L"Fading AIMP" })
+                        ComboBox.AddString(Name);
+                }
+
+                ComboBox.SetCurSel((int) _State->_PeakMode);
+                break;
+            }
+
+            case IDC_BIT_METER_MODE:
+            {
+                auto ComboBox = CComboBox(hControl);
+
+                if (ComboBox.GetCount() == 0)
+                {
+                    for (const auto & Name : { L"Floating-point", L"Integer" })
+                        ComboBox.AddString(Name);
+                }
+
+                ComboBox.SetCurSel((int) _State->_BitMeterMode);
+                break;
+            }
+
+            case IDC_GONIOMETER_MODE:
+            {
+                auto ComboBox = CComboBox(hControl);
+
+                if (ComboBox.GetCount() == 0)
+                {
+                    for (const auto & Name : { L"Mono", L"RGB", L"Triband" })
+                        ComboBox.AddString(Name);
+                }
+
+                ComboBox.SetCurSel((int) _State->_GoniometerColorMode);
+                break;
+            }
+
+            // Effect Category
+            case IDC_EFFECT_CATEGORY:
+            {
+                auto ComboBox = CComboBox(hControl);
+
+                if (ComboBox.GetCount() == 0)
+                {
+                    for (const auto & x : EffectCategories)
+                        ComboBox.AddString(x.Name.c_str());
+                }
+
+                auto it = std::ranges::find_if(EffectCategories, [&](effect_category_t ec) { return ec.Id == _State->_EffectCategoryId; });
+
+                if (it != EffectCategories.end())
+                    ComboBox.SetCurSel((int) std::ranges::distance(EffectCategories.begin(), it));
+
+                break;
+            }
+
+            // Effect Quality
+            case IDC_EFFECT_QUALITY:
+            {
+                auto ComboBox = CComboBox(hControl);
+
+                if (ComboBox.GetCount() == 0)
+                {
+                    for (const auto & x : { L"Low", L"Medium", L"High" })
+                        ComboBox.AddString(x);
+                }
+
+                ComboBox.SetCurSel((int) _State->_EffectQuality);
+                break;
+            }
+
+            // Effect Speed
+            case IDC_EFFECT_SPEED:
+            {
+                auto ComboBox = CComboBox(hControl);
+
+                if (ComboBox.GetCount() == 0)
+                {
+                    for (const auto & x : { L"Slow", L"Normal", L"Fast" })
+                        ComboBox.AddString(x);
+                }
+
+                ComboBox.SetCurSel((int) _State->_EffectSpeed);
+                break;
+            }
+
+            // Effect Brightness
+            case IDC_EFFECT_BRIGHTNESS:
+            {
+                auto ComboBox = CComboBox(hControl);
+
+                if (ComboBox.GetCount() == 0)
+                {
+                    for (const auto & x : { L"Low", L"Medium", L"High" })
+                        ComboBox.AddString(x);
+                }
+
+                ComboBox.SetCurSel((int) _State->_EffectBrightness);
+                break;
+            }
+
+            // Effect Density
+            case IDC_EFFECT_DENSITY:
+            {
+                auto ComboBox = CComboBox(hControl);
+
+                if (ComboBox.GetCount() == 0)
+                {
+                    for (const auto & x : { L"Low", L"Medium", L"High" })
+                        ComboBox.AddString(x);
+                }
+
+                ComboBox.SetCurSel((int) _State->_EffectDensity);
+                break;
+            }
+
+            case IDC_RMS_WINDOW:
+            {
+                InitializeNumericEdit(hControl, _State->_RMSWindow, 0, 3);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_RMSWindow, 0, 3)));
+
+                break;
+            }
+
+            case IDC_RMS_WINDOW_SPIN:
+            {
+                UDACCEL Accel[] =
+                {
+                    { 1,  100 }, // 100ms
+                    { 2,  500 }, // 500ms
+                    { 3, 1000 }, // 1s
+                };
+
+                InitializeSpinControl(hControl, (int) std::lround(_State->_RMSWindow * 1000.), (int) std::lround(MinRMSWindow * 1000.), (int) std::lround(MaxRMSWindow * 1000.), Accel, std::size(Accel));
+                break;
+            }
+
+            case IDC_BAR_GAP:
+            {
+                InitializeNumericEdit(hControl, (int64_t) _State->_BarGap);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_int((int64_t) _State->_BarGap)));
+                break;
+            }
+
+            case IDC_BITS_PER_INTEGER:
+            {
+                InitializeNumericEdit(hControl, (int64_t) _State->_BitsPerInteger);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_int((int64_t) _State->_BitsPerInteger)));
+                break;
+            }
+
+            case IDC_PEAK_BAR_GAP:
+            {
+                InitializeNumericEdit(hControl, (int64_t) _State->_PeakBarGap);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_int((int64_t) _State->_PeakBarGap)));
+                break;
+            }
+
+            case IDC_MAX_BAR_SIZE:
+            {
+                InitializeNumericEdit(hControl, (int64_t) _State->_MaxBarSize);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_int((int64_t) _State->_MaxBarSize)));
+                break;
+            }
+
+            case IDC_FRAME_COUNT:
+            {
+                InitializeNumericEdit(hControl, (int64_t) _State->_FrameCount);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_int((int64_t) _State->_FrameCount)));
+                break;
+            }
+
+            case IDC_HOLD_DURATION:
+            {
+                InitializeNumericEdit(hControl, _State->_HoldDuration, 0, 1);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_HoldDuration, 0, 1)));
+                break;
+            }
+
+            case IDC_FALL_SPEED:
+            {
+                InitializeNumericEdit(hControl, _State->_FallSpeed, 0, 1);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_FallSpeed, 0, 1)));
+                break;
+            }
+
+            case IDC_LED_SIZE:
+            {
+                InitializeNumericEdit(hControl, _State->_LEDLight, 0, 0);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_LEDLight, 0, 0)));
+                break;
+            }
+
+            case IDC_LED_GAP:
+            {
+                InitializeNumericEdit(hControl, _State->_LEDGap, 0, 0);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_LEDGap, 0, 0)));
+                break;
+            }
+
+            case IDC_INNER_RADIUS:
+            {
+                InitializeNumericEdit(hControl, _State->_InnerRadius * 100., 0, 1);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_InnerRadius * 100., 0, 1)));
+                break;
+            }
+
+            case IDC_OUTER_RADIUS:
+            {
+                InitializeNumericEdit(hControl, _State->_OuterRadius * 100., 0, 1);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_OuterRadius * 100., 0, 1)));
+                break;
+            }
+
+            case IDC_ANGULAR_VELOCITY:
+            {
+                InitializeNumericEdit(hControl, _State->_AngularVelocity, 0, 1);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_AngularVelocity, 0, 1)));
+                break;
+            }
+
+            case IDC_X_GAIN:
+            {
+                InitializeNumericEdit(hControl, _State->_XInputGain);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_XInputGain, 0, 2)));
+                break;
+            }
+
+            case IDC_Y_GAIN:
+            {
+                InitializeNumericEdit(hControl, _State->_YInputGain);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_YInputGain, 0, 2)));
+                break;
+            }
+
+            case IDC_ROTATION:
+            {
+                InitializeNumericEdit(hControl, _State->_Rotation);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_Rotation, 0, 2)));
+                break;
+            }
+
+            case IDC_BLUR_SIGMA:
+            {
+                InitializeNumericEdit(hControl, _State->_BlurSigma);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_BlurSigma, 0, 2)));
+                break;
+            }
+
+            case IDC_AFTERGLOW:
+            {
+                InitializeNumericEdit(hControl, _State->_Afterglow);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_Afterglow, 0, 2)));
+                break;
+            }
+
+            case IDC_LOW_VISUAL_GAIN:
+            {
+                InitializeNumericEdit(hControl, _State->_LowVisualGain);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_LowVisualGain, 0, 2)));
+                break;
+            }
+
+            case IDC_MID_VISUAL_GAIN:
+            {
+                InitializeNumericEdit(hControl, _State->_MidVisualGain);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_MidVisualGain, 0, 2)));
+                break;
+            }
+
+            case IDC_HIGH_VISUAL_GAIN:
+            {
+                InitializeNumericEdit(hControl, _State->_HighVisualGain);
+
+                if (!_DirtyEdits.contains(hControl))
+                    CEdit(hControl).SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(_State->_HighVisualGain, 0, 2)));
+                break;
+            }
+
+            default:
+                break;
+        }
+    }
+}
+
+/// <summary>
+/// Forwards notifications from the child dialog controls to the configuration page.
+/// </summary>
+INT_PTR CALLBACK visualization_page_t::ChildDialogProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) noexcept
+{
+    if (msg == WM_INITDIALOG)
+    {
+        ::SetWindowLongPtrW(hWnd, GWLP_USERDATA, lParam);
+
+        return TRUE;
+    }
+
+    const auto Page = (visualization_page_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+
+    if (Page == nullptr)
+        return FALSE;
+
+    switch (msg)
+    {
+        case WM_COMMAND:
+        {
+            ::SendMessageW(Page->m_hWnd, msg, wParam, lParam);
+
+            return TRUE;
+        }
+
+        case WM_NOTIFY:
+        {
+            ::SetWindowLongPtrW(hWnd, DWLP_MSGRESULT, ::SendMessageW(Page->m_hWnd, msg, wParam, lParam));
+
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+/// <summary>
+/// Creates the visualization-specific child dialog pages.
+/// </summary>
+void visualization_page_t::CreateChildPages() noexcept
+{
+    static constexpr int Resources[] =
+    {
+        IDD_VISUALIZATION_SPECTRUM_BARS,
+        IDD_VISUALIZATION_SPECTRUM_CURVE,
+        IDD_VISUALIZATION_SPECTROGRAM,
+        IDD_VISUALIZATION_PEAK_METER,
+        IDD_VISUALIZATION_LEVEL_METER,
+        IDD_VISUALIZATION_RADIAL,
+        IDD_VISUALIZATION_OSCILLOSCOPE,
+        IDD_VISUALIZATION_BIT_METER,
+        IDD_VISUALIZATION_EYE_CANDY,
+    };
+
+    const auto hInstance = (HINSTANCE) ::GetWindowLongPtrW(m_hWnd, GWLP_HINSTANCE);
+
+    for (size_t i = 0; i < _ChildPages.size(); ++i)
+    {
+        _ChildPages[i] = ::CreateDialogParamW(hInstance, MAKEINTRESOURCEW(Resources[i]), m_hWnd, ChildDialogProc, (LPARAM) this);
+
+        if (_ChildPages[i] != nullptr)
+            _DarkMode.AddDialogWithControls(_ChildPages[i]);
+    }
+}
+
+/// <summary>
+/// Displays only the child page applicable to the selected visualization.
+/// </summary>
+void visualization_page_t::ShowChildPages() noexcept
+{
+    const auto Type = _State->_VisualizationType;
+
+    const auto IsBars         = (Type == VisualizationType::Bars);
+    const auto IsCurve        = (Type == VisualizationType::Curve);
+    const auto IsSpectrogram  = (Type == VisualizationType::Spectrogram);
+    const auto IsPeakMeter    = (Type == VisualizationType::PeakMeter);
+    const auto IsBalanceMeter = (Type == VisualizationType::BalanceMeter);
+    const auto IsRadial       = (Type == VisualizationType::RadialBars)   || (Type == VisualizationType::RadialCurve);
+    const auto IsOscilloscope = (Type == VisualizationType::Oscilloscope) || (Type == VisualizationType::Goniometer);
+    const auto IsBitMeter     = (Type == VisualizationType::BitMeter);
+    const auto IsEyeCandy     = (Type == VisualizationType::EyeCandy);
+
+    const bool IsVisible[] =
+    {
+        IsBars,
+        IsCurve,
+        IsSpectrogram,
+        IsPeakMeter,
+        IsBalanceMeter,
+        IsRadial,
+        IsOscilloscope,
+        IsBitMeter,
+        IsEyeCandy,
+    };
+
+    for (size_t i = 0; i < _ChildPages.size(); ++i)
+    {
+        const auto hPage = _ChildPages[i];
+
+        if (hPage == nullptr)
+            continue;
+
+        if (!IsVisible[i])
+        {
+            ::ShowWindow(hPage, SW_HIDE);
+            continue;
+        }
+
+        _CurrentPage = hPage;
+
+        // Stack the groupboxes vertically, preserving the relative positions of their controls.
+        int Y = 0;
+
+        int OffsetX = 0;
+        int OffsetY = 0;
+
+        RECT Spacing = { 0, 0, 0, IY };
+
+        ::MapDialogRect(hPage, &Spacing);
+
+        for (auto hControl = ::GetWindow(hPage, GW_CHILD); hControl != nullptr; hControl = ::GetWindow(hControl, GW_HWNDNEXT))
+        {
+            RECT Position;
+
+            ::GetWindowRect(hControl, &Position);
+            ::MapWindowPoints(HWND_DESKTOP, hPage, (LPPOINT) &Position, 2);
+
+            WCHAR ClassName[32] = { };
+
+            ::GetClassNameW(hControl, ClassName, std::size(ClassName));
+
+            const bool IsGroupBox = (::_wcsicmp(ClassName, L"Button") == 0) && ((::GetWindowLongPtrW(hControl, GWL_STYLE) & BS_TYPEMASK) == BS_GROUPBOX);
+
+            if (IsGroupBox)
+            {
+                OffsetX = -Position.left;
+                OffsetY = Y - Position.top;
+
+                Y += Position.bottom - Position.top + Spacing.bottom;
+            }
+
+            ::SetWindowPos(hControl, nullptr, Position.left + OffsetX, Position.top + OffsetY, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+
+        if (!::IsWindowVisible(hPage))
+            InitializeChildControls(hPage);
+
+        ::ShowWindow(hPage, SW_SHOWNA);
+    }
 }

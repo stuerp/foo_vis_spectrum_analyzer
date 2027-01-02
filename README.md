@@ -102,7 +102,10 @@ To create the component first build the x86 configuration and next the x64 confi
 
 v0.15.0.0-alpha5, 2027-xx-xx
 
+- New: *Bar Gap* setting to specify the size of the gap between the spectrum bars.
 - Improved: Retain the size and position of the configuration dialog without pressing the OK button.
+- Improved: Usability of the Visualization settings page.
+- Improved: Moved Eye Candy settings to the Visualization page and removed the separate Eye Candy page.
 
 You can read the full history [here](docs/History.md).
 

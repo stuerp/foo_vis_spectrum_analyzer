@@ -1,5 +1,5 @@
 
-/** $VER: StylesPage.h (2026.12.27) P. Stuer - Declares a configuration dialog page. **/
+/** $VER: StylesPage.h (2027.01.02) P. Stuer - Declares a configuration dialog page. **/
 
 #pragma once
 
@@ -69,7 +69,7 @@ private:
     void UpdateControls() noexcept override final;
     void TerminateControls() noexcept final;
 
-    bool CommitEdit(int id) noexcept override final;
+    bool CommitEdit(HWND hControl, int id) noexcept override final;
     void CommitPendingEdits() noexcept;
 
     void InitializeStyles() noexcept;

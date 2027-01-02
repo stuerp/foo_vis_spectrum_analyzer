@@ -251,8 +251,6 @@
     <ClInclude Include="Visuals\EyeCandy\Effects\Trails\HarmonicHarp.h" />
     <ClInclude Include="Visuals\Oscilloscope\AmplitudeScaler.h" />
     <ClInclude Include="Configuration\DialogParameters.h" />
-    <ClInclude Include="Configuration\EyeCandyPage.h" />
-    <ClInclude Include="Configuration\EyeCandyPageLayout.h" />
     <ClInclude Include="Configuration\FiltersPage.h" />
     <ClInclude Include="Configuration\FiltersPageLayout.h" />
     <ClInclude Include="Configuration\FrequenciesPage.h" />
@@ -385,7 +383,6 @@
     <ClCompile Include="Processors\Spectrum\SWIFTAnalyzer.cpp" />
     <ClCompile Include="Processors\Test\TestProcessor.cpp" />
     <ClCompile Include="Configuration\CommonPage.cpp" />
-    <ClCompile Include="Configuration\EyeCandyPage.cpp" />
     <ClCompile Include="Configuration\FiltersPage.cpp" />
     <ClCompile Include="Configuration\FrequenciesPage.cpp" />
     <ClCompile Include="Configuration\GraphsPage.cpp" />
@@ -531,7 +528,6 @@
   <ItemGroup>
     <ResourceCompile Include="Configuration\ColorDialog.rc" />
     <ResourceCompile Include="Configuration\CommonPage.rc" />
-    <ResourceCompile Include="Configuration\EyeCandyPage.rc" />
     <ResourceCompile Include="Configuration\FiltersPage.rc" />
     <ResourceCompile Include="Configuration\FrequenciesPage.rc" />
     <ResourceCompile Include="Configuration\GraphsPage.rc" />

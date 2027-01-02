@@ -1,5 +1,5 @@
 
-/** $VER: FrequenciesPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: FrequenciesPage.cpp (2027.01.02) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -287,25 +287,25 @@ LRESULT frequencies_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
         return 1;
 
     {
-        int EditID = 0;
+        int EditId = 0;
 
         switch (nmhd->idFrom)
         {
-            case IDC_NUM_BANDS_SPIN:        EditID = IDC_NUM_BANDS; break;
-            case IDC_NUM_MEL_BANDS_SPIN:    EditID = IDC_NUM_MEL_BANDS; break;
-            case IDC_LO_FREQUENCY_SPIN:     EditID = IDC_LO_FREQUENCY; break;
-            case IDC_HI_FREQUENCY_SPIN:     EditID = IDC_HI_FREQUENCY; break;
-            case IDC_MIN_NOTE_SPIN:         EditID = IDC_MIN_NOTE; break;
-            case IDC_MAX_NOTE_SPIN:         EditID = IDC_MAX_NOTE; break;
-            case IDC_BANDS_PER_OCTAVE_SPIN: EditID = IDC_BANDS_PER_OCTAVE; break;
-            case IDC_PITCH_SPIN:            EditID = IDC_PITCH; break;
-            case IDC_TRANSPOSE_SPIN:        EditID = IDC_TRANSPOSE; break;
-            case IDC_SKEW_FACTOR_SPIN:      EditID = IDC_SKEW_FACTOR; break;
-            case IDC_BANDWIDTH_SPIN:        EditID = IDC_BANDWIDTH; break;
+            case IDC_NUM_BANDS_SPIN:        EditId = IDC_NUM_BANDS; break;
+            case IDC_NUM_MEL_BANDS_SPIN:    EditId = IDC_NUM_MEL_BANDS; break;
+            case IDC_LO_FREQUENCY_SPIN:     EditId = IDC_LO_FREQUENCY; break;
+            case IDC_HI_FREQUENCY_SPIN:     EditId = IDC_HI_FREQUENCY; break;
+            case IDC_MIN_NOTE_SPIN:         EditId = IDC_MIN_NOTE; break;
+            case IDC_MAX_NOTE_SPIN:         EditId = IDC_MAX_NOTE; break;
+            case IDC_BANDS_PER_OCTAVE_SPIN: EditId = IDC_BANDS_PER_OCTAVE; break;
+            case IDC_PITCH_SPIN:            EditId = IDC_PITCH; break;
+            case IDC_TRANSPOSE_SPIN:        EditId = IDC_TRANSPOSE; break;
+            case IDC_SKEW_FACTOR_SPIN:      EditId = IDC_SKEW_FACTOR; break;
+            case IDC_BANDWIDTH_SPIN:        EditId = IDC_BANDWIDTH; break;
             default:                        return 1;
         }
 
-        CommitEdit(EditID);
+        CommitEdit(GetDlgItem(EditId), EditId);
     }
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
@@ -453,14 +453,14 @@ void frequencies_page_t::OnButtonClick(UINT, int id, CWindow) noexcept
 /// <summary>
 /// Validates and commits a numeric edit control.
 /// </summary>
-bool frequencies_page_t::CommitEdit(int id) noexcept
+bool frequencies_page_t::CommitEdit(HWND hControl, int id) noexcept
 {
-    if ((_State == nullptr) || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+    if ((_State == nullptr) || (_DirtyEdits.find(hControl) == _DirtyEdits.end()))
         return false;
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
-    _DirtyEdits.erase(id);
+    _DirtyEdits.erase(hControl);
 
     auto ChangedSettings = ConfigurationChanges::All;
 

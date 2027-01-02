@@ -1,5 +1,5 @@
 
-/** $VER: GraphsPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: GraphsPage.cpp (2027.01.02) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -216,6 +216,7 @@ void graphs_page_t::InitializeControls() noexcept
     }
 
     UpdateControls();
+
     _DirtyEdits.clear();
 }
 
@@ -509,7 +510,7 @@ void graphs_page_t::OnSelectionChanged(UINT, int id, CWindow w) noexcept
 /// <summary>
 /// Handles the notification when the content of an edit control has been changed.
 /// </summary>
-void graphs_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
+void graphs_page_t::OnEditChange(UINT code, int id, CWindow w) noexcept
 {
     if ((_State == nullptr) || _IgnoreNotifications || (code != EN_CHANGE))
         return;
@@ -539,7 +540,7 @@ void graphs_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
         case IDC_AMPLITUDE_HI:
         case IDC_AMPLITUDE_STEP:
         case IDC_GAMMA:
-            _DirtyEdits.insert(id);
+            _DirtyEdits.insert(w);
             break;
     }
 }
@@ -550,7 +551,7 @@ void graphs_page_t::OnEditChange(UINT code, int id, CWindow) noexcept
 void graphs_page_t::CommitPendingEdits() noexcept
 {
     for (const auto Id : { IDC_X_AXIS_DECIMALS, IDC_AMPLITUDE_LO, IDC_AMPLITUDE_HI, IDC_AMPLITUDE_STEP, IDC_GAMMA })
-        CommitEdit(Id);
+        CommitEdit(GetDlgItem(Id), Id);
 }
 
 /// <summary>
@@ -777,7 +778,7 @@ LRESULT graphs_page_t::OnDeltaPos(LPNMHDR nmh) noexcept
             default:                      return 1;
         }
 
-        CommitEdit(EditId);
+        CommitEdit(GetDlgItem(EditId), EditId);
     }
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
@@ -991,14 +992,14 @@ void graphs_page_t::SwapItems(CListViewCtrl & w, int SrcIndex, int DstIndex) noe
 /// <summary>
 /// Validates and commits a numeric edit control.
 /// </summary>
-bool graphs_page_t::CommitEdit(int id) noexcept
+bool graphs_page_t::CommitEdit(HWND hControl, int id) noexcept
 {
-    if ((_State == nullptr) || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+    if ((_State == nullptr) || (_DirtyEdits.find(hControl) == _DirtyEdits.end()))
         return false;
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
-    _DirtyEdits.erase(id);
+    _DirtyEdits.erase(hControl);
 
     auto ChangedSettings = ConfigurationChanges::All;
 

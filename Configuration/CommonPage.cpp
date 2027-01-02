@@ -1,5 +1,5 @@
 
-/** $VER: CommonPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: CommonPage.cpp (2027.01.02) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -425,17 +425,17 @@ LRESULT common_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
         return 1;
 
     {
-        int EditID = 0;
+        int EditId = 0;
 
         switch (nmhd->idFrom)
         {
-            case IDC_NUM_ARTWORK_COLORS_SPIN:   EditID = IDC_NUM_ARTWORK_COLORS; break;
-            case IDC_LIGHTNESS_THRESHOLD_SPIN:  EditID = IDC_LIGHTNESS_THRESHOLD; break;
-            case IDC_ARTWORK_OPACITY_SPIN:      EditID = IDC_ARTWORK_OPACITY; break;
+            case IDC_NUM_ARTWORK_COLORS_SPIN:   EditId = IDC_NUM_ARTWORK_COLORS; break;
+            case IDC_LIGHTNESS_THRESHOLD_SPIN:  EditId = IDC_LIGHTNESS_THRESHOLD; break;
+            case IDC_ARTWORK_OPACITY_SPIN:      EditId = IDC_ARTWORK_OPACITY; break;
             default:                            return 1;
         }
 
-        CommitEdit(EditID);
+        CommitEdit(GetDlgItem(EditId), EditId);
     }
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
@@ -519,14 +519,14 @@ LRESULT common_page_t::OnHScroll(UINT msg, WPARAM wParam, LPARAM lParam) noexcep
 /// <summary>
 /// Validates and commits a numeric edit control.
 /// </summary>
-bool common_page_t::CommitEdit(int id) noexcept
+bool common_page_t::CommitEdit(HWND hControl, int id) noexcept
 {
-    if ((_State == nullptr) || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+    if ((_State == nullptr) || (_DirtyEdits.find(hControl) == _DirtyEdits.end()))
         return false;
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
-    _DirtyEdits.erase(id);
+    _DirtyEdits.erase(hControl);
 
     auto ChangedSettings = ConfigurationChanges::All;
 

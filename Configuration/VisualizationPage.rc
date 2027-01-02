@@ -1,5 +1,5 @@
 
-/** $VER: VisualizationPage.rc (2026.11.05) P. Stuer **/
+/** $VER: VisualizationPage.rc (2027.01.01) P. Stuer **/
 
 #include "Resources.h"
 
@@ -14,125 +14,285 @@ IDD_VISUALIZATION_PAGE dialogex 0, 0, 0, 0
 font 8, "MS Shell Dlg", 400, 0, 0x1
 style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
 {
-    rtext           "Type:",                        IDC_STATIC,                     X_E01, Y_E01 + 2, W_E01, H_E01
-    combobox                                        IDC_VISUALIZATION,              X_E02, Y_E02,     W_E02, H_E02, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    rtext "Type:", IDC_STATIC,        X_C01, Y_C01 + 2, W_C01, H_C01
+    combobox       IDC_VISUALIZATION, X_C03, Y_C03,     W_C03, H_C03, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+}
 
-    groupbox "Peak Indicators", IDC_STATIC, X_B13, Y_B13, W_B13, H_B13, BS_GROUPBOX, WS_EX_TRANSPARENT
+IDD_VISUALIZATION_SPECTRUM_BARS dialogex X_A01, Y_A01, W_A01, H_A01
+font 8, "MS Shell Dlg", 400, 0, 0x1
+style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
+exstyle WS_EX_CONTROLPARENT
+{
+    groupbox "Specturm Bars", IDC_STATIC, X_B05, Y_B05, W_B05, H_B05, BS_GROUPBOX, WS_EX_TRANSPARENT
 
-        rtext       "Peak mode:",                   IDC_STATIC,                     X_A11, Y_A11 + 2, W_A11, H_A11
-        combobox                                    IDC_PEAK_MODE,                  X_A12, Y_A12,     W_A12, H_A12, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+        rtext "Gap :",                          IDC_STATIC,         X_M01, Y_M01 + 2, W_M01, H_M01
+        edittext                                IDC_BAR_GAP,        X_M03, Y_M03,     W_M03, H_M03, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
 
-        rtext       "Hold duration:"                IDC_STATIC,                     X_A51, Y_A51 + 2, W_A51, H_A51
-        edittext                                    IDC_HOLD_DURATION,                  X_A52, Y_A52, W_A52, H_A52, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
-        ltext       "s"                             IDC_STATIC,                     X_A55, Y_A55 + 2, W_A55, H_A55
+    groupbox "Peak Indicators", IDC_STATIC, X_B01, Y_B01, W_B01, H_B01, BS_GROUPBOX, WS_EX_TRANSPARENT
 
-        rtext       "Fall speed:"                   IDC_STATIC,                     X_A53, Y_A53 + 2, W_A53, H_A53
-        edittext                                    IDC_FALL_SPEED,                  X_A54, Y_A54, W_A54, H_A54, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
-        ltext       "dB/s"                          IDC_STATIC,                     X_A56, Y_A56 + 2, W_A56, H_A56
+        rtext "Peak mode:",                     IDC_STATIC,         X_D01, Y_D01 + 2, W_D01, H_D01
+        combobox                                IDC_PEAK_MODE,      X_D03, Y_D03,     W_D03, H_D03, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
-        control     "Reset peaks on track change"   IDC_RESET_PEAKS,                "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_A58, Y_A58, W_A58, H_A58
+        rtext "Hold duration:",                 IDC_STATIC,         X_D05, Y_D05 + 2, W_D05, H_D05
+        edittext                                IDC_HOLD_DURATION,  X_D07, Y_D07,     W_D07, H_D07, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        ltext "s",                              IDC_STATIC,         X_D09, Y_D09 + 2, W_D09, H_D09
 
-    groupbox "LEDs", IDC_STATIC, X_B07, Y_B07, W_B07, H_B07, BS_GROUPBOX, WS_EX_TRANSPARENT
+        rtext "Fall speed:",                    IDC_STATIC,         X_D11, Y_D11 + 2, W_D11, H_D11
+        edittext                                IDC_FALL_SPEED,     X_D13, Y_D13,     W_D13, H_D13, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        ltext "dB/s",                           IDC_STATIC,         X_D15, Y_D15 + 2, W_D15, H_D15
 
-        control     "Enabled",                      IDC_LED_MODE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C12, Y_C12, W_C12, H_C12
+        control "Reset peaks on track change",  IDC_RESET_PEAKS, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_D17, Y_D17, W_D17, H_D17
 
-        rtext       "LED light:"                    IDC_LED_SIZE_LBL,               X_C17, Y_C17 + 2, W_C17, H_C17
-        edittext                                    IDC_LED_SIZE,                   X_C18, Y_C18, W_C18, H_C18, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+    groupbox "LEDs", IDC_STATIC, X_B03, Y_B03, W_B03, H_B03, BS_GROUPBOX, WS_EX_TRANSPARENT
 
-        rtext       "LED gap:"                      IDC_LED_GAP_LBL,                X_C19, Y_C19 + 2, W_C19, H_C19
-        edittext                                    IDC_LED_GAP,                    X_C20, Y_C20, W_C20, H_C20, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        control "Enabled",                      IDC_LED_MODE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_E01, Y_E01, W_E01, H_E01
 
-        control     "Integral size",                IDC_LED_INTEGRAL_SIZE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C29, Y_C29, W_C29, H_C29
+        rtext "LED light:",                     IDC_STATIC,         X_E03, Y_E03 + 2, W_E03, H_E03
+        edittext                                IDC_LED_SIZE,       X_E05, Y_E05,     W_E05, H_E05, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
 
-    groupbox "Radial Bars / Radial Curve", IDC_STATIC, X_B15, Y_B15, W_B15, H_B15, BS_GROUPBOX, WS_EX_TRANSPARENT
+        rtext "LED gap:",                       IDC_STATIC,         X_E07, Y_E07 + 2, W_E07, H_E07
+        edittext                                IDC_LED_GAP,        X_E09, Y_E09,     W_E09, H_E09, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
 
-        rtext       "Inner radius:"                 IDC_INNER_RADIUS_LBL,           X_C30, Y_C30 + 2, W_C30, H_C30
-        edittext                                    IDC_INNER_RADIUS,               X_C31, Y_C31, W_C31, H_C31, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        control "Integral size",                IDC_LED_INTEGRAL_SIZE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_E11, Y_E11, W_E11, H_E11
+}
 
-        rtext       "Outer radius:"                 IDC_OUTER_RADIUS_LBL,           X_C32, Y_C32 + 2, W_C32, H_C32
-        edittext                                    IDC_OUTER_RADIUS,               X_C33, Y_C33, W_C33, H_C33, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+IDD_VISUALIZATION_SPECTRUM_CURVE dialogex X_A02, Y_A02, W_A02, H_A02
+font 8, "MS Shell Dlg", 400, 0, 0x1
+style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
+exstyle WS_EX_CONTROLPARENT
+{
+    groupbox "Peak Indicators", IDC_STATIC, X_B01, Y_B01, W_B01, H_B01, BS_GROUPBOX, WS_EX_TRANSPARENT
 
-        rtext       "Angular velocity:"             IDC_ANGULAR_VELOCITY_LBL,       X_C34, Y_C34 + 2, W_C34, H_C34
-        edittext                                    IDC_ANGULAR_VELOCITY,           X_C35, Y_C35, W_C35, H_C35, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        rtext "Peak mode:",                     IDC_STATIC,         X_D01, Y_D01 + 2, W_D01, H_D01
+        combobox                                IDC_PEAK_MODE,      X_D03, Y_D03,     W_D03, H_D03, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
-    groupbox "Bit Meter", IDC_STATIC, X_C50, Y_C50, W_C50, H_C50, BS_GROUPBOX, WS_EX_TRANSPARENT
+        rtext "Hold duration:",                 IDC_STATIC,         X_D05, Y_D05 + 2, W_D05, H_D05
+        edittext                                IDC_HOLD_DURATION,  X_D07, Y_D07,     W_D07, H_D07, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        ltext "s",                              IDC_STATIC,         X_D09, Y_D09 + 2, W_D09, H_D09
 
-        rtext       "Mode:",                        IDC_STATIC,                     X_C80, Y_C80 + 2, W_C80, H_C80
-        combobox                                    IDC_BIT_METER_MODE,             X_C81, Y_C81,     W_C81, H_C81, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+        rtext "Fall speed:",                    IDC_STATIC,         X_D11, Y_D11 + 2, W_D11, H_D11
+        edittext                                IDC_FALL_SPEED,     X_D13, Y_D13,     W_D13, H_D13, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        ltext "dB/s",                           IDC_STATIC,         X_D15, Y_D15 + 2, W_D15, H_D15
 
-        edittext                                    IDC_BITS_PER_INTEGER,           X_C82, Y_C82, W_C82, H_C82, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
-        ltext       "bits per integer"              IDC_STATIC,                     X_C83, Y_C83 + 2, W_C83, H_C83
+        control "Reset peaks on track change",  IDC_RESET_PEAKS, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_D17, Y_D17, W_D17, H_D17
+}
 
-        control     "Opacity Mode",                 IDC_OPACITY_MODE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C84, Y_C84, W_C84, H_C84
+IDD_VISUALIZATION_SPECTROGRAM dialogex X_A03, Y_A03, W_A03, H_A03
+font 8, "MS Shell Dlg", 400, 0, 0x1
+style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
+exstyle WS_EX_CONTROLPARENT
+{
+    groupbox "Spectrogram", IDC_STATIC, X_B11, Y_B11, W_B11, H_B11, BS_GROUPBOX, WS_EX_TRANSPARENT
 
-    groupbox "Spectrogram", IDC_STATIC, X_B08, Y_B08, W_B08, H_B08, BS_GROUPBOX, WS_EX_TRANSPARENT
+        control "Scrolling",                    IDC_SCROLLING_SPECTROGRAM,  "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_H01, Y_H01, W_H01, H_H01
+        control "Horizontal",                   IDC_HORIZONTAL_SPECTROGRAM, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_H03, Y_H03, W_H03, H_H03
+        control "Use spectrum bar metrics",     IDC_SPECTRUM_BAR_METRICS,   "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_H05, Y_H05, W_H05, H_H05
+        control "Legend",                       IDC_SPECTROGRAM_LEGEND,     "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_H07, Y_H07, W_H07, H_H07
+}
 
-        control     "Scrolling",                    IDC_SCROLLING_SPECTROGRAM,      "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C15, Y_C15, W_C15, H_C15
-        control     "Horizontal",                   IDC_HORIZONTAL_SPECTROGRAM,     "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C27, Y_C27, W_C27, H_C27
-        control     "Use spectrum bar metrics",     IDC_SPECTRUM_BAR_METRICS,       "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C28, Y_C28, W_C28, H_C28
-        control     "Legend",                       IDC_SPECTROGRAM_LEGEND,         "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C36, Y_C36, W_C36, H_C36
+IDD_VISUALIZATION_PEAK_METER dialogex X_A04, Y_A04, W_A04, H_A04
+font 8, "MS Shell Dlg", 400, 0, 0x1
+style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
+exstyle WS_EX_CONTROLPARENT
+{
+    groupbox "Peak / RMS Meter", IDC_STATIC, X_B13, Y_B13, W_B13, H_B13, BS_GROUPBOX, WS_EX_TRANSPARENT
 
-    groupbox "Peak / RMS Meter", IDC_STATIC, X_B12, Y_B12, W_B12, H_B12, BS_GROUPBOX, WS_EX_TRANSPARENT
+        control "Horizontal",                   IDC_HORIZONTAL_PEAK_METER,  "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_I01, Y_I01, W_I01, H_I01
+        control "RMS +3",                       IDC_RMS_PLUS_3,             "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_I03, Y_I03, W_I03, H_I03
+        control "Center scale",                 IDC_CENTER_SCALE,           "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_I05, Y_I05, W_I05, H_I05
+        control "Scale lines",                  IDC_SCALE_LINES,            "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_I07, Y_I07, W_I07, H_I07
 
-        control     "Horizontal",                   IDC_HORIZONTAL_PEAK_METER,      "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C16, Y_C16, W_C16, H_C16
-        control     "RMS +3",                       IDC_RMS_PLUS_3,                 "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C24, Y_C24, W_C24, H_C24
+        rtext "RMS Window:",                    IDC_STATIC,                 X_I09, Y_I09 + 2, W_I09, H_I09
+        edittext                                IDC_RMS_WINDOW,             X_I11, Y_I11,     W_I11, H_I11, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        control "",                             IDC_RMS_WINDOW_SPIN,        "msctls_updown32", UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_AUTOBUDDY | UDS_NOTHOUSANDS, 0, 0, 0, 0
+        ltext "s",                              IDC_RMS_WINDOW_UNIT,        X_I13, Y_I13 + 2, W_I13, H_I13
 
-        control     "Center scale",                 IDC_CENTER_SCALE,               "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C74, Y_C74, W_C74, H_C74
-        control     "Scale lines",                  IDC_SCALE_LINES,                "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C77, Y_C77, W_C77, H_C77
+        rtext "Bar gap:",                       IDC_STATIC,                 X_I15, Y_I15 + 2, W_I15, H_I15
+        edittext                                IDC_PEAK_BAR_GAP,           X_I17, Y_I17,     W_I17, H_I17, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
 
-        rtext       "RMS Window:"                   IDC_RMS_WINDOW_LBL,             X_C21, Y_C21 + 2, W_C21, H_C21
-        edittext                                    IDC_RMS_WINDOW,                 X_C22, Y_C22,     W_C22, H_C22, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
-        control     "",                             IDC_RMS_WINDOW_SPIN,            "msctls_updown32", UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_AUTOBUDDY | UDS_NOTHOUSANDS, 0, 0, 0, 0
-        ltext       "s"                             IDC_RMS_WINDOW_UNIT,            X_C23, Y_C23 + 2, W_C23, H_C23
+        rtext "Max. bar size:",                 IDC_STATIC,                 X_I19, Y_I19 + 2, W_I19, H_I19
+        edittext                                IDC_MAX_BAR_SIZE,           X_I21, Y_I21,     W_I21, H_I21, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
 
-        rtext       "Bar gap:"                      IDC_BAR_GAP_LBL,                X_C25, Y_C25 + 2, W_C25, H_C25
-        edittext                                    IDC_BAR_GAP,                    X_C26, Y_C26,     W_C26, H_C26, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+    groupbox "Peak Indicators", IDC_STATIC, X_B01, Y_B01, W_B13, H_B01, BS_GROUPBOX, WS_EX_TRANSPARENT
 
-        rtext       "Max. bar size:"                IDC_STATIC,                     X_C75, Y_C75 + 2, W_C75, H_C75
-        edittext                                    IDC_MAX_BAR_SIZE,               X_C76, Y_C76,     W_C76, H_C76, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        rtext "Peak mode:",                     IDC_STATIC,         X_D01, Y_D01 + 2, W_D01, H_D01
+        combobox                                IDC_PEAK_MODE,      X_D03, Y_D03,     W_D03, H_D03, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
-    groupbox "Balance / Correlation Meter", IDC_STATIC, X_B14, Y_B14, W_B14, H_B14, BS_GROUPBOX, WS_EX_TRANSPARENT
+        rtext "Hold duration:",                 IDC_STATIC,         X_D05, Y_D05 + 2, W_D05, H_D05
+        edittext                                IDC_HOLD_DURATION,  X_D07, Y_D07,     W_D07, H_D07, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        ltext "s",                              IDC_STATIC,         X_D09, Y_D09 + 2, W_D09, H_D09
 
-        control     "Horizontal",                   IDC_HORIZONTAL_LEVEL_METER,     "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C52, Y_C52, W_C52, H_C52
+        rtext "Fall speed:",                    IDC_STATIC,         X_D11, Y_D11 + 2, W_D11, H_D11
+        edittext                                IDC_FALL_SPEED,     X_D13, Y_D13,     W_D13, H_D13, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        ltext "dB/s",                           IDC_STATIC,         X_D15, Y_D15 + 2, W_D15, H_D15
 
-    groupbox "Oscilloscope / Goniometer", IDC_STATIC, X_B18, Y_B18, W_B18, H_B18, BS_GROUPBOX, WS_EX_TRANSPARENT
+        control "Reset peaks on track change",  IDC_RESET_PEAKS, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_D17, Y_D17, W_D17, H_D17
 
-        control     "X/Y mode",                     IDC_XY_MODE,                    "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C54, Y_C54 + 1, W_C54, H_C54
+    groupbox "LEDs", IDC_STATIC, X_B03, Y_B03, W_B13, H_B03, BS_GROUPBOX, WS_EX_TRANSPARENT
 
-        rtext       "X input gain:"                 IDC_STATIC,                     X_C56, Y_C56 + 2, W_C56, H_C56
-        edittext                                    IDC_X_GAIN,                     X_C58, Y_C58,     W_C58, H_C58, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        control "Enabled",                      IDC_LED_MODE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_E01, Y_E01, W_E01, H_E01
 
-        rtext       "Y input gain:"                 IDC_STATIC,                     X_C60, Y_C60 + 2, W_C60, H_C60
-        edittext                                    IDC_Y_GAIN,                     X_C62, Y_C62,     W_C62, H_C62, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        rtext "LED light:",                     IDC_STATIC,         X_E03, Y_E03 + 2, W_E03, H_E03
+        edittext                                IDC_LED_SIZE,       X_E05, Y_E05,     W_E05, H_E05, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
 
-        rtext       "Rotation:"                     IDC_STATIC,                     X_C78, Y_C78 + 2, W_C78, H_C78
-        edittext                                    IDC_ROTATION,                   X_C79, Y_C79,     W_C79, H_C79, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        rtext "LED gap:",                       IDC_STATIC,         X_E07, Y_E07 + 2, W_E07, H_E07
+        edittext                                IDC_LED_GAP,        X_E09, Y_E09,     W_E09, H_E09, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
 
-        rtext       "Frame count:"                  IDC_STATIC,                     X_C90, Y_C90 + 2, W_C90, H_C90
-        edittext                                    IDC_FRAME_COUNT,                X_C91, Y_C91,     W_C91, H_C91, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        control "Integral size",                IDC_LED_INTEGRAL_SIZE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_E11, Y_E11, W_E11, H_E11
+}
 
-        control     "Phosphor decay"                IDC_PHOSPHOR_DECAY,             "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_C64, Y_C64 + 1, W_C64, H_C64
+IDD_VISUALIZATION_LEVEL_METER dialogex X_A05, Y_A05, W_A05, H_A05
+font 8, "MS Shell Dlg", 400, 0, 0x1
+style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
+exstyle WS_EX_CONTROLPARENT
+{
+    groupbox "Balance / Correlation Meter", IDC_STATIC, X_B15, Y_B15, W_B15, H_B15, BS_GROUPBOX, WS_EX_TRANSPARENT
 
-        rtext       "Blur sigma:"                   IDC_STATIC,                     X_C66, Y_C66 + 2, W_C66, H_C66
-        edittext                                    IDC_BLUR_SIGMA,                 X_C68, Y_C68,     W_C68, H_C68, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        control "Horizontal",                   IDC_HORIZONTAL_LEVEL_METER, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_J01, Y_J01, W_J01, H_J01
 
-        rtext       "Afterglow:"                    IDC_STATIC,                     X_C70, Y_C70 + 2, W_C70, H_C70
-        edittext                                    IDC_AFTERGLOW,                  X_C72, Y_C72,     W_C72, H_C72, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+    groupbox "Peak Indicators", IDC_STATIC, X_B01, Y_B01, W_B01, H_B01, BS_GROUPBOX, WS_EX_TRANSPARENT
 
-        control     "Downmix to mono"               IDC_DOWNMIX,                    "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_A40, Y_A40 + 1, W_A40, H_A40
-        control     "Zero-crossing trigger"         IDC_ZERO_CROSSING,              "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_A42, Y_A42 + 1, W_A42, H_A42
+        rtext "Peak mode:",                     IDC_STATIC,         X_D01, Y_D01 + 2, W_D01, H_D01
+        combobox                                IDC_PEAK_MODE,      X_D03, Y_D03,     W_D03, H_D03, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
-        rtext       "Goniometer mode:",             IDC_STATIC,                     X_A44, Y_A44 + 2, W_A44, H_A44
-        combobox                                    IDC_GONIOMETER_MODE,            X_A46, Y_A46,     W_A46, H_A46, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+        rtext "Hold duration:",                 IDC_STATIC,         X_D05, Y_D05 + 2, W_D05, H_D05
+        edittext                                IDC_HOLD_DURATION,  X_D07, Y_D07,     W_D07, H_D07, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        ltext "s",                              IDC_STATIC,         X_D09, Y_D09 + 2, W_D09, H_D09
 
-        groupbox "Visual Gain (dB)", IDC_STATIC, X_A01, Y_A01, W_A01, H_A01, BS_GROUPBOX, WS_EX_TRANSPARENT
+        rtext "Fall speed:",                    IDC_STATIC,         X_D11, Y_D11 + 2, W_D11, H_D11
+        edittext                                IDC_FALL_SPEED,     X_D13, Y_D13,     W_D13, H_D13, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        ltext "dB/s",                           IDC_STATIC,         X_D15, Y_D15 + 2, W_D15, H_D15
 
-        rtext       "Low:"                          IDC_STATIC,                     X_A02, Y_A02 + 2, W_A02, H_A02
-        edittext                                    IDC_LOW_VISUAL_GAIN,            X_A03, Y_A03,     W_A03, H_A03, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        control "Reset peaks on track change",  IDC_RESET_PEAKS, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_D17, Y_D17, W_D17, H_D17
 
-        rtext       "Mid:"                          IDC_STATIC,                     X_A04, Y_A04 + 2, W_A04, H_A04
-        edittext                                    IDC_MID_VISUAL_GAIN,            X_A05, Y_A05,     W_A05, H_A05, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+    groupbox "LEDs", IDC_STATIC, X_B03, Y_B03, W_B03, H_B03, BS_GROUPBOX, WS_EX_TRANSPARENT
 
-        rtext       "High:"                         IDC_STATIC,                     X_A06, Y_A06 + 2, W_A06, H_A06
-        edittext                                    IDC_HIGH_VISUAL_GAIN,           X_A07, Y_A07,     W_A07, H_A07, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        control "Enabled",                      IDC_LED_MODE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_E01, Y_E01, W_E01, H_E01
+
+        rtext "LED light:",                     IDC_STATIC,         X_E03, Y_E03 + 2, W_E03, H_E03
+        edittext                                IDC_LED_SIZE,       X_E05, Y_E05,     W_E05, H_E05, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+        rtext "LED gap:",                       IDC_STATIC,         X_E07, Y_E07 + 2, W_E07, H_E07
+        edittext                                IDC_LED_GAP,        X_E09, Y_E09,     W_E09, H_E09, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+        control "Integral size",                IDC_LED_INTEGRAL_SIZE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_E11, Y_E11, W_E11, H_E11
+}
+
+IDD_VISUALIZATION_RADIAL dialogex X_A06, Y_A06, W_A06, H_A06
+font 8, "MS Shell Dlg", 400, 0, 0x1
+style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
+exstyle WS_EX_CONTROLPARENT
+{
+    groupbox "Radial Geometry && Rotation", IDC_STATIC, X_B07, Y_B07, W_B07, H_B07, BS_GROUPBOX, WS_EX_TRANSPARENT
+
+        rtext "Inner radius:",     IDC_STATIC,           X_F01, Y_F01 + 2, W_F01, H_F01
+        edittext                   IDC_INNER_RADIUS,     X_F03, Y_F03,     W_F03, H_F03, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+        rtext "Outer radius:",     IDC_STATIC,           X_F05, Y_F05 + 2, W_F05, H_F05
+        edittext                   IDC_OUTER_RADIUS,     X_F07, Y_F07,     W_F07, H_F07, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+        rtext "Angular velocity:", IDC_STATIC,           X_F09, Y_F09 + 2, W_F09, H_F09
+        edittext                   IDC_ANGULAR_VELOCITY, X_F11, Y_F11,     W_F11, H_F11, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+    groupbox "Peak Indicators", IDC_STATIC, X_B01, Y_B01, W_B01, H_B01, BS_GROUPBOX, WS_EX_TRANSPARENT
+
+        rtext "Peak mode:",                     IDC_STATIC,         X_D01, Y_D01 + 2, W_D01, H_D01
+        combobox                                IDC_PEAK_MODE,      X_D03, Y_D03,     W_D03, H_D03, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
+        rtext "Hold duration:",                 IDC_STATIC,         X_D05, Y_D05 + 2, W_D05, H_D05
+        edittext                                IDC_HOLD_DURATION,  X_D07, Y_D07,     W_D07, H_D07, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        ltext "s",                              IDC_STATIC,         X_D09, Y_D09 + 2, W_D09, H_D09
+
+        rtext "Fall speed:",                    IDC_STATIC,         X_D11, Y_D11 + 2, W_D11, H_D11
+        edittext                                IDC_FALL_SPEED,     X_D13, Y_D13,     W_D13, H_D13, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        ltext "dB/s",                           IDC_STATIC,         X_D15, Y_D15 + 2, W_D15, H_D15
+
+        control "Reset peaks on track change",  IDC_RESET_PEAKS, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_D17, Y_D17, W_D17, H_D17
+}
+
+IDD_VISUALIZATION_OSCILLOSCOPE dialogex X_A07, Y_A07, W_A07, H_A07
+font 8, "MS Shell Dlg", 400, 0, 0x1
+style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
+exstyle WS_EX_CONTROLPARENT
+{
+    groupbox "Signal Display && Effects", IDC_STATIC, X_B17, Y_B17, W_B17, H_B17, BS_GROUPBOX, WS_EX_TRANSPARENT
+
+        control "X/Y mode",                 IDC_XY_MODE,            "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_K01, Y_K01 + 1, W_K01, H_K01
+
+        rtext "X input gain:",              IDC_STATIC,             X_K03, Y_K03 + 2, W_K03, H_K03
+        edittext                            IDC_X_GAIN,             X_K05, Y_K05,     W_K05, H_K05, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+        rtext "Y input gain:",              IDC_STATIC,             X_K07, Y_K07 + 2, W_K07, H_K07
+        edittext                            IDC_Y_GAIN,             X_K09, Y_K09,     W_K09, H_K09, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+        rtext "Rotation:",                  IDC_STATIC,             X_K11, Y_K11 + 2, W_K11, H_K11
+        edittext                            IDC_ROTATION,           X_K13, Y_K13,     W_K13, H_K13, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+        rtext "Frame count:",               IDC_STATIC,             X_K15, Y_K15 + 2, W_K15, H_K15
+        edittext                            IDC_FRAME_COUNT,        X_K17, Y_K17,     W_K17, H_K17, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+        control "Phosphor decay",           IDC_PHOSPHOR_DECAY,     "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_K19, Y_K19 + 1, W_K19, H_K19
+
+        rtext "Blur sigma:",                IDC_STATIC,             X_K21, Y_K21 + 2, W_K21, H_K21
+        edittext                            IDC_BLUR_SIGMA,         X_K23, Y_K23,     W_K23, H_K23, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+        rtext "Afterglow:",                 IDC_STATIC,             X_K25, Y_K25 + 2, W_K25, H_K25
+        edittext                            IDC_AFTERGLOW,          X_K27, Y_K27,     W_K27, H_K27, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+        control "Downmix to mono",          IDC_DOWNMIX,            "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_K29, Y_K29 + 1, W_K29, H_K29
+        control "Zero-crossing trigger",    IDC_ZERO_CROSSING,      "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_K31, Y_K31 + 1, W_K31, H_K31
+
+        rtext "Goniometer mode:",           IDC_STATIC,             X_K33, Y_K33 + 2, W_K33, H_K33
+        combobox                            IDC_GONIOMETER_MODE,    X_K35, Y_K35,     W_K35, H_K35, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
+        groupbox "Visual Gain (dB)",        IDC_STATIC,             X_B19, Y_B19,     W_B19, H_B19, BS_GROUPBOX, WS_EX_TRANSPARENT
+
+        rtext "Low:",                       IDC_STATIC,             X_L01, Y_L01 + 2, W_L01, H_L01
+        edittext                            IDC_LOW_VISUAL_GAIN,    X_L03, Y_L03,     W_L03, H_L03, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+        rtext "Mid:",                       IDC_STATIC,             X_L05, Y_L05 + 2, W_L05, H_L05
+        edittext                            IDC_MID_VISUAL_GAIN,    X_L07, Y_L07,     W_L07, H_L07, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+
+        rtext "High:",                      IDC_STATIC,             X_L09, Y_L09 + 2, W_L09, H_L09
+        edittext                            IDC_HIGH_VISUAL_GAIN,   X_L11, Y_L11,     W_L11, H_L11, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+}
+
+IDD_VISUALIZATION_BIT_METER dialogex X_A08, Y_A08, W_A08, H_A08
+font 8, "MS Shell Dlg", 400, 0, 0x1
+style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
+exstyle WS_EX_CONTROLPARENT
+{
+    groupbox "Bit Meter", IDC_STATIC, X_B09, Y_B09, W_B09, H_B09, BS_GROUPBOX, WS_EX_TRANSPARENT
+
+        rtext "Mode:",              IDC_STATIC,             X_G01, Y_G01 + 2, W_G01, H_G01
+        combobox                    IDC_BIT_METER_MODE,     X_G03, Y_G03,     W_G03, H_G03, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+        edittext                    IDC_BITS_PER_INTEGER,   X_G05, Y_G05,     W_G05, H_G05, ES_RIGHT | ES_AUTOHSCROLL | WS_TABSTOP
+        ltext "bits per integer",   IDC_STATIC,             X_G07, Y_G07 + 2, W_G07, H_G07
+
+        control "Opacity Mode",     IDC_OPACITY_MODE,       "Button", BS_AUTOCHECKBOX | WS_TABSTOP, X_G09, Y_G09, W_G09, H_G09
+}
+
+IDD_VISUALIZATION_EYE_CANDY dialogex X_A09, Y_A09, W_A09, H_A09
+font 8, "MS Shell Dlg", 400, 0, 0x1
+style DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
+{
+    groupbox "Visual Effects", IDC_STATIC, X_B21, Y_B21, W_B21, H_B21, BS_GROUPBOX, WS_EX_TRANSPARENT
+
+        rtext           "Category:",    IDC_STATIC,            X_N01, Y_N01 + 2, W_N01, H_N01
+        combobox                        IDC_EFFECT_CATEGORY,   X_N02, Y_N02,     W_N02, H_N02, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
+        rtext           "Effect:",      IDC_STATIC,            X_N03, Y_N03 + 2, W_N03, H_N03
+        combobox                        IDC_EFFECT,            X_N04, Y_N04,     W_N04, H_N04, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
+        rtext           "Quality:",     IDC_STATIC,            X_N05, Y_N05 + 2, W_N05, H_N05
+        combobox                        IDC_EFFECT_QUALITY,    X_N06, Y_N06,     W_N06, H_N06, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
+        rtext           "Speed:",       IDC_STATIC,            X_N07, Y_N07 + 2, W_N07, H_N07
+        combobox                        IDC_EFFECT_SPEED       X_N08, Y_N08,     W_N08, H_N08, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
+        rtext           "Brightness:",  IDC_STATIC,            X_N09, Y_N09 + 2, W_N09, H_N09
+        combobox                        IDC_EFFECT_BRIGHTNESS, X_N10, Y_N10,     W_N10, H_N10, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+
+        rtext           "Density:",     IDC_STATIC,            X_N11, Y_N11 + 2, W_N11, H_N11
+        combobox                        IDC_EFFECT_DENSITY     X_N12, Y_N12,     W_N12, H_N12, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 }

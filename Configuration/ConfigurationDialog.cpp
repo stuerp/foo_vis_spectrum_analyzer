@@ -191,7 +191,7 @@ void configuration_dialog_t::InitializeControls() noexcept
 
         _MenuList.ResetContent();
 
-        for (const auto & x : { L"Visualization", L"Transform", L"Frequencies", L"Filters", L"Common", L"Graphs", L"Styles", L"Eye Candy", L"Presets" })
+        for (const auto & x : { L"Visualization", L"Transform", L"Frequencies", L"Filters", L"Common", L"Graphs", L"Styles", L"Presets" })
             _MenuList.AddString(x);
 
         _MenuList.SetCurSel((int) _State->_PageIndex);
@@ -233,12 +233,12 @@ void configuration_dialog_t::InitializeControls() noexcept
 
         Page->Create(m_hWnd, (LPARAM) _DialogParameters);
         _Pages.push_back(Page);
-
+/*
         Page = std::make_shared<eye_candy_page_t>(IDD_EYE_CANDY_PAGE);
 
         Page->Create(m_hWnd, (LPARAM) _DialogParameters);
         _Pages.push_back(Page);
-
+*/
         Page = std::make_shared<presets_page_t>(IDD_PRESETS_PAGE);
 
         Page->Create(m_hWnd, (LPARAM) _DialogParameters);

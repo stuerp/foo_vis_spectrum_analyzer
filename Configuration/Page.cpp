@@ -1,5 +1,5 @@
 
-/** $VER: Page.cpp (2026.12.27) P. Stuer - Implements the configuration page base class. **/
+/** $VER: Page.cpp (2027.01.02) P. Stuer - Implements the configuration page base class. **/
 
 #include "pch.h"
 
@@ -63,24 +63,24 @@ HBRUSH page_t::OnCtlColorDlg(HDC, HWND) const noexcept
 /// <summary>
 /// Handles the notification when the content of an edit control has been changed.
 /// </summary>
-void page_t::OnEditChange(UINT code, int id, CWindow) noexcept
+void page_t::OnEditChange(UINT code, int id, CWindow w) noexcept
 {
     if ((_State == nullptr) || _IgnoreNotifications || (code != EN_CHANGE))
         return;
 
     // Keep incomplete input in the edit control until it loses focus.
-    _DirtyEdits.insert(id);
+    _DirtyEdits.insert(w);
 }
 
 /// <summary>
 /// Handles the notification when a control loses focus.
 /// </summary>
-void page_t::OnEditLostFocus(UINT code, int id, CWindow) noexcept
+void page_t::OnEditLostFocus(UINT code, int id, CWindow w) noexcept
 {
     if ((_State == nullptr) || _IgnoreNotifications)
         return;
 
-    CommitEdit(id);
+    CommitEdit(w, id);
 }
 
 /// <summary>
@@ -134,6 +134,20 @@ void page_t::InitializeNumericEdit(int id, int64_t value) noexcept
 /// <summary>
 /// Initializes a number edit control.
 /// </summary>
+void page_t::InitializeNumericEdit(HWND hWnd, int64_t value) noexcept
+{
+    auto ne = std::make_shared<numeric_edit_t>();
+
+    ne->Initialize(hWnd);
+
+    _NumericEdits.push_back(ne);
+
+    SetNumericEdit(hWnd, value);
+}
+
+/// <summary>
+/// Initializes a number edit control.
+/// </summary>
 void page_t::InitializeNumericEdit(int id, double value, unsigned width, unsigned precision) noexcept
 {
     auto ne = std::make_shared<numeric_edit_t>();
@@ -143,6 +157,20 @@ void page_t::InitializeNumericEdit(int id, double value, unsigned width, unsigne
     _NumericEdits.push_back(ne);
 
     SetNumericEdit(id, value, width, precision);
+}
+
+/// <summary>
+/// Initializes a number edit control.
+/// </summary>
+void page_t::InitializeNumericEdit(HWND hWnd, double value, unsigned width, unsigned precision) noexcept
+{
+    auto ne = std::make_shared<numeric_edit_t>();
+
+    ne->Initialize(hWnd);
+
+    _NumericEdits.push_back(ne);
+
+    SetNumericEdit(hWnd, value, width, precision);
 }
 
 /// <summary>
@@ -162,6 +190,20 @@ void page_t::InitializeNoteEdit(int id, uint32_t value) noexcept
 /// <summary>
 /// Initializes a note edit control.
 /// </summary>
+void page_t::InitializeNoteEdit(HWND hWnd, uint32_t value) noexcept
+{
+    auto ne = std::make_shared<numeric_edit_t>();
+
+    ne->Initialize(hWnd);
+
+    _NumericEdits.push_back(ne);
+
+    SetNote(hWnd, value);
+}
+
+/// <summary>
+/// Initializes a note edit control.
+/// </summary>
 void page_t::InitializeSpinControl(int id, int value, int minimum, int maximum, UDACCEL * accelerators, size_t acceleratorCount) noexcept
 {
     auto w = CUpDownCtrl(GetDlgItem(id));
@@ -171,6 +213,110 @@ void page_t::InitializeSpinControl(int id, int value, int minimum, int maximum, 
 
     if ((accelerators != nullptr) && (acceleratorCount != 0))
         w.SetAccel((int) acceleratorCount, accelerators);
+}
+
+/// <summary>
+/// Initializes a note edit control.
+/// </summary>
+void page_t::InitializeSpinControl(HWND hWnd, int value, int minimum, int maximum, UDACCEL * accelerators, size_t acceleratorCount) noexcept
+{
+    auto w = CUpDownCtrl(hWnd);
+
+    w.SetRange32(minimum, maximum);
+    w.SetPos32(value);
+
+    if ((accelerators != nullptr) && (acceleratorCount != 0))
+        w.SetAccel((int) acceleratorCount, accelerators);
+}
+
+/// <summary>
+/// Sets the display value of an integer number.
+/// </summary>
+void page_t::SetNumericEdit(int id, int64_t value) noexcept
+{
+    CEdit Edit(GetDlgItem(id));
+
+    const auto CaretIndex = Edit.GetCaretIndex();
+
+    Edit.SetWindowTextW(pfc::wideFromUTF8(pfc::format_int(value)));
+
+    Edit.SetCaretIndex(CaretIndex); // Restore the caret index.
+}
+
+/// <summary>
+/// Sets the display value of an integer number.
+/// </summary>
+void page_t::SetNumericEdit(HWND hWnd, int64_t value) noexcept
+{
+    CEdit Edit(hWnd);
+
+    const auto CaretIndex = Edit.GetCaretIndex();
+
+    Edit.SetWindowTextW(pfc::wideFromUTF8(pfc::format_int(value)));
+
+    Edit.SetCaretIndex(CaretIndex); // Restore the caret index.
+}
+
+/// <summary>
+/// Sets the display value of a real number.
+/// </summary>
+void page_t::SetNumericEdit(int id, double value, unsigned width, unsigned precision) noexcept
+{
+    CEdit Edit(GetDlgItem(id));
+
+    const auto CaretIndex = Edit.GetCaretIndex();
+
+    Edit.SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(value, width, precision)));
+
+    Edit.SetCaretIndex(CaretIndex); // Restore the caret index.
+}
+
+/// <summary>
+/// Sets the display value of a real number.
+/// </summary>
+void page_t::SetNumericEdit(HWND hWnd, double value, unsigned width, unsigned precision) noexcept
+{
+    CEdit Edit(hWnd);
+
+    const auto CaretIndex = Edit.GetCaretIndex();
+
+    Edit.SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(value, width, precision)));
+
+    Edit.SetCaretIndex(CaretIndex); // Restore the caret index.
+}
+
+/// <summary>
+/// Sets the display value of a note number.
+/// </summary>
+void page_t::SetNote(int id, uint32_t noteNumber) noexcept
+{
+    static const WCHAR * Notes[] = { L"C%d", L"C#%d", L"D%d", L"D#%d", L"E%d", L"F%d", L"F#%d", L"G%d", L"G#%d", L"A%d", L"A#%d", L"B%d" };
+
+    WCHAR Text[16] = { };
+
+    const size_t NoteIndex = (size_t) (noteNumber % 12);
+    const int Octave = (int) (noteNumber / 12);
+
+    ::StringCchPrintfW(Text, _countof(Text), Notes[NoteIndex], Octave);
+
+    SetDlgItemTextW(id, Text);
+}
+
+/// <summary>
+/// Sets the display value of a note number.
+/// </summary>
+void page_t::SetNote(HWND hWnd, uint32_t noteNumber) noexcept
+{
+    static const WCHAR * Notes[] = { L"C%d", L"C#%d", L"D%d", L"D#%d", L"E%d", L"F%d", L"F#%d", L"G%d", L"G#%d", L"A%d", L"A#%d", L"B%d" };
+
+    WCHAR Text[16] = { };
+
+    const size_t NoteIndex = (size_t) (noteNumber % 12);
+    const int Octave = (int) (noteNumber / 12);
+
+    ::StringCchPrintfW(Text, _countof(Text), Notes[NoteIndex], Octave);
+
+    ::SetWindowTextW(hWnd, Text);
 }
 
 /// <summary>
@@ -211,51 +357,6 @@ double page_t::ClampNewSpinPosition(LPNMUPDOWN nmud, double minValue, double max
     }
 
     return (double) (nmud->iPos + nmud->iDelta) / scaleFactor;
-}
-
-/// <summary>
-/// Sets the display value of an integer number.
-/// </summary>
-void page_t::SetNumericEdit(int id, int64_t value) noexcept
-{
-    CEdit Edit(GetDlgItem(id));
-
-    const auto CaretIndex = Edit.GetCaretIndex();
-
-    Edit.SetWindowTextW(pfc::wideFromUTF8(pfc::format_int(value)));
-
-    Edit.SetCaretIndex(CaretIndex); // Restore the caret index.
-}
-
-/// <summary>
-/// Sets the display value of a real number.
-/// </summary>
-void page_t::SetNumericEdit(int id, double value, unsigned width, unsigned precision) noexcept
-{
-    CEdit Edit(GetDlgItem(id));
-
-    const auto CaretIndex = Edit.GetCaretIndex();
-
-    Edit.SetWindowTextW(pfc::wideFromUTF8(pfc::format_float(value, width, precision)));
-
-    Edit.SetCaretIndex(CaretIndex); // Restore the caret index.
-}
-
-/// <summary>
-/// Sets the display value of a note number.
-/// </summary>
-void page_t::SetNote(int id, uint32_t noteNumber) noexcept
-{
-    static const WCHAR * Notes[] = { L"C%d", L"C#%d", L"D%d", L"D#%d", L"E%d", L"F%d", L"F#%d", L"G%d", L"G#%d", L"A%d", L"A#%d", L"B%d" };
-
-    WCHAR Text[16] = { };
-
-    const size_t NoteIndex = (size_t) (noteNumber % 12);
-    const int Octave = (int) (noteNumber / 12);
-
-    ::StringCchPrintfW(Text, _countof(Text), Notes[NoteIndex], Octave);
-
-    SetDlgItemTextW(id, Text);
 }
 
 /// <summary>

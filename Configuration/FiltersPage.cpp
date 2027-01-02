@@ -1,5 +1,5 @@
 
-/** $VER: FiltersPage.cpp (2026.12.27) P. Stuer - Implements a configuration dialog page. **/
+/** $VER: FiltersPage.cpp (2027.01.02) P. Stuer - Implements a configuration dialog page. **/
 
 #include "pch.h"
 
@@ -253,21 +253,21 @@ LRESULT filters_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
     if (_State == nullptr)
         return 1;
 
-    int EditID = 0;
+    int EditId = 0;
 
     switch (nmhd->idFrom)
     {
-        case IDC_FREQ_SHIFT_SPIN:       EditID = IDC_FREQ_SHIFT; break;
-        case IDC_FREQ_TILT_SPIN:        EditID = IDC_FREQ_TILT; break;
-        case IDC_FREQ_TILT_PIVOT_SPIN:  EditID = IDC_FREQ_TILT_PIVOT; break;
-        case IDC_EQ_AMT_SPIN:           EditID = IDC_EQ_AMT; break;
-        case IDC_EQ_OFFS_SPIN:          EditID = IDC_EQ_OFFS; break;
-        case IDC_EQ_DEPTH_SPIN:         EditID = IDC_EQ_DEPTH; break;
-        case IDC_WT_AMT_SPIN:           EditID = IDC_WT_AMT; break;
+        case IDC_FREQ_SHIFT_SPIN:       EditId = IDC_FREQ_SHIFT; break;
+        case IDC_FREQ_TILT_SPIN:        EditId = IDC_FREQ_TILT; break;
+        case IDC_FREQ_TILT_PIVOT_SPIN:  EditId = IDC_FREQ_TILT_PIVOT; break;
+        case IDC_EQ_AMT_SPIN:           EditId = IDC_EQ_AMT; break;
+        case IDC_EQ_OFFS_SPIN:          EditId = IDC_EQ_OFFS; break;
+        case IDC_EQ_DEPTH_SPIN:         EditId = IDC_EQ_DEPTH; break;
+        case IDC_WT_AMT_SPIN:           EditId = IDC_WT_AMT; break;
         default:                        return 1;
     }
 
-    CommitEdit(EditID);
+    CommitEdit(GetDlgItem(EditId), EditId);
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
     auto nmud = (LPNMUPDOWN) nmhd;
@@ -341,14 +341,14 @@ LRESULT filters_page_t::OnDeltaPos(LPNMHDR nmhd) noexcept
 /// <summary>
 /// Validates and commits a numeric edit control.
 /// </summary>
-bool filters_page_t::CommitEdit(int id) noexcept
+bool filters_page_t::CommitEdit(HWND hControl, int id) noexcept
 {
-    if ((_State == nullptr) || (_DirtyEdits.find(id) == _DirtyEdits.end()))
+    if ((_State == nullptr) || (_DirtyEdits.find(hControl) == _DirtyEdits.end()))
         return false;
 
     auto Scope = msc::toggle_t(_IgnoreNotifications, true);
 
-    _DirtyEdits.erase(id);
+    _DirtyEdits.erase(hControl);
 
     auto ChangedSettings = ConfigurationChanges::All;
 

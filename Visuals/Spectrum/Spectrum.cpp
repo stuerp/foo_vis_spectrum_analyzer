@@ -158,7 +158,8 @@ void spectrum_t::RenderBars(ID2D1DeviceContext * deviceContext) noexcept
     const FLOAT SpectrumWidth = BarWidth * (FLOAT) _Processor->FrequencyBands.size();
 
     const FLOAT HOffset = GetHOffset(_GraphOptions->_HorizontalAlignment, _ClientSize.width - SpectrumWidth);
-    const FLOAT Gap     = ToDIPs(std::max(std::floor(_PixelsPerDIP), _State._BarGap)); // Gap between the bars, a whole number of device pixels, in DIP.
+//  const FLOAT Gap     = ToDIPs(std::max(std::floor(_PixelsPerDIP), _State._BarGap)); // Gap between the bars, a whole number of device pixels, in DIP.
+    const FLOAT Gap     = ToDIPs(std::max(0.f, _State._BarGap)); // Gap between the bars, a whole number of device pixels, in DIP.
 
     const auto Snap = [&](FLOAT x) noexcept -> FLOAT
     {

@@ -1,5 +1,5 @@
 
-/** $VER: Resources.h (2026.12.26) P. Stuer **/
+/** $VER: Resources.h (2027.01.01) P. Stuer **/
 
 #pragma once
 
@@ -397,29 +397,25 @@
 
 #define IDC_VISUALIZATION               7100
 
+// Bars
+#define IDC_BAR_GAP                     7110
+
 // Peak Indicators
-#define IDC_PEAK_MODE                   7110
-#define IDC_HOLD_DURATION               7112
-#define IDC_FALL_SPEED                  7114
-#define IDC_RESET_PEAKS                 7116
+#define IDC_PEAK_MODE                   7120
+#define IDC_HOLD_DURATION               7122
+#define IDC_FALL_SPEED                  7124
+#define IDC_RESET_PEAKS                 7126
 
 // LEDs
-#define IDC_LED_MODE                    7122
-#define IDC_LED_SIZE_LBL                7124
-#define IDC_LED_SIZE                    7126
-#define IDC_LED_GAP_LBL                 7128
-#define IDC_LED_GAP                     7130
-#define IDC_LED_INTEGRAL_SIZE           7132
+#define IDC_LED_MODE                    7130
+#define IDC_LED_SIZE                    7134
+#define IDC_LED_GAP                     7138
+#define IDC_LED_INTEGRAL_SIZE           7140
 
 // Radial Bars
 
-#define IDC_INNER_RADIUS_LBL            7192
 #define IDC_INNER_RADIUS                7193
-
-#define IDC_OUTER_RADIUS_LBL            7194
 #define IDC_OUTER_RADIUS                7195
-
-#define IDC_ANGULAR_VELOCITY_LBL        7196
 #define IDC_ANGULAR_VELOCITY            7197
 
 // Spectrogram
@@ -436,15 +432,12 @@
 #define IDC_CENTER_SCALE                7166
 #define IDC_SCALE_LINES                 7168
 
-#define IDC_RMS_WINDOW_LBL              7170
 #define IDC_RMS_WINDOW                  7172
 #define IDC_RMS_WINDOW_SPIN             7174
 #define IDC_RMS_WINDOW_UNIT             7176
 
-#define IDC_BAR_GAP_LBL                 7178
-#define IDC_BAR_GAP                     7180
+#define IDC_PEAK_BAR_GAP                7180
 
-#define IDC_MAX_BAR_SIZE_LBL            7182
 #define IDC_MAX_BAR_SIZE                7184
 
 // Level Meter
@@ -561,3 +554,15 @@
 
 #define IDC_ALPHA_SLIDER                 800
 #define IDC_ALPHA_VALUE                  801
+
+/** Visualization child dialog pages **/
+
+#define IDD_VISUALIZATION_SPECTRUM_BARS     1010
+#define IDD_VISUALIZATION_SPECTRUM_CURVE    1011
+#define IDD_VISUALIZATION_SPECTROGRAM       1012
+#define IDD_VISUALIZATION_PEAK_METER        1013
+#define IDD_VISUALIZATION_LEVEL_METER       1014
+#define IDD_VISUALIZATION_RADIAL            1015
+#define IDD_VISUALIZATION_OSCILLOSCOPE      1016
+#define IDD_VISUALIZATION_BIT_METER         1017
+#define IDD_VISUALIZATION_EYE_CANDY         1018
